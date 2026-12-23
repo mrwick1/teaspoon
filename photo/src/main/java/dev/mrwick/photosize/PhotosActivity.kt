@@ -122,7 +122,11 @@ class PhotosActivity : Activity() {
         }
         choices.last().text = if (other) getString(R.string.other_size, sizeText(limit)) else getString(R.string.other)
         val message = message()
-        findViewById<TextView>(R.id.message).run { if (text.toString() != message) text = message } // A screen reader says each new text.
+        findViewById<TextView>(R.id.message).run { // A screen reader says each new text.
+            if (text.toString() == message) return@run
+            // The button also changes after a save. If both change at once, a screen reader says only the button.
+            if (allSaved) postDelayed({ text = message() }, 300) else text = message
+        }
         findViewById<Button>(R.id.save).run {
             setText(if (saving) R.string.saving else if (allSaved) R.string.share else R.string.save)
             isEnabled = finished && !saving && ready.isNotEmpty()

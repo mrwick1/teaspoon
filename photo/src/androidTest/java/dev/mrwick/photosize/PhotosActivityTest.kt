@@ -82,7 +82,7 @@ class PhotosActivityTest {
         waitFor("the photo") { save.isEnabled }
         main { save.performClick() }
         waitFor("the save") { save.text == "Share" }
-        assertTrue(message, message.contains("Pictures/Teaspoon"))
+        waitFor("the place") { screen.findViewById<TextView>(R.id.message).text.contains("Pictures/Teaspoon") }
         val item = Recents(app).all().single()
         assertEquals("content", item.uri.scheme)
         assertTrue(item.name, item.name.startsWith("mine") && item.name.endsWith(".jpg"))
