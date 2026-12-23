@@ -78,7 +78,8 @@ JNIEXPORT jfloatArray JNICALL Java_dev_mrwick_pdf_Pdfium_pageSizes(JNIEnv *env, 
     return sizes;
 }
 
-JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdf_Pdfium_render(JNIEnv *env, jobject self, jlong doc, jint index, jobject bitmap) {
+JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdf_Pdfium_render(JNIEnv *env, jobject self, jlong doc, jint index, jobject bitmap,
+                                                              jint left, jint top, jint width, jint height) {
     (void) self;
     AndroidBitmapInfo info;
     void *pixels;
@@ -87,12 +88,11 @@ JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdf_Pdfium_render(JNIEnv *env, jobjec
     if (!page) return JNI_FALSE;
     jboolean ok = JNI_FALSE;
     if (AndroidBitmap_lockPixels(env, bitmap, &pixels) == 0) {
-        int w = (int) info.width, h = (int) info.height;
-        FPDF_BITMAP target = FPDFBitmap_CreateEx(w, h, FPDFBitmap_BGRA, pixels, (int) info.stride);
+        FPDF_BITMAP target = FPDFBitmap_CreateEx((int) info.width, (int) info.height, FPDFBitmap_BGRA, pixels, (int) info.stride);
         if (target) {
-            FPDFBitmap_FillRect(target, 0, 0, w, h, 0xFFFFFFFF);
+            FPDFBitmap_FillRect(target, left, top, width, height, 0xFFFFFFFF);
             // Android wants RGBA and PDFium writes BGRA, so swap the bytes.
-            FPDF_RenderPageBitmap(target, page, 0, 0, w, h, 0, FPDF_ANNOT | FPDF_REVERSE_BYTE_ORDER);
+            FPDF_RenderPageBitmap(target, page, left, top, width, height, 0, FPDF_ANNOT | FPDF_REVERSE_BYTE_ORDER);
             FPDFBitmap_Destroy(target);
             ok = JNI_TRUE;
         }

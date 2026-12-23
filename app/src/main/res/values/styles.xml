@@ -1,1 +1,7 @@
-<resources><style name="App" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar" /></resources>
+<resources>
+    <style name="App" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:windowBackground">@color/behind_pages</item>
+        <item name="android:statusBarColor">@color/behind_pages</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

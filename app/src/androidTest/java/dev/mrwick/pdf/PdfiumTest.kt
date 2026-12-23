@@ -35,9 +35,13 @@ class PdfiumTest {
         assertFalse(Pdfium.isError(doc))
         assertArrayEquals(floatArrayOf(200f, 100f, 200f, 100f), Pdfium.pageSizes(doc), 0f)
         val bitmap = Bitmap.createBitmap(200, 100, Bitmap.Config.ARGB_8888)
-        assertTrue(Pdfium.render(doc, 1, bitmap))
+        assertTrue(Pdfium.render(doc, 1, bitmap, 0, 0, 200, 100))
         assertEquals(Color.RED, bitmap.getPixel(50, 50))
         assertEquals(Color.WHITE, bitmap.getPixel(150, 50))
+        // Zoomed in twice, with the screen over the middle of the page.
+        assertTrue(Pdfium.render(doc, 1, bitmap, -100, -50, 400, 200))
+        assertEquals(Color.RED, bitmap.getPixel(98, 50))
+        assertEquals(Color.WHITE, bitmap.getPixel(102, 50))
         Pdfium.close(doc)
     }
 
