@@ -203,7 +203,7 @@ class PagesActivityTest {
         click(R.id.save)
         assertTrue(node(choice).performAction(AccessibilityNodeInfo.ACTION_CLICK))
         waitFor("choose") { node(choice).isChecked }
-        val yes = phone.uiAutomation.rootInActiveWindow.findAccessibilityNodeInfosByViewId("dev.mrwick.pdftools:id/ask_yes").single()
+        val yes = phone.uiAutomation.rootInActiveWindow.findAccessibilityNodeInfosByViewId("com.teaspoonapps.pdftools:id/ask_yes").single()
         assertTrue(yes.performAction(AccessibilityNodeInfo.ACTION_CLICK))
         node("Share")
         phone.removeMonitor(monitor)
