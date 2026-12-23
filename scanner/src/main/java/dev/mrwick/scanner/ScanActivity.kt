@@ -19,16 +19,16 @@ import android.widget.GridView
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
-import dev.mrwick.pdfium.Pdfium
 import dev.mrwick.files.Recents
 import dev.mrwick.files.byName
 import dev.mrwick.files.chosen
 import dev.mrwick.files.delete
 import dev.mrwick.files.deliver
 import dev.mrwick.files.disk
-import dev.mrwick.photos.imagesToPdf
 import dev.mrwick.files.nameOf
 import dev.mrwick.files.sharePdf
+import dev.mrwick.pdfium.Pdfium
+import dev.mrwick.photos.imagesToPdf
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.GridDrag
 import dev.mrwick.ui.R as Ui
@@ -84,7 +84,7 @@ class ScanActivity : Activity() {
         click(R.id.share) { share() }
         click(R.id.save) { chooseName() }
         click(R.id.delete_all) {
-            Ask(this, R.string.delete_all_title, getString(R.string.delete_all_text), R.string.delete) { draft.clear(); finish() }.show()
+            Ask(this, R.string.delete_all_title, getString(R.string.delete_all_text), Ui.string.delete) { draft.clear(); finish() }.show()
         }
         instead = state?.getInt("instead", 0)?.takeIf { it != 0 }
         if (state == null) {
@@ -116,7 +116,7 @@ class ScanActivity : Activity() {
 
     private fun refresh() {
         val count = draft.pages.size
-        title = if (count == 0) getString(R.string.app_name) else resources.getQuantityString(R.plurals.pages, count, count)
+        title = if (count == 0) getString(R.string.app_name) else resources.getQuantityString(Ui.plurals.pages, count, count)
         findViewById<TextView>(Ui.id.title).text = if (count == 0) "" else title
         findViewById<View>(R.id.no_pages).visibility = if (count == 0) View.VISIBLE else View.GONE
         findViewById<View>(R.id.help).visibility = if (count == 0) View.INVISIBLE else View.VISIBLE
@@ -317,8 +317,8 @@ class ScanActivity : Activity() {
                     if (!isDestroyed) refresh()
                     when {
                         !done -> tell(getString(R.string.cannot_save))
-                        isFinishing || isDestroyed -> tell(getString(R.string.saved))
-                        else -> Ask(this, R.string.saved, name, R.string.open, R.string.done) { openPdf(to) }
+                        isFinishing || isDestroyed -> tell(getString(Ui.string.saved))
+                        else -> Ask(this, Ui.string.saved, name, R.string.open, Ui.string.done) { openPdf(to) }
                             .also { it.setOnDismissListener { finish() } }.show()
                     }
                 }
@@ -338,7 +338,7 @@ class ScanActivity : Activity() {
                 if (isDestroyed) return@runOnUiThread
                 refresh()
                 if (picture == null) tell(getString(R.string.cannot_save))
-                else if (!sharePdf(FilesProvider.shared(name))) tell(getString(R.string.cannot_share))
+                else if (!sharePdf(FilesProvider.shared(name))) tell(getString(Ui.string.cannot_share))
             }
         }
     }

@@ -28,7 +28,6 @@
     <string name="spoken_after">%1$s, was %2$s, now %3$s</string>
     <string name="not_opened">Can\'t open</string>
     <string name="not_smaller">Can\'t shrink</string>
-    <string name="share">Share</string>
     <string name="save">Save</string>
     <string name="saving">Saving…</string>
     <string name="saved_in">Saved in Pictures/Teaspoon. Your own photos did not change.</string>

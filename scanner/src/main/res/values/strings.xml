@@ -9,37 +9,28 @@
     <string name="clear_text">This empties the list. It does not delete the PDFs that you saved.</string>
     <string name="cannot_open">No app can open this PDF, or it was moved or deleted.</string>
 
-    <plurals name="pages"><item quantity="one">%d page</item><item quantity="other">%d pages</item></plurals>
     <string name="page_number">Page %d</string>
     <string name="help">Tap a page to change it.</string>
     <string name="help_drag">Tap a page to change it. Hold and drag to move it.</string>
-    <string name="move_earlier">Move one place earlier</string>
-    <string name="move_later">Move one place later</string>
     <string name="no_pages">No pages yet. Take a photo of a paper, or choose a photo.</string>
     <string name="take_photo">Take a photo</string>
     <string name="choose_photos">Choose photos</string>
-    <string name="share">Share</string>
     <string name="save">Save as PDF</string>
     <string name="working">Making the PDF…</string>
     <string name="searching">Finding the corners…</string>
     <string name="file_name">Scan %s</string>
-    <string name="saved">Saved</string>
     <string name="open">Open</string>
-    <string name="done">Done</string>
     <string name="delete_all">Delete all pages</string>
     <string name="delete_all_title">Delete all pages?</string>
     <string name="delete_all_text">This deletes the photos of this scan. You cannot get them back.</string>
-    <string name="delete">Delete</string>
     <string name="no_camera">This phone has no camera app. Choose a photo instead.</string>
     <string name="no_photo">The camera app did not give a photo. Try again.</string>
     <string name="not_a_photo">Can\'t open %s. It may be damaged, or it is not a photo.</string>
     <string name="cannot_save">Can\'t save the PDF. The phone may be out of space.</string>
-    <string name="cannot_share">No app can share this file.</string>
 
     <string name="delete_title">Delete this page?</string>
     <string name="delete_text">This deletes the photo. You cannot get it back.</string>
     <string name="turn">Turn</string>
-    <string name="turned">Turned to the right</string>
     <string name="black_white">Black and white</string>
     <string name="take_again">Take again</string>
     <string name="next_page">Next page</string>

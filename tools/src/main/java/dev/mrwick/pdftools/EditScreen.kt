@@ -25,12 +25,12 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
+import dev.mrwick.files.disk
 import dev.mrwick.pdfium.Answer
 import dev.mrwick.pdfium.Field
 import dev.mrwick.pdfium.canWrite
 import dev.mrwick.pdfium.choose
 import dev.mrwick.pdfium.clear
-import dev.mrwick.files.disk
 import dev.mrwick.pdfium.tick
 import dev.mrwick.pdfium.write
 import dev.mrwick.ui.Ask
@@ -290,7 +290,7 @@ class EditScreen(
     private fun askBox(first: Field) {
         var field = first
         lateinit var input: EditText
-        val ask = Ask(activity, R.string.fill_title, first.label, R.string.done) { write(field, input.text.toString()) }
+        val ask = Ask(activity, R.string.fill_title, first.label, Ui.string.done) { write(field, input.text.toString()) }
         val next = textButton(R.string.next_box) {}
         fun open(new: Field) {
             field = new
@@ -342,7 +342,7 @@ class EditScreen(
             if (text != null) write(field, text)
             else if (chosen != field.options.indices.filterTo(HashSet()) { field.options[it].on }) answer(field.choose(index, chosen))
         }
-        val ask = Ask(activity, R.string.choose_title, field.label, R.string.done) { save() }
+        val ask = Ask(activity, R.string.choose_title, field.label, Ui.string.done) { save() }
         if (field.open) input = ask.input(R.string.text_hint, InputType.TYPE_CLASS_TEXT).apply { setText(field.value) }
         val list = RadioGroup(activity)
         field.options.forEach { option ->

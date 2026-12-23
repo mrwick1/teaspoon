@@ -487,7 +487,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         const val SHARP = 1.05f // From this zoom, a sharp part is worth it.
         val actions = listOf(
             R.id.move_up to R.string.move_up, R.id.move_down to R.string.move_down, R.id.move_left to R.string.move_left,
-            R.id.move_right to R.string.move_right, R.id.bigger to R.string.bigger, R.id.smaller to R.string.smaller, R.id.erase to R.string.delete,
+            R.id.move_right to R.string.move_right, R.id.bigger to R.string.bigger, R.id.smaller to R.string.smaller, R.id.erase to Ui.string.delete,
         )
     }
 }

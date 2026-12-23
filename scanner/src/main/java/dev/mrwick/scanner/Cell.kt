@@ -7,6 +7,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.widget.AdapterView
 import android.widget.LinearLayout
+import dev.mrwick.ui.R as Ui
 
 /**
  * A page in the grid. A screen reader cannot drag, so it gets two actions that call [move] with -1 or 1.
@@ -21,8 +22,8 @@ class Cell(context: Context, attrs: AttributeSet) : LinearLayout(context, attrs)
         super.onInitializeAccessibilityNodeInfo(info)
         info.isClickable = true
         info.addAction(AccessibilityAction.ACTION_CLICK)
-        if (earlier) info.addAction(AccessibilityAction(R.id.move_earlier, resources.getString(R.string.move_earlier)))
-        if (later) info.addAction(AccessibilityAction(R.id.move_later, resources.getString(R.string.move_later)))
+        if (earlier) info.addAction(AccessibilityAction(R.id.move_earlier, resources.getString(Ui.string.move_earlier)))
+        if (later) info.addAction(AccessibilityAction(R.id.move_later, resources.getString(Ui.string.move_later)))
     }
 
     override fun performAccessibilityAction(action: Int, extras: Bundle?) = when (action) {

@@ -10,17 +10,17 @@ import android.os.ParcelFileDescriptor
 import android.print.PrintManager
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.View
 import android.view.accessibility.AccessibilityManager
 import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.InputMethodManager
-import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
-import dev.mrwick.files.disk
 import dev.mrwick.files.Recents
+import dev.mrwick.files.disk
 import dev.mrwick.ui.R as Ui
 
 /** An open document: the pages, and the bar that you show and hide with a tap. */
@@ -108,7 +108,7 @@ class Reader(
 
     private fun showMenu(button: View) {
         val menu = PopupMenu(activity, button)
-        menu.menu.add(R.string.share).setOnMenuItemClickListener { share(); true }
+        menu.menu.add(Ui.string.share).setOnMenuItemClickListener { share(); true }
         val printer = activity.getSystemService(PrintManager::class.java)
         if (printer != null) menu.menu.add(R.string.print).setOnMenuItemClickListener {
             printer.print(name, Printing(name, pages, file, locked), null)
@@ -131,7 +131,7 @@ class Reader(
         try {
             activity.startActivity(Intent.createChooser(send, null))
         } catch (e: RuntimeException) { // The app that sent the file does not let us pass it on, or the copy is gone.
-            Toast.makeText(activity, R.string.cannot_share, Toast.LENGTH_LONG).show()
+            Toast.makeText(activity, Ui.string.cannot_share, Toast.LENGTH_LONG).show()
         }
     }
 

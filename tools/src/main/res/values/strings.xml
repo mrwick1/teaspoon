@@ -13,28 +13,19 @@
     <string name="add">Add files</string>
     <string name="select_all">Select all</string>
     <string name="rotate">Turn</string>
-    <string name="turned">Turned to the right</string>
-    <string name="delete">Delete</string>
     <string name="unselect">Unselect</string>
     <string name="undo">Undo</string>
     <string name="no_pages">No pages left. Tap Undo to get them back, or add a file.</string>
-    <string name="move_earlier">Move one place earlier</string>
-    <string name="move_later">Move one place later</string>
     <string name="page">Page %d</string>
     <plurals name="files"><item quantity="one">%d file</item><item quantity="other">%d files</item></plurals>
-    <plurals name="pages"><item quantity="one">%d page</item><item quantity="other">%d pages</item></plurals>
     <plurals name="selected"><item quantity="one">%d page selected</item><item quantity="other">%d pages selected</item></plurals>
 
     <string name="save">Save as new PDF</string>
     <plurals name="save_selected"><item quantity="one">Save %d page as new PDF</item><item quantity="other">Save %d pages as new PDF</item></plurals>
     <string name="saving">Saving…</string>
-    <string name="saved">Saved</string>
     <string name="saved_unlocked">The new PDF has no password.</string>
-    <string name="share">Share</string>
-    <string name="done">Done</string>
     <string name="cannot_save">Can\'t save the PDF. The phone may be out of space.</string>
     <string name="too_big">These pages are too big for the memory of this phone. Save fewer pages at a time.</string>
-    <string name="cannot_share">No app can share this file.</string>
     <string name="size_title">How big can the PDF be?</string>
     <string name="size_text">A smaller PDF is easier to send. Only the pictures and scans change. The text stays sharp.</string>
     <string name="size_full">Full quality</string>
