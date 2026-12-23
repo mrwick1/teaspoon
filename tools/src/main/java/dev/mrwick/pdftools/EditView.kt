@@ -18,17 +18,26 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.RadioButton
+import dev.mrwick.pdfium.Field
 import dev.mrwick.pdfium.Pdfium
 import dev.mrwick.ui.R as Ui
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
-/** One page with its marks. You can zoom, and tap, drag and resize a mark. */
+/** One page with its marks and the boxes of its form. You can zoom, and tap, drag and resize a mark. */
 class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, attributes) {
     interface Listener {
         /** Draws a part of the page, with [scale] dots for each point. Runs on [Pdfium.thread]. */
         fun picture(page: Page, part: RectF, scale: Float): Bitmap
+
+        /** The boxes to fill in. Runs on [Pdfium.thread]. */
+        fun fields(page: Page): List<Field>
+        fun showFields()
+        fun tapField(field: Field)
 
         /** A tap that is not on a mark. It can be next to the page. */
         fun tapPage(x: Float, y: Float)
@@ -42,6 +51,19 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
     private var size = SizeF(1f, 1f)
     private var selected = -1
     private var moving: Mark? = null // The selected mark during a drag.
+    private val markViews = ArrayList<MarkView>()
+    private val fieldViews = ArrayList<FieldView>()
+    var fields = listOf<Field>()
+        private set
+
+    /** The number of the box that you fill in now, or -1. It gets bigger and moves to the top, because the keyboard covers the rest. */
+    var filling = -1
+        set(new) {
+            field = new
+            place()
+            if (zoom * near <= SHARP) sharp = null
+            sharpen()
+        }
 
     private val density = resources.displayMetrics.density
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
@@ -49,6 +71,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
     private val toPage = Matrix()
     private var scale = 1f // Dots on the screen for each point.
     private var zoom = 1f
+    private var near = 1f // How much bigger the page is while you fill in a box.
     private var fresh = true // You did not zoom yet.
     private var panX = 0f
     private var panY = 0f
@@ -75,13 +98,25 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
             sharp = null
             fresh = true
         }
-        while (childCount < new.marks.size) addView(MarkView(childCount))
-        while (childCount > new.marks.size) removeViewAt(childCount - 1)
+        while (markViews.size < new.marks.size) MarkView(markViews.size).also { markViews += it; addView(it) }
+        while (markViews.size > new.marks.size) removeView(markViews.removeAt(markViews.size - 1))
+        if (old?.id != new.id) showFields(emptyList())
         new.marks.forEachIndexed { i, mark ->
-            getChildAt(i).contentDescription = (mark.thing as? Words)?.text ?: resources.getString(R.string.signature)
+            markViews[i].contentDescription = (mark.thing as? Words)?.text ?: resources.getString(R.string.signature)
         }
         place()
-        if (whole == null && width > 0) load()
+        if ((whole == null || old?.answers != new.answers) && width > 0) load()
+    }
+
+    private fun showFields(new: List<Field>) {
+        if (new.map { it.index } != fields.map { it.index }) {
+            fieldViews.forEach(::removeView)
+            fieldViews.clear()
+            new.forEach { fieldViews += FieldView(it).also(::addView) }
+        }
+        fields = new
+        new.forEachIndexed { i, it -> fieldViews[i].show(it, i) }
+        place()
     }
 
     /** The middle of the part of the page that you see. */
@@ -90,7 +125,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
     /** Moves a screen reader to a new mark. It first goes to a button when the card closes, so wait for that. */
     fun speak(place: Int) {
         if (!context.getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled) return
-        postDelayed({ getChildAt(place)?.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }, 1000)
+        postDelayed({ markViews.getOrNull(place)?.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }, 1000)
     }
 
     private fun pagePoint(x: Float, y: Float) = floatArrayOf(x, y).also(toPage::mapPoints).let { it[0] to it[1] }
@@ -133,13 +168,32 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         toView.postRotate(90f * page.turns)
         toView.postScale(scale, scale)
         toView.postTranslate(width / 2f + panX, height / 2f + panY)
+        near = 1f
+        // Only for now, so it is not a part of the zoom and the pan.
+        fields.find { it.index == filling }?.let {
+            val small = box(it)
+            near = min(2.5f / zoom, (width - 2 * edge) / small.width()).coerceAtLeast(1f)
+            toView.postScale(near, near)
+            val box = box(it)
+            val all = RectF(0f, 0f, size.width, size.height).also(toView::mapRect)
+            // The text that says what to fill in is often on the left or above.
+            val x = width / 2 - box.centerX()
+            toView.postTranslate(
+                if (all.width() <= width) width / 2 - all.centerX() else x.coerceIn(width - edge - all.right, edge - all.left),
+                min(56 * density - box.top, edge - all.top),
+            )
+        }
         toView.invert(toPage)
-        for (i in 0 until childCount) {
+        fields.forEachIndexed { i, it ->
+            val box = box(it)
+            fieldViews[i].layout(box.left.toInt(), box.top.toInt(), box.right.toInt() + 1, box.bottom.toInt() + 1)
+        }
+        for (i in markViews.indices) {
             val box = box(mark(i))
             // A finger needs some space, also if the text is small.
             val x = max(0f, 48 * density - box.width()) / 2
             val y = max(0f, 48 * density - box.height()) / 2
-            getChildAt(i).layout((box.left - x).toInt(), (box.top - y).toInt(), (box.right + x).toInt(), (box.bottom + y).toInt())
+            markViews[i].layout((box.left - x).toInt(), (box.top - y).toInt(), (box.right + x).toInt(), (box.bottom + y).toInt())
         }
         invalidate()
     }
@@ -147,15 +201,28 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
     private fun mark(place: Int) = moving.takeIf { place == selected } ?: page!!.marks[place]
 
     private fun box(mark: Mark) = RectF().also { toView.mapRect(it, mark.box) }
+    private fun box(field: Field) = field.box.let { RectF(it.left * size.width, it.top * size.height, it.right * size.width, it.bottom * size.height) }.also(toView::mapRect)
 
     // The picture of the page
 
     @Volatile private var asked = 0 // Counts the parts that you wanted to see.
 
     private fun load() {
-        sharp = null
-        load(RectF(0f, 0f, size.width, size.height), scale / zoom, stale = { false }) { picture, _ -> whole = picture }
-        if (zoom > 1) sharpen()
+        // The old sharp part stays until the new one is there, or each answer would make the page flash.
+        load(RectF(0f, 0f, size.width, size.height), scale / zoom, stale = { false }) { picture, _ ->
+            whole = picture
+            if (zoom * near <= SHARP) sharp = null
+        }
+        sharpen()
+        val page = page ?: return
+        Pdfium.thread.execute {
+            val new = if (this.page?.id == page.id) listener.fields(page) else return@execute
+            post {
+                if (this.page?.id != page.id) return@post
+                showFields(new)
+                listener.showFields()
+            }
+        }
     }
 
     /** Skips the work if it is [stale] when its turn comes. */
@@ -176,9 +243,9 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
 
     private val sharpenNow = Runnable {
         val part = RectF(0f, 0f, width.toFloat(), height.toFloat()).also(toPage::mapRect)
-        if (zoom > 1.05f && part.intersect(0f, 0f, size.width, size.height)) {
+        if (zoom * near > SHARP && part.intersect(0f, 0f, size.width, size.height)) {
             val number = ++asked
-            load(part, scale, stale = { number != asked }) { picture, at ->
+            load(part, scale * near, stale = { number != asked }) { picture, at ->
                 sharp = picture
                 sharpPart = at
             }
@@ -199,11 +266,17 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         whole?.let { canvas.drawBitmap(it, null, all, smooth) }
         sharp?.let { canvas.drawBitmap(it, null, sharpPart, smooth) }
         canvas.clipRect(all)
+        brand.color = context.getColor(Ui.color.brand)
+        brand.alpha = 40
+        brand.style = Paint.Style.FILL
+        for (it in fields) canvas.drawRect(it.box.left * size.width, it.box.top * size.height, it.box.right * size.width, it.box.bottom * size.height, brand)
         page.marks.indices.forEach { mark(it).draw(canvas) }
         canvas.restore()
+        brand.color = context.getColor(Ui.color.brand)
+        brand.style = Paint.Style.STROKE
+        fields.find { it.index == filling }?.let { canvas.drawRect(box(it).apply { inset(-2 * density, -2 * density) }, brand) }
         if (selected < 0) return
         brand.color = context.getColor(Ui.color.brand_text)
-        brand.style = Paint.Style.STROKE
         val frame = frame()
         canvas.drawRect(frame, brand)
         brand.style = Paint.Style.FILL
@@ -283,7 +356,10 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
                     started -> Unit
                     drag == Drag.SIZE -> Unit
                     touched >= 0 -> listener.tapMark(touched)
-                    else -> pagePoint(event.x, event.y).let { (x, y) -> listener.tapPage(x, y) }
+                    else -> {
+                        val field = findField(event.x, event.y)
+                        if (field != null) listener.tapField(field) else pagePoint(event.x, event.y).let { (x, y) -> listener.tapPage(x, y) }
+                    }
                 }
                 sharpen()
             }
@@ -332,8 +408,55 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
 
     /** The mark at this place. The selected one wins, and then the one on top. */
     private fun find(x: Float, y: Float): Int {
-        fun hit(place: Int) = getChildAt(place).run { x >= left && x < right && y >= top && y < bottom }
-        return if (selected >= 0 && hit(selected)) selected else (childCount - 1 downTo 0).firstOrNull(::hit) ?: -1
+        fun hit(place: Int) = markViews[place].run { x >= left && x < right && y >= top && y < bottom }
+        return if (selected >= 0 && hit(selected)) selected else (markViews.size - 1 downTo 0).firstOrNull(::hit) ?: -1
+    }
+
+    /** The box at this place or very near to it, because a box to tick is smaller than a finger. */
+    private fun findField(x: Float, y: Float): Field? {
+        fun away(field: Field) = box(field).let { hypot(max(0f, max(it.left - x, x - it.right)), max(0f, max(it.top - y, y - it.bottom))) }
+        return fields.minByOrNull(::away)?.takeIf { away(it) < 12 * density }
+    }
+
+    /** Draws nothing. It tells a screen reader what to fill in and what is there now. */
+    private inner class FieldView(private var field: Field) : View(context) {
+        init {
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
+
+        private val ticks get() = field.kind == Field.Kind.TICK || field.kind == Field.Kind.ONE_OF
+
+        fun show(new: Field, place: Int) {
+            field = new
+            val name = new.label.ifEmpty { resources.getString(R.string.box_number, place + 1) }
+            val value = if (new.secret) "" else if (new.options.isEmpty()) new.value else new.options.filter { it.on }.joinToString { it.text }.ifEmpty { new.value }
+            contentDescription = when {
+                ticks -> name
+                new.kind == Field.Kind.SIGNATURE -> resources.getString(R.string.box_sign, name)
+                value.isEmpty() -> resources.getString(R.string.box_empty, name)
+                else -> resources.getString(R.string.box_value, name, value)
+            }
+        }
+
+        override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(info)
+            info.className = when (field.kind) {
+                Field.Kind.TICK -> CheckBox::class.java
+                Field.Kind.ONE_OF -> RadioButton::class.java
+                else -> Button::class.java
+            }.name
+            info.isCheckable = ticks
+            @Suppress("DEPRECATION") // The new call needs Android 16.
+            info.isChecked = ticks && field.on
+            info.isClickable = true
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+        }
+
+        override fun performAccessibilityAction(action: Int, extras: Bundle?): Boolean {
+            if (action != AccessibilityNodeInfo.ACTION_CLICK) return super.performAccessibilityAction(action, extras)
+            listener.tapField(field)
+            return true
+        }
     }
 
     /** Draws nothing. It tells a screen reader where a mark is, what it says and what you can do with it. */
@@ -361,6 +484,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
     }
 
     private companion object {
+        const val SHARP = 1.05f // From this zoom, a sharp part is worth it.
         val actions = listOf(
             R.id.move_up to R.string.move_up, R.id.move_down to R.string.move_down, R.id.move_left to R.string.move_left,
             R.id.move_right to R.string.move_right, R.id.bigger to R.string.bigger, R.id.smaller to R.string.smaller, R.id.erase to R.string.delete,

@@ -12,13 +12,27 @@ import android.text.InputFilter
 import android.text.InputType
 import android.util.AttributeSet
 import android.util.SizeF
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.CheckBox
+import android.widget.CompoundButton
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
+import dev.mrwick.pdfium.Answer
+import dev.mrwick.pdfium.Field
+import dev.mrwick.pdfium.canWrite
+import dev.mrwick.pdfium.choose
+import dev.mrwick.pdfium.clear
 import dev.mrwick.pdfium.disk
+import dev.mrwick.pdfium.tick
+import dev.mrwick.pdfium.write
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import kotlin.math.max
@@ -27,12 +41,14 @@ import kotlin.math.roundToInt
 
 private val inks = listOf(R.id.black to 0xFF000000.toInt(), R.id.blue to 0xFF1F3FBF.toInt(), R.id.red to 0xFFC62828.toInt())
 
-/** Shows one page over the page grid. You write and sign on it. Each step goes to [pages], so Undo works as in the grid. */
+/** Shows one page over the page grid. You write and sign on it, and fill in its form. Each step goes to [pages], so Undo works as in the grid. */
 class EditScreen(
     private val activity: Activity,
     private val pages: Pages,
     private val size: (Page) -> SizeF?,
     private val picture: (Page, RectF, Float) -> Bitmap,
+    private val fields: (Page) -> List<Field>,
+    private val fill: () -> Unit,
     private val choosePhoto: (Intent) -> Unit,
     private val chooseFolder: (Intent) -> Unit,
     private val closed: () -> Unit,
@@ -48,6 +64,7 @@ class EditScreen(
     private var stepsBefore = 0
     private var color = inks[0].second
     private var textSize = 0f // The size of your last text, so that all answers on a form look the same.
+    private var signBox: Field? = null // The box that you sign in, if you tapped one.
     private var waiting: Signature? = null // From a photo. The page may not be open again yet.
 
     init {
@@ -59,7 +76,7 @@ class EditScreen(
         click(R.id.page_before) { step(-1) }
         click(R.id.page_after) { step(1) }
         click(R.id.add_text) { askText(null) }
-        click(R.id.sign) { sign() }
+        click(R.id.sign) { sign(null) }
         click(R.id.change_mark) { askChange() }
         click(R.id.delete_mark) { act(selected, R.id.erase) }
         for ((button, ink) in inks) {
@@ -101,6 +118,7 @@ class EditScreen(
 
     private fun show() {
         val page = page ?: return close()
+        fill()
         sheet.show(page, size(page)!!, selected)
         val place = pages.all.indexOf(page)
         val mark = page.marks.getOrNull(selected)
@@ -121,7 +139,7 @@ class EditScreen(
         show(R.id.for_page, mark == null)
         show(R.id.for_mark, mark != null)
         show(R.id.change_mark, mark?.thing is Words)
-        view.findViewById<TextView>(R.id.edit_help).setText(if (mark == null) R.string.edit_help else R.string.mark_help)
+        view.findViewById<TextView>(R.id.edit_help).setText(if (mark != null) R.string.mark_help else if (sheet.fields.isEmpty()) R.string.edit_help else R.string.form_help)
         for ((button, ink) in inks) view.findViewById<View>(button).isSelected = mark?.color == ink
     }
 
@@ -142,7 +160,9 @@ class EditScreen(
         val old = pages.all
         pages.undo()
         // The step can be on another page. Show that one.
-        pages.all.zip(old).find { (now, before) -> now != before }?.let { id = it.first.id }
+        val (now, before) = pages.all.zip(old).run { find { (now, before) -> now.marks != before.marks } ?: find { (now, before) -> now != before } } ?: return select(-1)
+        val answer = before.answers.getOrNull(now.answers.size)
+        id = (if (now.marks != before.marks || answer == null) now else pages.all.find { it.source == now.source && it.index == answer.page } ?: now).id
         select(-1)
     }
 
@@ -154,6 +174,10 @@ class EditScreen(
     // What you do on the page
 
     override fun picture(page: Page, part: RectF, scale: Float) = picture.invoke(page, part, scale)
+
+    override fun fields(page: Page) = fields.invoke(page)
+
+    override fun showFields() = show()
 
     override fun tapPage(x: Float, y: Float) {
         val size = size(page ?: return)!!
@@ -203,6 +227,144 @@ class EditScreen(
     private fun say(mark: Mark, page: Page, size: SizeF) {
         val (x, y) = turnStep(mark.x / size.width - 0.5f, mark.y / size.height - 0.5f, page.turns)
         view.announceForAccessibility(activity.getString(R.string.place, ((x + 0.5f) * 100).roundToInt(), ((y + 0.5f) * 100).roundToInt()))
+    }
+
+    // Forms
+
+    override fun tapField(field: Field) {
+        val page = page ?: return
+        if (selected >= 0) return select(-1)
+        when (field.kind) {
+            Field.Kind.TICK, Field.Kind.ONE_OF -> {
+                val on = field.kind == Field.Kind.ONE_OF || !field.on
+                if (on == field.on) return
+                answer(field.tick(page.index, on))
+                @Suppress("DEPRECATION") // No text on the screen changes, so a live region has nothing to say.
+                view.announceForAccessibility(activity.getString(if (on) R.string.ticked else R.string.not_ticked))
+            }
+            Field.Kind.SIGNATURE -> sign(field)
+            Field.Kind.TEXT -> askBox(field)
+            else -> askChoice(field)
+        }
+    }
+
+    /** With a [mark], both are one step to undo. */
+    private fun answer(new: Answer, mark: Mark? = null) {
+        val page = page ?: return
+        val answers = page.answers + new
+        pages.change(pages.all.map {
+            if (it.source != page.source) it else it.copy(answers = answers, marks = if (mark != null && it.id == id) it.marks + mark else it.marks)
+        })
+        show()
+    }
+
+    private fun write(field: Field, text: String) {
+        val page = page ?: return
+        if (text == field.value) return
+        if (canWrite(text)) return answer(field.write(page.index, text))
+        // The font of the phone, in the place of the box.
+        val size = size(page)!!
+        val box = field.box
+        val width = box.width() * size.width
+        val height = box.height() * size.height
+        val line = Words(text, Float.MAX_VALUE)
+        val scale = min(1f, if (field.manyLines) 1f else min(height / line.height, width / line.width))
+        val words = Words(text, width / scale)
+        val high = if (field.manyLines) words.height * scale else height
+        answer(field.clear(page.index), Mark(words, box.left * size.width + words.width * scale / 2, box.top * size.height + high / 2, scale, 0, color))
+    }
+
+    /** The next box to write or choose in. You tap a tick or a signature yourself. */
+    private fun after(field: Field) = sheet.fields.run { drop(indexOfFirst { it.index == field.index } + 1) }.find { it.kind == Field.Kind.TEXT || it.options.isNotEmpty() }
+
+    private fun askNext(field: Field) = after(field)?.let(::tapField)
+
+    /** Shows [ask], and the box next to it. */
+    private fun show(ask: Ask, field: Field) {
+        sheet.filling = field.index
+        ask.setOnDismissListener { if (sheet.filling == field.index) sheet.filling = -1 }
+        ask.setCanceledOnTouchOutside(false) // One wrong tap would lose what you wrote.
+        ask.show()
+    }
+
+    private fun askBox(first: Field) {
+        var field = first
+        lateinit var input: EditText
+        val ask = Ask(activity, R.string.fill_title, first.label, R.string.done) { write(field, input.text.toString()) }
+        val next = textButton(R.string.next_box) {}
+        fun open(new: Field) {
+            field = new
+            ask.text.text = new.label
+            ask.text.visibility = if (new.label.isEmpty()) View.GONE else View.VISIBLE
+            input = ask.input(
+                R.string.text_hint, InputType.TYPE_CLASS_TEXT or when {
+                    new.secret -> InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    new.manyLines -> InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                    else -> InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                }
+            )
+            input.maxLines = if (new.manyLines) 5 else 1
+            input.filters = arrayOf(InputFilter.LengthFilter(if (new.most > 0) new.most else 2000))
+            input.setText(new.value)
+            input.setSelection(input.length())
+            val more = after(new)
+            next.visibility = if (more == null) View.GONE else View.VISIBLE
+            val go = {
+                write(field, input.text.toString())
+                if (more?.kind == Field.Kind.TEXT) {
+                    open(more) // In the same card, so that the keyboard stays.
+                    sheet.filling = more.index
+                } else {
+                    ask.dismiss()
+                    askNext(field)
+                }
+            }
+            next.setOnClickListener { go() }
+            input.imeOptions = if (more == null) EditorInfo.IME_ACTION_DONE else EditorInfo.IME_ACTION_NEXT
+            if (more != null && !new.manyLines) input.setOnEditorActionListener { _, _, key ->
+                if (key?.action != KeyEvent.ACTION_UP) go() // A real keyboard sends both.
+                true
+            }
+        }
+        open(first)
+        ask.add(next)
+        show(ask, first)
+        ask.setOnDismissListener { if (sheet.filling == field.index) sheet.filling = -1 } // [field] can be another one by now.
+    }
+
+    private fun askChoice(field: Field) {
+        val index = page?.index ?: return
+        var input: EditText? = null
+        val choices = ArrayList<CompoundButton>()
+        val save = {
+            val chosen = choices.indices.filterTo(HashSet()) { choices[it].isChecked }
+            val text = input?.text?.toString()
+            if (text != null) write(field, text)
+            else if (chosen != field.options.indices.filterTo(HashSet()) { field.options[it].on }) answer(field.choose(index, chosen))
+        }
+        val ask = Ask(activity, R.string.choose_title, field.label, R.string.done) { save() }
+        if (field.open) input = ask.input(R.string.text_hint, InputType.TYPE_CLASS_TEXT).apply { setText(field.value) }
+        val list = RadioGroup(activity)
+        field.options.forEach { option ->
+            if (input != null) list.addView(textButton(option.text) { input.setText(option.text); input.setSelection(input.length()) })
+            else {
+                val choice = if (field.many) CheckBox(activity) else RadioButton(activity)
+                choice.text = option.text
+                choice.setTextAppearance(Ui.style.Body)
+                choice.minHeight = (48 * activity.resources.displayMetrics.density).toInt()
+                choice.id = View.generateViewId()
+                list.addView(choice, -1, -2)
+                choice.isChecked = option.on
+                choices += choice
+            }
+        }
+        ask.add(list)
+        if (after(field) != null) ask.add(textButton(R.string.next_box) {
+            save()
+            ask.dismiss()
+            askNext(field)
+        })
+        show(ask, field)
     }
 
     // Text
@@ -263,15 +425,22 @@ class EditScreen(
     private fun put(signature: Signature) {
         val page = page ?: return
         val size = size(page)!!
+        signBox?.let {
+            signBox = null
+            val box = it.box
+            val scale = min(box.width() * size.width / signature.width, box.height() * size.height / signature.height)
+            return answer(it.clear(page.index), Mark(signature, box.centerX() * size.width, box.centerY() * size.height, scale, 0, color))
+        }
         val seen = if (page.turns % 2 == 0) size.width else size.height
         val (x, y) = sheet.middle()
         put(Mark(signature, x, y, min(seen * 0.35f / signature.width, seen * 0.2f / signature.height), (-page.turns).mod(4), color))
     }
 
-    private fun sign() = disk.execute {
+    private fun sign(box: Field?) = disk.execute {
         val all = signatures.all().map { (file, signature) -> Triple(file, signature, signature.picture(600)) }
         activity.runOnUiThread {
             if (activity.isDestroyed || id < 0) return@runOnUiThread
+            signBox = box
             val ask = Ask(activity, R.string.sign, activity.getString(if (all.isEmpty()) R.string.sign_first else R.string.sign_again), R.string.draw) { draw() }
             val list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
             all.forEachIndexed { i, (file, signature, picture) ->
@@ -307,8 +476,10 @@ class EditScreen(
         }
     }
 
-    private fun textButton(text: Int, action: () -> Unit) = TextView(activity, null, 0, Ui.style.TextButton).apply {
-        setText(text)
+    private fun textButton(text: Int, action: () -> Unit) = textButton(activity.getString(text), action)
+
+    private fun textButton(name: String, action: () -> Unit) = TextView(activity, null, 0, Ui.style.TextButton).apply {
+        text = name
         setOnClickListener { action() }
         layoutParams = ViewGroup.MarginLayoutParams(-1, -2).apply { topMargin = (8 * resources.displayMetrics.density).toInt() }
     }

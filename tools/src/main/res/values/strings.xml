@@ -2,7 +2,7 @@
     <string name="app_name">Teaspoon PDF Tools</string>
     <string name="short_name">PDF Tools</string>
     <string name="choose">Choose files</string>
-    <string name="empty">Combine PDFs and photos, move and delete pages, or write and sign on a page. The PDFs you save show up here.</string>
+    <string name="empty">Combine PDFs and photos, move and delete pages, fill in a form, or write and sign on a page. The PDFs you save show up here.</string>
     <string name="saved_heading">Saved</string>
     <string name="clear_title">Clear this list?</string>
     <string name="clear_text">This empties the list. It does not delete the PDFs that you saved.</string>
@@ -48,6 +48,16 @@
     <string name="page_before">Page before</string>
     <string name="page_after">Page after</string>
     <string name="edit_help">Tap the page where you want to write.</string>
+    <string name="form_help">Tap a box to fill it in, or tap the page to write.</string>
+    <string name="fill_title">Fill in this box</string>
+    <string name="choose_title">Choose for this box</string>
+    <string name="next_box">Next box</string>
+    <string name="box_number">Box %d</string>
+    <string name="box_empty">%s, empty</string>
+    <string name="box_value">%1$s, %2$s</string>
+    <string name="box_sign">%s, sign here</string>
+    <string name="ticked">Ticked</string>
+    <string name="not_ticked">Not ticked</string>
     <string name="mark_help">Drag to move it. Drag the dot to change the size.</string>
     <string name="text">Text</string>
     <string name="sign">Sign</string>

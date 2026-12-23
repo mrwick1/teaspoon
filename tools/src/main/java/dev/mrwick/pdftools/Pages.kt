@@ -1,7 +1,15 @@
 package dev.mrwick.pdftools
 
-/** One page of the new PDF: page [index] of the file [source], with [turns] quarter turns to the right. [marks] are the things you put on it. */
-data class Page(val id: Int, val source: Int, val index: Int, val turns: Int = 0, val marks: List<Mark> = emptyList())
+import dev.mrwick.pdfium.Answer
+
+/**
+ * One page of the new PDF: page [index] of the file [source], with [turns] quarter turns to the right. [marks] are the things
+ * you put on it. [answers] are what you filled in on the whole form [source]. All its pages have the same ones, because a
+ * box can show up on more than one page.
+ */
+data class Page(
+    val id: Int, val source: Int, val index: Int, val turns: Int = 0, val marks: List<Mark> = emptyList(), val answers: List<Answer> = emptyList(),
+)
 
 /** The pages of the new PDF in order, the selected ones, and each state before. */
 class Pages {
