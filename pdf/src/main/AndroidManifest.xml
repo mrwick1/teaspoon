@@ -25,7 +25,7 @@
         </activity>
         <provider
             android:name=".CopyProvider"
-            android:authorities="dev.mrwick.pdf.copies"
+            android:authorities="com.teaspoonapps.pdf.copies"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>

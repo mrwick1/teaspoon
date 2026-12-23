@@ -3,6 +3,7 @@
 Read `docs/decisions.md` before you change how an app works.
 
 - Never add the internet permission, analytics or ads.
+- The `applicationId` of each app starts with `com.teaspoonapps.`. It can never change after the first upload.
 - Add a library only if `docs/decisions.md` gets a new entry that says why.
 - Keep each app lean. Each app has a size budget for the arm64 download, and for the PDF apps it is 6 MB. Check it with `apkanalyzer apk download-size`. To go over a budget, add an entry to `docs/decisions.md` that says why.
 - Never download a feature inside an app. If a part is big and most people do not need it, make it an add-on app. Ask before you start one.

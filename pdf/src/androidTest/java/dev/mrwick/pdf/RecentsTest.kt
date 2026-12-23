@@ -45,7 +45,7 @@ class RecentsTest {
         assertEquals(listOf(100L, 100L), recents.all().map { it.size })
         add("d", size = 300) // Too big for a copy.
         assertEquals(listOf("c", "a"), keys())
-        val copy = Uri.parse("content://dev.mrwick.pdf.copies/a/a.pdf")
+        val copy = Uri.parse("content://com.teaspoonapps.pdf.copies/a/a.pdf")
         assertArrayEquals(ByteArray(100) { 'a'.code.toByte() }, context.contentResolver.openInputStream(copy)!!.use { it.readBytes() })
     }
 

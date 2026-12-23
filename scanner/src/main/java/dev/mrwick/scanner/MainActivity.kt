@@ -49,7 +49,7 @@ class MainActivity : Activity() {
 fun Activity.openPdf(uri: Uri) {
     // A file from Recents can have a file address, but only for a PDF that its app gave us once. We make our own PDFs.
     val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    for (app in listOf("dev.mrwick.pdf", null)) try {
+    for (app in listOf("com.teaspoonapps.pdf", null)) try {
         return startActivity(view.setPackage(app))
     } catch (e: RuntimeException) { // This app is not on the phone, or the file is gone.
     }

@@ -3,7 +3,7 @@ plugins { id("com.android.application") }
 android {
     namespace = "dev.mrwick.photosize"
     defaultConfig {
-        applicationId = "dev.mrwick.photosize"
+        applicationId = "com.teaspoonapps.photosize"
         versionCode = 1
         versionName = "0.1"
     }

@@ -3,7 +3,7 @@ plugins { id("com.android.application") }
 android {
     namespace = "dev.mrwick.pdftools"
     defaultConfig {
-        applicationId = "dev.mrwick.pdftools"
+        applicationId = "com.teaspoonapps.pdftools"
         versionCode = 1
         versionName = "0.1"
     }

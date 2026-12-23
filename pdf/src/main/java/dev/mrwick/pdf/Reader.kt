@@ -124,7 +124,7 @@ class Reader(
 
     private fun share() {
         val copy = Recents(activity).all().find { it.key == key && it.uri.scheme == "file" }
-        val address = if (copy == null) uri else Uri.parse("content://dev.mrwick.pdf.copies/$key/${Uri.encode(name)}")
+        val address = if (copy == null) uri else Uri.parse("content://com.teaspoonapps.pdf.copies/$key/${Uri.encode(name)}")
         val send = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, address)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = ClipData.newRawUri(null, address) // Lets the share screen itself read the name.

@@ -27,7 +27,7 @@
             android:exported="false" />
         <provider
             android:name=".FilesProvider"
-            android:authorities="dev.mrwick.scanner.files"
+            android:authorities="com.teaspoonapps.scanner.files"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>

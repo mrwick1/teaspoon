@@ -39,7 +39,7 @@ class FilesProvider : ContentProvider() {
     override fun delete(uri: Uri, where: String?, args: Array<String>?) = 0
 
     companion object {
-        val CAMERA: Uri = Uri.parse("content://dev.mrwick.scanner.files/camera.jpg")
-        fun shared(name: String): Uri = Uri.parse("content://dev.mrwick.scanner.files/share/${Uri.encode(name)}")
+        val CAMERA: Uri = Uri.parse("content://com.teaspoonapps.scanner.files/camera.jpg")
+        fun shared(name: String): Uri = Uri.parse("content://com.teaspoonapps.scanner.files/share/${Uri.encode(name)}")
     }
 }
