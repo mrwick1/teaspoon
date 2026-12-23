@@ -1,4 +1,4 @@
-package dev.mrwick.pdftools
+package dev.mrwick.pdfium
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -7,7 +7,6 @@ import android.graphics.Paint
 import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import dev.mrwick.pdfium.Pdfium
 import java.io.File
 import java.nio.ByteBuffer
 import kotlin.math.abs

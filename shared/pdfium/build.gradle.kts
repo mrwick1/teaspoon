@@ -1,4 +1,4 @@
-// The PDF engine, and the view that shows the pages.
+// The PDF engine, the view that shows the pages, and the code that turns an image into a page.
 plugins { id("com.android.library") }
 
 android {
