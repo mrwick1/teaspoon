@@ -13,4 +13,4 @@ set_target_properties(pdfium PROPERTIES
 
 add_library(teaspoon SHARED teaspoon.c)
 target_compile_options(teaspoon PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(teaspoon pdfium jnigraphics)
+target_link_libraries(teaspoon pdfium jnigraphics m z)

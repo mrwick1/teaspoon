@@ -14,6 +14,7 @@ import android.os.ParcelFileDescriptor.MODE_CREATE
 import android.os.ParcelFileDescriptor.MODE_READ_ONLY
 import android.os.ParcelFileDescriptor.MODE_READ_WRITE
 import android.os.ParcelFileDescriptor.MODE_TRUNCATE
+import android.text.format.Formatter
 import android.util.LruCache
 import android.util.SizeF
 import android.view.View
@@ -22,6 +23,8 @@ import android.widget.BaseAdapter
 import android.widget.FrameLayout
 import android.widget.GridView
 import android.widget.ImageButton
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import dev.mrwick.pdfium.Answer
@@ -40,11 +43,14 @@ import dev.mrwick.files.nameOf
 import dev.mrwick.pdfium.openImage
 import dev.mrwick.pdfium.openPdf
 import dev.mrwick.files.sharePdf
+import dev.mrwick.pdfium.shrink
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.GridDrag
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.setScreen
 import java.io.File
+import java.util.concurrent.FutureTask
+import kotlin.concurrent.thread
 import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -53,6 +59,14 @@ private const val ADD = 0
 private const val SAVE = 1
 private const val PHOTO = 2
 private const val EXPORT = 3
+
+/** Below this, "Save" does not ask how big the PDF can be. */
+private const val SMALL_FILE = 200_000
+
+/** How big the new PDF can be. [dpi] is the most dots per inch for a picture, and [quality] is that of its JPEG. */
+private enum class Size(val label: Int, val dpi: Int = 0, val quality: Int = 0) {
+    FULL(R.string.size_full), SMALLER(R.string.size_smaller, 150, 75), SMALLEST(R.string.size_smallest, 100, 50)
+}
 
 /** Shows the pages of one or more PDFs and images. An image is a page. You move, turn and delete them, write and sign on them, and save the result as a new PDF. */
 class PagesActivity : Activity() {
@@ -65,6 +79,8 @@ class PagesActivity : Activity() {
     private var restoring: Restoring? = null
     private var restored = false
     private var saving = false
+    private var progress: String? = null // Of a save that takes long.
+    private var size = Size.FULL // What you chose for the new PDF.
     private var saveTo: Uri? = null // The file picker can answer before the PDFs are open again.
     private var lastSaved: List<Page>? = null
     private val filled = HashMap<Int, List<Answer>>() // What the open forms show now.
@@ -112,7 +128,7 @@ class PagesActivity : Activity() {
         }
         click(R.id.delete) { pages.deleteSelected() }
         findViewById<View>(R.id.add).setOnClickListener { startActivityForResult(chooseFiles, ADD) }
-        findViewById<View>(R.id.save).setOnClickListener { chooseName() }
+        findViewById<View>(R.id.save).setOnClickListener { chooseSize() }
         findViewById<View>(R.id.edit_first).setOnClickListener { edit(pages.all.firstOrNull()) }
         findViewById<View>(R.id.edit_selected).setOnClickListener { edit(pages.toSave.firstOrNull()) }
         if (state == null) waiting += intent.chosen()
@@ -123,6 +139,7 @@ class PagesActivity : Activity() {
             }
             restoring = Restoring(files.size, marksFromBytes(state.getByteArray("marks")!!, list), state.getIntArray("selected")!!.toSet(), state.getInt("editing"))
             restored = state.getBoolean("changed")
+            size = Size.entries[state.getInt("size")]
             waiting += files + state.uris("waiting")
         }
         openNext()
@@ -156,6 +173,7 @@ class PagesActivity : Activity() {
         out.putInt("editing", old?.editing ?: editor.id)
         out.putIntArray("selected", (old?.selected ?: pages.selected).toIntArray())
         out.putBoolean("changed", changed)
+        out.putInt("size", size.ordinal)
     }
 
     /** Runs when each old file was tried. Without all of them, the old order means nothing. */
@@ -229,7 +247,7 @@ class PagesActivity : Activity() {
         findViewById<View>(R.id.no_pages).visibility = if (pages.all.isEmpty() && sources.isNotEmpty()) View.VISIBLE else View.GONE
         findViewById<TextView>(R.id.save).run {
             text = when {
-                saving -> getString(R.string.saving)
+                saving -> progress ?: getString(R.string.saving)
                 chosen in 1 until pages.all.size -> resources.getQuantityString(R.plurals.save_selected, chosen, chosen)
                 else -> getString(R.string.save)
             }
@@ -370,6 +388,31 @@ class PagesActivity : Activity() {
 
     // Save
 
+    /** The bytes of the pages in their files. A page counts as an equal part of its file. */
+    private fun bytes(list: List<Page>) = list.groupingBy { it.source }.eachCount().entries.sumOf { (source, count) ->
+        sources[source].file.statSize.toDouble() * count / (sources[source].sizes.size / 2)
+    }
+
+    private fun chooseSize() {
+        size = Size.FULL
+        if (bytes(pages.toSave) < SMALL_FILE) return chooseName()
+        val list = RadioGroup(this)
+        val choices = Size.entries.map { size ->
+            RadioButton(this).apply {
+                setText(size.label)
+                setTextAppearance(Ui.style.Body)
+                minHeight = (48 * resources.displayMetrics.density).toInt()
+                id = View.generateViewId()
+                list.addView(this, -1, -2)
+            }
+        }
+        choices[0].isChecked = true
+        Ask(this, R.string.size_title, getString(R.string.size_text), yes = R.string.size_save) {
+            size = Size.entries[choices.indexOfFirst { it.isChecked }]
+            chooseName()
+        }.apply { add(list) }.show()
+    }
+
     private fun chooseName() {
         val chosen = pages.toSave
         val used = chosen.map { it.source }.distinct()
@@ -381,6 +424,7 @@ class PagesActivity : Activity() {
                     used.size > 1 -> getString(R.string.name_combined)
                     used[0] in images -> name
                     chosen.size < pages.all.size -> getString(R.string.name_pages, name)
+                    size != Size.FULL && !changed -> getString(R.string.name_smaller, name)
                     else -> getString(R.string.name_edited, name)
                 } + ".pdf"
             ), SAVE
@@ -416,12 +460,13 @@ class PagesActivity : Activity() {
 
     /** PDFium holds the pages that it copies between documents in memory. */
     private fun fits(list: List<Page>, base: Int): Boolean {
-        val copied = list.filter { it.source != base }.groupingBy { it.source }.eachCount().entries.sumOf { (source, count) ->
-            sources[source].file.statSize.toDouble() * count / (sources[source].sizes.size / 2)
-        }
+        return bytes(list.filter { it.source != base }) * 2 < freeMemory()
+    }
+
+    private fun freeMemory(): Long {
         val memory = ActivityManager.MemoryInfo()
         getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
-        return copied * 2 < memory.availMem - memory.threshold
+        return memory.availMem - memory.threshold
     }
 
     private fun save(list: List<Page>, to: Uri) {
@@ -430,6 +475,7 @@ class PagesActivity : Activity() {
         saving = true
         refresh()
         val docs = LongArray(sources.size) { sources[it].doc }
+        val size = size
         val unlocked = list.any { sources[it.source].locked }
         // Not straight into the new file: you can choose a file to replace, and it can be one that we still read.
         val part = File.createTempFile("save", ".pdf", cacheDir)
@@ -456,8 +502,41 @@ class PagesActivity : Activity() {
             }
             if (marks != 0L) Pdfium.close(marks)
             over.delete()
-            disk.execute { finishSave(list, part, to, written, picture, unlocked) }
+            if (written && size != Size.FULL) {
+                // A file that you know has the size that you know. PDFium can make it a little bigger.
+                val alone = sources.singleOrNull()?.takeIf { base == 0 && 0 !in images }
+                val old = alone?.file?.statSize ?: part.length()
+                // Not on the thread of PDFium, or the screen could not draw pages for a long time.
+                thread { makeSmaller(part, size, list.size, old) { smallest, note -> disk.execute { finishSave(list, smallest, to, true, picture, unlocked, note) } } }
+            } else disk.execute { finishSave(list, part, to, written, picture, unlocked) }
         }
+    }
+
+    /** Calls [done] with the PDF to save, which is [full] if it cannot get smaller, and with a text about its size. */
+    private fun makeSmaller(full: File, size: Size, count: Int, old: Long, done: (File, String) -> Unit) {
+        val small = File.createTempFile("small", ".pdf", cacheDir)
+        val worked = try {
+            val smaller = shrink(full, small, size.dpi, size.quality, freeMemory()) { ready, all ->
+                runOnUiThread {
+                    progress = getString(R.string.making_smaller, ready + 1, all)
+                    findViewById<TextView>(R.id.save).text = progress // A full refresh would draw the grid again for each picture.
+                }
+            }
+            check(!smaller || FutureTask { check(small, count) {} }.also(Pdfium.thread::execute).get())
+            smaller
+        } catch (e: Exception) { // No space, or a file that we do not understand.
+            null
+        }
+        val (keep, drop) = if (worked == true) small to full else full to small
+        drop.delete()
+        val new = Formatter.formatShortFileSize(this, keep.length())
+        done(
+            keep, when {
+                worked == null -> getString(R.string.size_failed, new)
+                keep.length() > old * 0.95 -> getString(R.string.size_same, new)
+                else -> getString(R.string.size_changed, new, Formatter.formatShortFileSize(this, old))
+            }
+        )
     }
 
     /** Writes a PDF with only the marks. Android puts the letters that you used in it, so the text looks the same on each device. */
@@ -486,7 +565,7 @@ class PagesActivity : Activity() {
         return sizes.size / 2 == count
     }
 
-    private fun finishSave(list: List<Page>, part: File, to: Uri, written: Boolean, picture: Bitmap?, unlocked: Boolean) {
+    private fun finishSave(list: List<Page>, part: File, to: Uri, written: Boolean, picture: Bitmap?, unlocked: Boolean, note: String? = null) {
         // The owner of a locked file did not want it to be readable in a list.
         val done = written && deliver(part, to, list.size, saved, if (unlocked) null else picture)
         if (!written) delete(to)
@@ -494,12 +573,13 @@ class PagesActivity : Activity() {
         part.delete()
         runOnUiThread {
             saving = false
+            progress = null
             if (done) lastSaved = list
             when {
                 !done -> tell(getString(R.string.cannot_save))
                 isFinishing || isDestroyed -> tell(getString(R.string.saved))
                 else -> Ask(
-                    this, R.string.saved, if (unlocked) getString(R.string.saved_unlocked, name) else name,
+                    this, R.string.saved, listOfNotNull(name, note, if (unlocked) getString(R.string.saved_unlocked) else null).joinToString("\n\n"),
                     yes = R.string.share, no = R.string.done,
                 ) { share(to) }.show()
             }
