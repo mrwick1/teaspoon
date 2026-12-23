@@ -11,6 +11,7 @@
 #include <fpdf_text.h>
 #include <fpdfview.h>
 #include <jni.h>
+#include <math.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +19,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <zlib.h>
 
 // PDFium is not thread safe. Pdfium.kt documents the one-thread rule.
 
@@ -700,5 +702,160 @@ done:
     if (p) (*env)->ReleaseIntArrayElements(env, pages, p, JNI_ABORT);
     if (s) (*env)->ReleaseIntArrayElements(env, sources, s, JNI_ABORT);
     if (handles) (*env)->ReleaseLongArrayElements(env, docs, handles, JNI_ABORT);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+static FS_MATRIX times(FS_MATRIX a, FS_MATRIX b) {
+    FS_MATRIX to = {a.a * b.a + a.b * b.c, a.a * b.b + a.b * b.d, a.c * b.a + a.d * b.c, a.c * b.b + a.d * b.d, 0, 0};
+    return to; // Only sizes matter here, so the place stays 0.
+}
+
+// Calls [found] for each picture of the page, also in groups of objects, until it returns 0.
+typedef int (*Found)(void *to, FPDF_PAGEOBJECT picture, int number, FS_MATRIX matrix);
+
+static int each_picture(FPDF_PAGE page, FPDF_PAGEOBJECT group, FS_MATRIX matrix, int depth, int *number, Found found, void *to) {
+    int count = group ? FPDFFormObj_CountObjects(group) : FPDFPage_CountObjects(page);
+    for (int i = 0; i < count; i++) {
+        FPDF_PAGEOBJECT object = group ? FPDFFormObj_GetObject(group, (unsigned long) i) : FPDFPage_GetObject(page, i);
+        int type = object ? FPDFPageObj_GetType(object) : FPDF_PAGEOBJ_UNKNOWN;
+        FS_MATRIX own;
+        if ((type != FPDF_PAGEOBJ_IMAGE && type != FPDF_PAGEOBJ_FORM) || !FPDFPageObj_GetMatrix(object, &own)) continue;
+        own = times(own, matrix);
+        if (type == FPDF_PAGEOBJ_IMAGE ? !found(to, object, (*number)++, own)
+                                       : depth < 20 && !each_picture(page, object, own, depth + 1, number, found, to)) return 0;
+    }
+    return 1;
+}
+
+static int walk(FPDF_PAGE page, Found found, void *to) {
+    FS_MATRIX same = {1, 0, 0, 1, 0, 0};
+    int number = 0;
+    return each_picture(page, NULL, same, 0, &number, found, to);
+}
+
+typedef struct {
+    unsigned long least;
+    double *values;
+    int count, room;
+} Pictures;
+
+static int note_picture(void *param, FPDF_PAGEOBJECT picture, int number, FS_MATRIX m) {
+    Pictures *to = param;
+    unsigned int width, height;
+    unsigned long length = FPDFImageObj_GetImageDataRaw(picture, NULL, 0);
+    if (length < to->least || !FPDFImageObj_GetImagePixelSize(picture, &width, &height)) return 1;
+    unsigned char *data = malloc(length);
+    if (!data) return 1;
+    FPDFImageObj_GetImageDataRaw(picture, data, length);
+    double sum = (double) crc32(0, data, (uInt) length);
+    free(data);
+    if (to->count == to->room) {
+        int room = to->room * 2 + 8;
+        double *more = realloc(to->values, (size_t) room * 7 * sizeof(double));
+        if (!more) return 0;
+        to->values = more;
+        to->room = room;
+    }
+    double values[] = {number, width, height, hypot(m.a, m.b), hypot(m.c, m.d), (double) length, sum};
+    memcpy(to->values + to->count++ * 7, values, sizeof(values));
+    return 1;
+}
+
+JNIEXPORT jdoubleArray JNICALL Java_dev_mrwick_pdfium_Pdfium_pictures(JNIEnv *env, jobject self, jlong doc, jint index, jint least) {
+    (void) self;
+    Pictures found = {.least = (unsigned long) least};
+    FPDF_PAGE page = fresh_page((Doc *) (intptr_t) doc, index);
+    if (page) {
+        walk(page, note_picture, &found);
+        FPDF_ClosePage(page);
+    }
+    jdoubleArray result = (*env)->NewDoubleArray(env, found.count * 7);
+    if (result && found.count) (*env)->SetDoubleArrayRegion(env, result, 0, found.count * 7, found.values);
+    free(found.values);
+    return result;
+}
+
+typedef struct {
+    int number;
+    FPDF_BITMAP bitmap;
+} Wanted;
+
+static int take_picture(void *param, FPDF_PAGEOBJECT picture, int number, FS_MATRIX matrix) {
+    (void) matrix;
+    Wanted *to = param;
+    if (number != to->number) return 1;
+    to->bitmap = FPDFImageObj_GetBitmap(picture);
+    return 0;
+}
+
+// Each new dot is the average of all dots that it covers. Without this, thin letters in a scan would break.
+static int scale(FPDF_BITMAP from, unsigned char *to, const AndroidBitmapInfo *size) {
+    int format = FPDFBitmap_GetFormat(from), width = FPDFBitmap_GetWidth(from), height = FPDFBitmap_GetHeight(from);
+    int step = format == FPDFBitmap_Gray ? 1 : format == FPDFBitmap_BGR ? 3 : format == FPDFBitmap_BGRx ? 4 : 0;
+    int new_width = (int) size->width, new_height = (int) size->height;
+    const unsigned char *data = FPDFBitmap_GetBuffer(from);
+    if (!step || !data || width < new_width || height < new_height) return 0;
+    float *row = malloc((size_t) new_width * 3 * sizeof(float)), *sum = calloc((size_t) new_width * 3, sizeof(float));
+    int ok = row && sum, stride = FPDFBitmap_GetStride(from), green = step > 1 ? 1 : 0, red = step > 1 ? 2 : 0;
+    float across = (float) width / (float) new_width, down = (float) height / (float) new_height;
+    for (int y = 0, at = 0; ok && y < height && at < new_height; y++) {
+        const unsigned char *dot = data + (size_t) y * (size_t) stride;
+        for (int i = 0; i < new_width; i++) {
+            // The first and the last dot can be in it only in part.
+            float left = (float) i * across, right = i == new_width - 1 ? (float) width : left + across;
+            float r = 0, g = 0, b = 0, all = 0;
+            for (int x = (int) left; x < width && (float) x < right; x++) {
+                float part = ((float) x + 1 < right ? (float) x + 1 : right) - ((float) x > left ? (float) x : left);
+                const unsigned char *p = dot + x * step;
+                r += part * p[red];
+                g += part * p[green];
+                b += part * p[0];
+                all += part;
+            }
+            row[i * 3] = r / all;
+            row[i * 3 + 1] = g / all;
+            row[i * 3 + 2] = b / all;
+        }
+        // The row can end one new row and start the next.
+        float top = (float) y, bottom = (float) y + 1;
+        while (top < bottom && at < new_height) {
+            float end = at == new_height - 1 ? (float) height : (float) (at + 1) * down;
+            float part = (end < bottom ? end : bottom) - top;
+            if (part > 0) for (int i = 0; i < new_width * 3; i++) sum[i] += part * row[i];
+            if (end > bottom) break;
+            unsigned char *out = to + (size_t) at * size->stride;
+            for (int i = 0; i < new_width; i++, out += 4) {
+                for (int c = 0; c < 3; c++) {
+                    float value = sum[i * 3 + c] / down + 0.5f;
+                    out[c] = (unsigned char) (value > 255 ? 255 : value);
+                }
+                out[3] = 255;
+            }
+            memset(sum, 0, (size_t) new_width * 3 * sizeof(float));
+            top = end;
+            at++;
+        }
+    }
+    free(row);
+    free(sum);
+    return ok;
+}
+
+JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdfium_Pdfium_picture(JNIEnv *env, jobject self, jlong doc, jint index, jint number, jobject bitmap) {
+    (void) self;
+    AndroidBitmapInfo size;
+    void *pixels;
+    Wanted wanted = {number, NULL};
+    if (AndroidBitmap_getInfo(env, bitmap, &size) || size.format != ANDROID_BITMAP_FORMAT_RGBA_8888) return JNI_FALSE;
+    FPDF_PAGE page = fresh_page((Doc *) (intptr_t) doc, index);
+    if (!page) return JNI_FALSE;
+    walk(page, take_picture, &wanted);
+    FPDF_ClosePage(page);
+    int ok = wanted.bitmap && !AndroidBitmap_lockPixels(env, bitmap, &pixels);
+    if (ok) {
+        ok = scale(wanted.bitmap, pixels, &size);
+        AndroidBitmap_unlockPixels(env, bitmap);
+    }
+    if (wanted.bitmap) FPDFBitmap_Destroy(wanted.bitmap);
     return ok ? JNI_TRUE : JNI_FALSE;
 }

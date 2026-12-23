@@ -83,6 +83,16 @@ object Pdfium {
         marks: Long = 0, marked: IntArray = IntArray(pages.size) { -1 },
     ): Boolean
 
+    /**
+     * The pictures on page [index] that have at least [least] bytes in the file. 7 numbers for each: its number on the
+     * page, width and height in dots, width and height on the page in points, and the length and the CRC-32 of its bytes
+     * in the file.
+     */
+    external fun pictures(doc: Long, index: Int, least: Int): DoubleArray
+
+    /** Draws picture [number] of page [index] so that it fills the ARGB_8888 [bitmap], which must not be larger. Use [shrink]. */
+    external fun picture(doc: Long, index: Int, number: Int, bitmap: Bitmap): Boolean
+
     /** Android tags pointers in the top byte, so a valid handle can be negative. Errors are small. */
     fun isError(doc: Long) = doc in -100..0
 }
