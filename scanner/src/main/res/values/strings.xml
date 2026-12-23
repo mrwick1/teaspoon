@@ -1,0 +1,57 @@
+<resources>
+    <string name="app_name">Teaspoon Scanner</string>
+    <string name="scan">Scan</string>
+    <plurals name="go_on"><item quantity="one">Go on with your scan (%d page)</item><item quantity="other">Go on with your scan (%d pages)</item></plurals>
+    <string name="empty">Take photos of your papers and make one PDF. The PDFs you save show up here.</string>
+    <string name="saved_heading">Saved</string>
+    <string name="clear_title">Clear this list?</string>
+    <string name="clear_text">This empties the list. It does not delete the PDFs that you saved.</string>
+    <string name="cannot_open">No app can open this PDF, or it was moved or deleted.</string>
+
+    <plurals name="pages"><item quantity="one">%d page</item><item quantity="other">%d pages</item></plurals>
+    <string name="page">Page %d</string>
+    <string name="help">Tap a page to change it.</string>
+    <string name="no_pages">No pages yet. Take a photo of a paper, or choose a photo.</string>
+    <string name="take_photo">Take a photo</string>
+    <string name="choose_photos">Choose photos</string>
+    <string name="share">Share</string>
+    <string name="save">Save as PDF</string>
+    <string name="working">Making the PDF…</string>
+    <string name="file_name">Scan %s</string>
+    <string name="saved">Saved</string>
+    <string name="open">Open</string>
+    <string name="done">Done</string>
+    <string name="delete_all">Delete all pages</string>
+    <string name="delete_all_title">Delete all pages?</string>
+    <string name="delete_all_text">This deletes the photos of this scan. You cannot get them back.</string>
+    <string name="delete">Delete</string>
+    <string name="no_camera">This phone has no camera app. Choose a photo instead.</string>
+    <string name="no_photo">The camera app did not give a photo. Try again.</string>
+    <string name="not_a_photo">Can\'t open %s. It may be damaged, or it is not a photo.</string>
+    <string name="cannot_save">Can\'t save the PDF. The phone may be out of space.</string>
+    <string name="cannot_share">No app can share this file.</string>
+
+    <string name="delete_title">Delete this page?</string>
+    <string name="delete_text">This deletes the photo. You cannot get it back.</string>
+    <string name="turn">Turn</string>
+    <string name="black_white">Black and white</string>
+    <string name="take_again">Take again</string>
+    <string name="next_page">Next page</string>
+    <string name="drag_corners">Drag the corners to the corners of the paper.</string>
+    <string name="corner_1">Top left corner</string>
+    <string name="corner_2">Top right corner</string>
+    <string name="corner_3">Bottom right corner</string>
+    <string name="corner_4">Bottom left corner</string>
+    <string name="corner_place">%1$s, %2$d percent from the left, %3$d percent from the top</string>
+    <string name="move_left">Move the corner left</string>
+    <string name="move_right">Move the corner right</string>
+    <string name="move_up">Move the corner up</string>
+    <string name="move_down">Move the corner down</string>
+    <string name="blurry">The photo looks blurry. Hold the phone still and take it again.</string>
+    <string name="too_close">The paper fills the whole photo, so its edges may be missing. Hold the phone higher.</string>
+    <string name="cut_off">The paper may be cut off here: %s.</string>
+    <string name="side_left">left</string>
+    <string name="side_top">top</string>
+    <string name="side_right">right</string>
+    <string name="side_bottom">bottom</string>
+</resources>

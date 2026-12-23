@@ -1,0 +1,123 @@
+package dev.mrwick.scanner
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.util.AtomicFile
+import java.io.File
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** One page of a scan. [corners] are the corners of the paper in the photo, from 0 to 1, as in [WHOLE]. */
+class ScanPage(val id: Int, val corners: FloatArray = WHOLE, val turns: Int = 0, val blackAndWhite: Boolean = false) {
+    fun change(corners: FloatArray = this.corners, turns: Int = this.turns, blackAndWhite: Boolean = this.blackAndWhite) =
+        ScanPage(id, corners, turns, blackAndWhite)
+
+    /** The name of the finished page. Another cut gives another name, so an old picture never looks like the new one. */
+    val made get() = "$id-${(corners.toList() + turns + blackAndWhite).hashCode().toUInt()}.jpg"
+}
+
+/**
+ * The scan that is not a PDF yet. It is on the disk after each change, because a weak phone ends our app
+ * while the camera is open. Change it on the main thread only.
+ */
+class Draft private constructor(private val folder: File) {
+    private val list = AtomicFile(File(folder, "pages.json"))
+    var pages = listOf<ScanPage>()
+        private set
+
+    /** The camera app writes here. */
+    val camera = File(folder, "camera.jpg")
+
+    init {
+        folder.mkdirs()
+        try {
+            val saved = JSONArray(String(list.readFully()))
+            pages = List(saved.length()) { saved.getJSONObject(it) }.map {
+                val corners = it.getJSONArray("corners")
+                ScanPage(it.getInt("id"), FloatArray(8) { i -> corners.getDouble(i).toFloat() }, it.getInt("turns"), it.getBoolean("blackAndWhite"))
+            }.filter { photo(it.id).exists() }
+        } catch (e: Exception) { // There is no draft.
+        }
+        val known = pages.map { it.id }
+        files().filter { (idOf(it) ?: return@filter false) !in known }.forEach { it.delete() } // Android ended the app before it could.
+    }
+
+    private fun files() = folder.listFiles().orEmpty().asList()
+
+    /** The page of a file, or null for the list and the camera. */
+    private fun idOf(file: File) = file.name.substringBefore('.').substringBefore('-').toIntOrNull()
+
+    fun photo(id: Int) = File(folder, "$id.photo")
+
+    fun page(id: Int) = pages.find { it.id == id }
+
+    /** Takes the photo in [from], and puts it in the place of page [instead] or at the end. Returns null if it is not a photo. */
+    fun add(from: File, instead: Int? = null): ScanPage? {
+        if (runCatching { Photo(from) }.isFailure) {
+            from.delete()
+            return null
+        }
+        var id = (System.currentTimeMillis() / 100 % Int.MAX_VALUE).toInt() // Never the number of a page that you deleted.
+        while (photo(id).exists()) id++
+        if (!from.renameTo(photo(id))) return null
+        val old = instead?.let(::page)
+        val new = ScanPage(id, blackAndWhite = (old ?: pages.lastOrNull())?.blackAndWhite ?: false)
+        save(if (old == null) pages + new else pages.map { if (it === old) new else it })
+        return new
+    }
+
+    fun change(page: ScanPage) = save(pages.map { if (it.id == page.id) page else it })
+
+    fun delete(id: Int) = save(pages.filter { it.id != id })
+
+    fun clear() = save(emptyList())
+
+    private fun save(new: List<ScanPage>) {
+        val out = list.startWrite()
+        try {
+            val json = JSONArray()
+            for (it in new) {
+                json.put(
+                    JSONObject().put("id", it.id).put("corners", JSONArray(it.corners.map(Float::toDouble)))
+                        .put("turns", it.turns).put("blackAndWhite", it.blackAndWhite)
+                )
+            }
+            out.write(json.toString().toByteArray())
+            list.finishWrite(out)
+        } catch (e: java.io.IOException) { // No space. The pages stay in memory.
+            list.failWrite(out)
+        }
+        val gone = pages.map { it.id } - new.map { it.id }.toSet()
+        pages = new
+        if (gone.isNotEmpty()) worker.execute { files().filter { idOf(it) in gone }.forEach { it.delete() } } // There, because it can be reading one now.
+    }
+
+    /** The finished page as a JPEG. Makes it if it is not there yet. Slow, so call it on [worker]. Throws if there is no space. */
+    fun make(page: ScanPage): File {
+        val made = File(folder, page.made)
+        if (made.exists()) return made
+        files().filter { it.name.startsWith("${page.id}-") }.forEach { it.delete() }
+        val part = File(folder, "${page.id}-part")
+        val picture = Photo(photo(page.id)).flat(page.corners, page.turns)
+        if (page.blackAndWhite) blackAndWhite(picture)
+        val written = part.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        picture.recycle()
+        check(written && part.renameTo(made))
+        return made
+    }
+
+    companion object {
+        /** One page at a time. Two big photos at once would fill the memory of a weak phone. */
+        val worker: Executor = Executors.newSingleThreadExecutor()
+
+        private var only: Draft? = null
+        fun of(context: Context) = only ?: Draft(File(context.filesDir, "scan")).also { only = it }
+
+        /** For a test: reads the disk again, as after Android ended the app. */
+        fun forget() {
+            only = null
+        }
+    }
+}

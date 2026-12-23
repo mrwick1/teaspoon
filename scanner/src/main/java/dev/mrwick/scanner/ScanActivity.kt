@@ -1,0 +1,298 @@
+package dev.mrwick.scanner
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
+import android.util.LruCache
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.GridView
+import android.widget.ImageView
+import android.widget.TextView
+import android.widget.Toast
+import dev.mrwick.pdfium.Pdfium
+import dev.mrwick.pdfium.Recents
+import dev.mrwick.pdfium.byName
+import dev.mrwick.pdfium.chosen
+import dev.mrwick.pdfium.delete
+import dev.mrwick.pdfium.deliver
+import dev.mrwick.pdfium.disk
+import dev.mrwick.pdfium.imagesToPdf
+import dev.mrwick.pdfium.nameOf
+import dev.mrwick.pdfium.sharePdf
+import dev.mrwick.ui.R as Ui
+import dev.mrwick.ui.setScreen
+import java.io.File
+import java.time.LocalDate
+
+private const val CAMERA = 0
+private const val CHOOSE = 1
+private const val EDIT = 2
+private const val SAVE = 3
+
+/** The pages of the scan. You add photos, tap a page to change it, and make a PDF of all pages. */
+class ScanActivity : Activity() {
+    private val draft by lazy { Draft.of(this) }
+    private val saved by lazy { Recents(this) }
+    private var working = false
+    private var instead: Int? = null // The page that the next photo replaces.
+    private val adapter = Adapter()
+    private val pictures = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        setScreen(layoutInflater.inflate(R.layout.scan, null))
+        val grid = findViewById<GridView>(R.id.grid)
+        grid.adapter = adapter
+        grid.setOnItemClickListener { _, _, place, _ -> edit(draft.pages[place].id) }
+        click(Ui.id.back) { finish() }
+        click(R.id.take) { takePhoto() }
+        click(R.id.choose) { choosePhotos() }
+        click(R.id.share) { share() }
+        click(R.id.save) { chooseName() }
+        click(R.id.delete_all) {
+            AlertDialog.Builder(this).setTitle(R.string.delete_all_title).setMessage(R.string.delete_all_text)
+                .setNegativeButton(Ui.string.cancel, null)
+                .setPositiveButton(R.string.delete) { _, _ -> draft.clear(); finish() }
+                .show()
+        }
+        instead = state?.getInt("instead", 0)?.takeIf { it != 0 }
+        if (state == null) {
+            // Android can end the whole app while the camera is open. The photo is still there.
+            if (draft.camera.length() > 0) addPhoto() else if (draft.pages.isEmpty()) takePhoto()
+        }
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putInt("instead", instead ?: 0)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refresh()
+    }
+
+    private fun click(button: Int, action: () -> Unit) = findViewById<View>(button).setOnClickListener { action() }
+
+    private fun tell(text: String) = Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
+
+    // The screen
+
+    private fun refresh() {
+        val count = draft.pages.size
+        findViewById<TextView>(Ui.id.title).text = if (count == 0) "" else resources.getQuantityString(R.plurals.pages, count, count)
+        findViewById<View>(R.id.no_pages).visibility = if (count == 0) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.help).visibility = if (count == 0) View.INVISIBLE else View.VISIBLE
+        findViewById<View>(R.id.delete_all).visibility = if (count == 0) View.INVISIBLE else View.VISIBLE
+        findViewById<TextView>(R.id.save).setText(if (working) R.string.working else R.string.save)
+        for (id in listOf(R.id.save, R.id.share, R.id.delete_all)) enable(id, count > 0 && !working)
+        for (id in listOf(R.id.take, R.id.choose, R.id.grid)) enable(id, !working)
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun enable(id: Int, on: Boolean) = findViewById<View>(id).run {
+        isEnabled = on
+        alpha = if (on || id == R.id.grid) 1f else 0.4f
+    }
+
+    private inner class Adapter : BaseAdapter() {
+        override fun getCount() = draft.pages.size
+        override fun getItem(place: Int) = draft.pages[place]
+        override fun getItemId(place: Int) = draft.pages[place].id.toLong()
+        override fun hasStableIds() = true
+
+        override fun getView(place: Int, old: View?, parent: ViewGroup): View {
+            val page = draft.pages[place]
+            val cell = old ?: layoutInflater.inflate(R.layout.cell, parent, false)
+            cell.tag = page.made
+            cell.contentDescription = getString(R.string.page, place + 1)
+            cell.findViewById<TextView>(R.id.number).text = "%d".format(place + 1)
+            val view = cell.findViewById<ImageView>(R.id.picture)
+            val picture = pictures[page.made]
+            if (picture != null) view.setImageBitmap(picture)
+            else {
+                view.setImageResource(Ui.drawable.page_empty)
+                draw(cell, page)
+            }
+            return cell
+        }
+    }
+
+    /** Also makes the finished page, so that saving is fast later. */
+    private fun draw(cell: View, page: ScanPage) = Draft.worker.execute {
+        if (isDestroyed || draft.page(page.id) !== page) return@execute
+        val picture = pictures[page.made] ?: try {
+            small(draft.make(page))
+        } catch (e: Exception) { // No space. Saving tells you.
+            return@execute
+        }
+        pictures.put(page.made, picture)
+        runOnUiThread { if (cell.tag == page.made) cell.findViewById<ImageView>(R.id.picture).setImageBitmap(picture) }
+    }
+
+    private fun small(file: File): Bitmap {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, options)
+        options.inJustDecodeBounds = false
+        options.inSampleSize = 1
+        val side = 124 * resources.displayMetrics.density
+        while (options.outHeight / options.inSampleSize > side * 2 || options.outWidth / options.inSampleSize > side * 2) options.inSampleSize *= 2
+        return BitmapFactory.decodeFile(file.path, options)!!
+    }
+
+    // Add photos
+
+    private fun takePhoto() {
+        draft.camera.delete()
+        val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, FilesProvider.CAMERA)
+            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        intent.clipData = ClipData.newRawUri(null, FilesProvider.CAMERA)
+        try {
+            startActivityForResult(intent, CAMERA)
+        } catch (e: ActivityNotFoundException) {
+            tell(getString(R.string.no_camera))
+        }
+    }
+
+    private fun choosePhotos() = startActivityForResult(
+        Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), CHOOSE
+    )
+
+    private fun edit(id: Int) = startActivityForResult(Intent(this, EditActivity::class.java).putExtra("page", id), EDIT)
+
+    private fun addPhoto() {
+        val page = draft.add(draft.camera, instead)
+        instead = null
+        if (page == null) tell(getString(R.string.no_photo)) else edit(page.id)
+    }
+
+    private fun addPhotos(uris: List<Uri>) {
+        working = uris.isNotEmpty()
+        refresh()
+        disk.execute {
+            for (uri in uris) {
+                val copy = File.createTempFile("photo", null, cacheDir)
+                val copied = runCatching { contentResolver.openInputStream(uri)!!.use { from -> copy.outputStream().use { from.copyTo(it) } } }.isSuccess
+                val name = nameOf(uri)
+                runOnUiThread {
+                    val page = if (copied) draft.add(copy) else null
+                    if (page == null) tell(getString(R.string.not_a_photo, name))
+                    copy.delete()
+                    if (uri == uris.last()) {
+                        working = false
+                        if (page != null && uris.size == 1 && !isDestroyed) edit(page.id)
+                    }
+                    if (!isDestroyed) refresh()
+                }
+            }
+        }
+    }
+
+    override fun onActivityResult(request: Int, result: Int, data: Intent?) {
+        when (request) {
+            CAMERA -> if (result == RESULT_OK) addPhoto() else { // You closed the camera. You can still choose a photo.
+                draft.camera.delete()
+                instead = null
+            }
+            CHOOSE -> byName(data?.chosen().orEmpty(), ::addPhotos)
+            EDIT -> when (result) {
+                EditActivity.NEXT -> takePhoto()
+                EditActivity.AGAIN -> {
+                    instead = data?.getIntExtra("page", 0)
+                    takePhoto()
+                }
+            }
+            SAVE -> data?.data?.let(::save)
+        }
+    }
+
+    // Save
+
+    private val name get() = getString(R.string.file_name, LocalDate.now()) + ".pdf"
+
+    private fun chooseName() = startActivityForResult(
+        Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf").putExtra(Intent.EXTRA_TITLE, name), SAVE
+    )
+
+    /** Makes the PDF at [to], and calls [done] with the picture of its first page, or null if it did not work. */
+    private fun makePdf(to: File, done: (Bitmap?) -> Unit) {
+        val pages = draft.pages
+        working = true
+        refresh()
+        Draft.worker.execute {
+            val picture = try {
+                val made = pages.map(draft::make)
+                imagesToPdf(to, made.map { file -> { file.inputStream() } })
+                small(made[0])
+            } catch (e: Exception) { // No space.
+                null
+            }
+            Pdfium.thread.execute { done(picture?.takeIf { opens(to, pages.size) }) }
+        }
+    }
+
+    /** Opens the new file, so that a broken one never counts as saved. */
+    private fun opens(file: File, count: Int): Boolean {
+        val doc = Pdfium.open(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).detachFd())
+        if (Pdfium.isError(doc)) return false
+        val pages = Pdfium.pageSizes(doc).size / 2
+        Pdfium.close(doc)
+        return pages == count
+    }
+
+    private fun save(to: Uri) {
+        val count = draft.pages.size
+        val part = File.createTempFile("save", ".pdf", cacheDir)
+        makePdf(part) { picture ->
+            disk.execute {
+                val done = picture != null && deliver(part, to, count, saved, picture)
+                if (picture == null) delete(to) // The file picker made an empty file.
+                part.delete()
+                val name = nameOf(to)
+                runOnUiThread {
+                    working = false
+                    if (done) draft.clear() // The PDF has everything now.
+                    if (!isDestroyed) refresh()
+                    when {
+                        !done -> tell(getString(R.string.cannot_save))
+                        isFinishing || isDestroyed -> tell(getString(R.string.saved))
+                        else -> AlertDialog.Builder(this).setTitle(R.string.saved).setMessage(name)
+                            .setPositiveButton(R.string.open) { _, _ -> openPdf(to) }
+                            .setNegativeButton(R.string.done, null)
+                            .setOnDismissListener { finish() }
+                            .show()
+                    }
+                }
+            }
+        }
+    }
+
+    /** Shares the PDF without a saved file. The scan stays, because the other app can fail. */
+    private fun share() {
+        val folder = File(cacheDir, "share")
+        folder.deleteRecursively()
+        folder.mkdirs()
+        val name = name
+        makePdf(File(folder, name)) { picture ->
+            runOnUiThread {
+                working = false
+                if (isDestroyed) return@runOnUiThread
+                refresh()
+                if (picture == null) tell(getString(R.string.cannot_save))
+                else if (!sharePdf(FilesProvider.shared(name))) tell(getString(R.string.cannot_share))
+            }
+        }
+    }
+}

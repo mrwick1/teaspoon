@@ -3,7 +3,6 @@ package dev.mrwick.pdftools
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.AlertDialog
-import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -13,7 +12,6 @@ import android.os.ParcelFileDescriptor
 import android.os.ParcelFileDescriptor.MODE_CREATE
 import android.os.ParcelFileDescriptor.MODE_READ_WRITE
 import android.os.ParcelFileDescriptor.MODE_TRUNCATE
-import android.provider.DocumentsContract
 import android.util.LruCache
 import android.view.DragEvent
 import android.view.View
@@ -25,12 +23,16 @@ import android.widget.Toast
 import dev.mrwick.pdfium.Opened
 import dev.mrwick.pdfium.Pdfium
 import dev.mrwick.pdfium.Recents
+import dev.mrwick.pdfium.byName
+import dev.mrwick.pdfium.chosen
+import dev.mrwick.pdfium.delete
+import dev.mrwick.pdfium.deliver
 import dev.mrwick.pdfium.disk
-import dev.mrwick.pdfium.fingerprint
 import dev.mrwick.pdfium.isImage
 import dev.mrwick.pdfium.nameOf
 import dev.mrwick.pdfium.openImage
 import dev.mrwick.pdfium.openPdf
+import dev.mrwick.pdfium.sharePdf
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.setScreen
 import java.io.File
@@ -404,24 +406,10 @@ class PagesActivity : Activity() {
     }
 
     private fun finishSave(list: List<Page>, part: File, to: Uri, written: Boolean, picture: Bitmap?, unlocked: Boolean) {
-        val done = try {
-            check(written)
-            contentResolver.openOutputStream(to, "wt")!!.use { out -> part.inputStream().use { it.copyTo(out) } }
-            true
-        } catch (e: Exception) { // No space, or the app that owns the place failed.
-            delete(to) // Half a PDF is worse than none.
-            false
-        }
+        // The owner of a locked file did not want it to be readable in a list.
+        val done = written && deliver(part, to, list.size, saved, if (unlocked) null else picture)
+        if (!written) delete(to)
         val name = nameOf(to)
-        if (done) try {
-            ParcelFileDescriptor.open(part, ParcelFileDescriptor.MODE_READ_ONLY).use {
-                val key = fingerprint(it)
-                if (saved.all().any { old -> old.uri == to }) saved.remove(to) // You replaced it.
-                saved.add(key, name, to, list.size, false, it)
-                saved.setPreview(key, if (unlocked) null else picture) // Its owner did not want it to be readable in a list.
-            }
-        } catch (e: Exception) { // The PDF is safe. Only the list does not have it.
-        }
         part.delete()
         runOnUiThread {
             saving = false
@@ -439,22 +427,8 @@ class PagesActivity : Activity() {
         }
     }
 
-    private fun delete(uri: Uri) = try {
-        DocumentsContract.deleteDocument(contentResolver, uri)
-    } catch (e: Exception) { // Its app cannot delete, or it is gone already.
-        false
-    }
-
     private fun share(uri: Uri) {
-        val send = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        send.clipData = ClipData.newRawUri(null, uri) // Lets the share screen itself read the name.
-        try {
-            // This app takes PDFs too, but you just came from it.
-            startActivity(Intent.createChooser(send, null).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(componentName)))
-        } catch (e: RuntimeException) { // No app takes a PDF, or the file is gone.
-            tell(getString(R.string.cannot_share))
-        }
+        if (!sharePdf(uri)) tell(getString(R.string.cannot_share))
     }
 
     // Leave

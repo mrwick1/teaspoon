@@ -59,11 +59,23 @@ fun Activity.openImage(uri: Uri, done: (Opened) -> Unit) = disk.execute {
     runOnUiThread { if (!isDestroyed) done(result) }
 }
 
+/** [imagesToPdf] with one image. */
+fun imageToPdf(to: File, open: () -> InputStream) = imagesToPdf(to, listOf(open))
+
 /**
- * Writes a PDF with the image on one page. The page has the shape of the image and fits on A4 paper.
- * A normal photo goes in as it is, so it stays as sharp as before. [open] can run more than once.
+ * Writes a PDF with each image on its own page. A page has the shape of its image and fits on A4 paper.
+ * A normal photo goes in as it is, so it stays as sharp as before. Only one image at a time is in memory.
+ * Each function in [images] can run more than once.
  */
-fun imageToPdf(to: File, open: () -> InputStream) {
+fun imagesToPdf(to: File, images: List<() -> InputStream>) = PdfFile(to).use { pdf ->
+    // Each page uses four numbers: the page, its content, its image and the colors of the image.
+    fun number(place: Int) = 3 + place * 4
+    pdf.add(1, "<</Type/Catalog/Pages 2 0 R>>")
+    pdf.add(2, "<</Type/Pages/Kids[${images.indices.joinToString(" ") { "${number(it)} 0 R" }}]/Count ${images.size}>>")
+    images.forEachIndexed { i, open -> addPage(pdf, number(i), open) }
+}
+
+private fun addPage(pdf: PdfFile, number: Int, open: () -> InputStream) {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     open().use { BitmapFactory.decodeStream(it, null, bounds) }
     check(bounds.outWidth > 0 && bounds.outHeight > 0)
@@ -78,31 +90,28 @@ fun imageToPdf(to: File, open: () -> InputStream) {
     val width = if (ratio < 1) minOf(842f, 595 / ratio) else if (ratio > 2.5f) 595f else minOf(595f, 842 / ratio)
     val height = minOf(width * ratio, 14_400f) // The most that a PDF allows.
 
-    PdfFile(to).use { pdf ->
-        pdf.add(1, "<</Type/Catalog/Pages 2 0 R>>")
-        pdf.add(2, "<</Type/Pages/Kids[3 0 R]/Count 1>>")
-        pdf.add(3, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 $width $height]/Resources<</XObject<</I 5 0 R>>>>/Contents 4 0 R>>")
-        pdf.add(4, "<<", "q ${place(turn, width, height)} cm /I Do Q".toByteArray())
-        val image = "<</Type/XObject/Subtype/Image/BitsPerComponent 8"
-        if (jpeg != null) {
-            val color = if (jpeg.colors == 1) "/DeviceGray" else "/DeviceRGB"
-            val space = if (jpeg.profile == null) color else "[/ICCBased 6 0 R]"
-            pdf.add(5, "$image/Width ${jpeg.width}/Height ${jpeg.height}/ColorSpace$space/Filter/DCTDecode", jpeg.data)
-            jpeg.profile?.let { pdf.add(6, "<</N ${jpeg.colors}/Alternate$color", it) }
-            return
-        }
+    pdf.add(number, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 $width $height]/Resources<</XObject<</I ${number + 2} 0 R>>>>/Contents ${number + 1} 0 R>>")
+    pdf.add(number + 1, "<<", "q ${place(turn, width, height)} cm /I Do Q".toByteArray())
+    val image = "<</Type/XObject/Subtype/Image/BitsPerComponent 8"
+    if (jpeg != null) {
+        val color = if (jpeg.colors == 1) "/DeviceGray" else "/DeviceRGB"
+        val space = if (jpeg.profile == null) color else "[/ICCBased ${number + 3} 0 R]"
+        pdf.add(number + 2, "$image/Width ${jpeg.width}/Height ${jpeg.height}/ColorSpace$space/Filter/DCTDecode", jpeg.data)
+        if (jpeg.profile != null) return pdf.add(number + 3, "<</N ${jpeg.colors}/Alternate$color", jpeg.profile)
+    } else {
         val bitmap = decode(open, pixels)
         val size = "$image/Width ${bitmap.width}/Height ${bitmap.height}/ColorSpace/DeviceRGB"
         val bytes = ByteArrayOutputStream()
         if (bounds.outMimeType == "image/png" && pixels <= MOST_PIXELS) { // A screenshot. A JPEG would blur its text.
             deflate(bitmap, bytes)
-            pdf.add(5, "$size/Filter/FlateDecode/DecodeParms<</Predictor 15/Colors 3/Columns ${bitmap.width}>>", bytes.toByteArray())
+            pdf.add(number + 2, "$size/Filter/FlateDecode/DecodeParms<</Predictor 15/Colors 3/Columns ${bitmap.width}>>", bytes.toByteArray())
         } else {
             bitmap.compress(Bitmap.CompressFormat.JPEG, 90, bytes)
-            pdf.add(5, "$size/Filter/DCTDecode", cleanJpeg(bytes.toByteArray())!!.data)
+            pdf.add(number + 2, "$size/Filter/DCTDecode", cleanJpeg(bytes.toByteArray())!!.data)
         }
         bitmap.recycle()
     }
+    pdf.add(number + 3, "null")
 }
 
 /** The matrix that puts the image on the page, for each of the 8 ways to hold a camera. */

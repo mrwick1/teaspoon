@@ -1,0 +1,136 @@
+package dev.mrwick.scanner
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.ParcelFileDescriptor
+import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.GridView
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.mrwick.pdfium.Pdfium
+import dev.mrwick.pdfium.imagesToPdf
+import java.io.File
+import java.util.concurrent.FutureTask
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ScanTest {
+    private val phone = InstrumentationRegistry.getInstrumentation()
+    private val app = phone.targetContext
+    private var draft = Draft.of(app)
+
+    private fun <T> main(action: () -> T): T {
+        val task = FutureTask(action)
+        phone.runOnMainSync(task)
+        return task.get()
+    }
+
+    private fun waitForWorker() = FutureTask {}.also(Draft.worker::execute).get()
+
+    private fun again() {
+        waitForWorker()
+        Draft.forget()
+        draft = Draft.of(app)
+    }
+
+    private fun photo(color: Int = Color.WHITE): File {
+        val photo = Bitmap.createBitmap(600, 800, Bitmap.Config.ARGB_8888)
+        photo.eraseColor(color)
+        return photo.saveTo(File(app.cacheDir, "new"))
+    }
+
+    @Before
+    @After
+    fun empty() {
+        main { draft.clear() }
+        waitForWorker()
+        File(app.filesDir, "scan").deleteRecursively()
+        again()
+    }
+
+    @Test
+    fun theScanIsStillThereAfterAndroidEndsTheApp() {
+        val first = main { draft.add(photo())!! }
+        val second = main { draft.add(photo())!! }
+        main { draft.change(second.change(corners = PAPER, turns = 3, blackAndWhite = true)) }
+        again()
+        assertEquals(listOf(first.id, second.id), draft.pages.map { it.id })
+        assertArrayEquals(PAPER, draft.pages[1].corners, 0f)
+        assertEquals(3 to true, draft.pages[1].run { turns to blackAndWhite })
+    }
+
+    @Test
+    fun aNewPhotoTakesThePlaceOfTheOldOne() {
+        val ids = List(3) { main { draft.add(photo())!!.id } }
+        val new = main { draft.add(photo(), instead = ids[1])!!.id }
+        assertEquals(listOf(ids[0], new, ids[2]), draft.pages.map { it.id })
+        waitForWorker()
+        assertFalse(draft.photo(ids[1]).exists())
+    }
+
+    @Test
+    fun refusesAFileThatIsNotAPhoto() {
+        val file = File(app.cacheDir, "new").apply { writeText("hello") }
+        assertNull(main { draft.add(file) })
+        assertTrue(draft.pages.isEmpty())
+    }
+
+    @Test
+    fun makesOnePdfWithAllPagesInOrder() {
+        val colors = listOf(Color.RED, Color.GREEN, Color.BLUE)
+        colors.forEach { main { draft.add(photo(it)) } }
+        val files = FutureTask { draft.pages.map(draft::make) }.also(Draft.worker::execute).get()
+        val pdf = File(app.cacheDir, "test.pdf")
+        imagesToPdf(pdf, files.map { file -> { file.inputStream() } })
+        val found = FutureTask {
+            val doc = Pdfium.open(ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY).detachFd())
+            val picture = Bitmap.createBitmap(30, 40, Bitmap.Config.ARGB_8888)
+            List(Pdfium.pageSizes(doc).size / 2) { Pdfium.render(doc, it, picture, 0, 0, 30, 40); picture.getPixel(15, 20) }.also { Pdfium.close(doc) }
+        }.also(Pdfium.thread::execute).get()
+        assertEquals(3, found.size)
+        for ((a, b) in colors.zip(found)) assertTrue(listOf(16, 8, 0).all { kotlin.math.abs((a shr it and 255) - (b shr it and 255)) < 12 })
+    }
+
+    private fun <T : Activity> open(kind: Class<T>, page: Int): Activity =
+        phone.startActivitySync(Intent(app, kind).putExtra("page", page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+    /** Only with the interface that a screen reader uses. */
+    @Test
+    fun aScreenReaderCanMoveACornerAndOpenAPage() {
+        val id = main { draft.add(photo())!!.id }
+        val edit = open(EditActivity::class.java, id)
+        waitForWorker()
+        phone.waitForIdleSync()
+        fun press(view: View) = main { view.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null) }
+        val crop = edit.findViewById<CropView>(R.id.crop)
+        val corner = List(crop.childCount) { crop.getChildAt(it) }.first { it.contentDescription.startsWith(app.getString(R.string.corner_3)) }
+        assertTrue(corner.createAccessibilityNodeInfo().isClickable)
+        press(corner)
+        repeat(5) { press(edit.findViewById(R.id.left)) }
+        repeat(3) { press(edit.findViewById(R.id.up)) }
+        assertArrayEquals(floatArrayOf(0f, 0f, 1f, 0f, .95f, .97f, 0f, 1f), draft.pages[0].corners, 0.001f)
+        assertEquals(app.getString(R.string.corner_place, app.getString(R.string.corner_3), 95, 97), corner.contentDescription.toString())
+        press(edit.findViewById(R.id.turn)) // Now the same corner is at the bottom left, and "left" goes to the bottom of the photo.
+        assertTrue(corner.contentDescription.startsWith(app.getString(R.string.corner_4)))
+        press(edit.findViewById(R.id.right))
+        assertArrayEquals(floatArrayOf(.95f, .96f), draft.pages[0].corners.copyOfRange(4, 6), 0.001f)
+        edit.finish()
+
+        val scan = open(ScanActivity::class.java, 0)
+        val grid = scan.findViewById<GridView>(R.id.grid)
+        phone.waitForIdleSync()
+        assertEquals(app.getString(R.string.page, 1), grid.getChildAt(0).contentDescription)
+        scan.finish()
+    }
+}
