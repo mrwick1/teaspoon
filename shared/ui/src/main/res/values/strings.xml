@@ -1,5 +1,10 @@
 <resources>
     <string name="promise">No ads. No tracking. Your files stay on your phone.</string>
+    <string name="privacy">Privacy</string>
+    <string name="privacy_text">This app collects nothing. It has no internet permission, so it cannot send anything. What it keeps stays on your phone until you remove it.</string>
+    <string name="privacy_read">Read all</string>
+    <string name="privacy_close">Close</string>
+    <string name="privacy_cannot_open">No app can open the privacy policy.</string>
     <string name="clear">Clear all</string>
     <string name="as_tiles">Show as tiles</string>
     <string name="as_list">Show as a list</string>
