@@ -5,18 +5,24 @@ import android.app.ActivityManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.RectF
+import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.ParcelFileDescriptor.MODE_CREATE
+import android.os.ParcelFileDescriptor.MODE_READ_ONLY
 import android.os.ParcelFileDescriptor.MODE_READ_WRITE
 import android.os.ParcelFileDescriptor.MODE_TRUNCATE
 import android.util.LruCache
+import android.util.SizeF
 import android.view.DragEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
+import android.widget.FrameLayout
 import android.widget.GridView
+import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
 import dev.mrwick.pdfium.Opened
@@ -36,13 +42,16 @@ import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.setScreen
 import java.io.File
+import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 private const val ADD = 0
 private const val SAVE = 1
+private const val PHOTO = 2
+private const val EXPORT = 3
 
-/** Shows the pages of one or more PDFs and images. An image is a page. You move, turn and delete them, and save the result as a new PDF. */
+/** Shows the pages of one or more PDFs and images. An image is a page. You move, turn and delete them, write and sign on them, and save the result as a new PDF. */
 class PagesActivity : Activity() {
     private val pages = Pages()
     private val sources = ArrayList<Opened.Pdf>()
@@ -57,6 +66,8 @@ class PagesActivity : Activity() {
     private var lastSaved: List<Page>? = null
 
     private lateinit var grid: GridView
+    private lateinit var gridScreen: View
+    private lateinit var editor: EditScreen
     private val adapter = Adapter()
     private val pictures = object : LruCache<Pair<Int, Int>, Bitmap>(12 * 1024 * 1024) {
         override fun sizeOf(key: Pair<Int, Int>, value: Bitmap) = value.byteCount
@@ -64,17 +75,18 @@ class PagesActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        setScreen(layoutInflater.inflate(R.layout.pages, null))
-        findViewById<View>(Ui.id.title).accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE // Says how many pages you selected.
+        gridScreen = layoutInflater.inflate(R.layout.pages, null)
+        editor = EditScreen(this, pages, ::size, ::picture, { startActivityForResult(it, PHOTO) }, { startActivityForResult(it, EXPORT) }, ::closeEditor)
+        setScreen(FrameLayout(this).apply { addView(gridScreen); addView(editor.view) })
+        title.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE // Says how many pages you selected.
         grid = findViewById(R.id.grid)
         grid.adapter = adapter
         grid.setOnItemClickListener { _, _, place, _ -> pages.toggle(pages.all[place].id); refresh() }
         grid.setOnItemLongClickListener { _, cell, place, _ -> startDrag(cell, pages.all[place].id) }
         grid.setOnDragListener(Dragging())
-        findViewById<View>(Ui.id.back).setOnClickListener { leave() }
+        gridScreen.findViewById<View>(Ui.id.back).setOnClickListener { if (pages.selected.isEmpty()) leave() else unselect() }
         click(R.id.undo) { pages.undo() }
         click(R.id.select_all) { pages.selectAll() }
-        click(R.id.unselect) { pages.unselect() }
         click(R.id.rotate) {
             pages.turnSelected()
             @Suppress("DEPRECATION") // No text on the screen changes, so a live region has nothing to say.
@@ -83,11 +95,13 @@ class PagesActivity : Activity() {
         click(R.id.delete) { pages.deleteSelected() }
         findViewById<View>(R.id.add).setOnClickListener { startActivityForResult(chooseFiles, ADD) }
         findViewById<View>(R.id.save).setOnClickListener { chooseName() }
+        findViewById<View>(R.id.edit_first).setOnClickListener { edit(pages.all.firstOrNull()) }
+        findViewById<View>(R.id.edit_selected).setOnClickListener { edit(pages.toSave.firstOrNull()) }
         if (state == null) waiting += intent.chosen()
         else {
             val files = state.uris("files")
             val list = state.getIntArray("pages")!!.asList().chunked(4) { (id, source, index, turns) -> Page(id, source, index, turns) }
-            restoring = Restoring(files.size, list, state.getIntArray("selected")!!.toSet())
+            restoring = Restoring(files.size, marksFromBytes(state.getByteArray("marks")!!, list), state.getIntArray("selected")!!.toSet(), state.getInt("editing"))
             restored = state.getBoolean("changed")
             waiting += files + state.uris("waiting")
         }
@@ -100,7 +114,7 @@ class PagesActivity : Activity() {
     // Open
 
     /** The state from before Android ended the activity. A phone with little memory does that while the file picker is open. */
-    private class Restoring(val files: Int, val pages: List<Page>, val selected: Set<Int>) {
+    private class Restoring(val files: Int, val pages: List<Page>, val selected: Set<Int>, val editing: Int) {
         var tried = 0
     }
 
@@ -114,6 +128,8 @@ class PagesActivity : Activity() {
         out.putParcelableArrayList("files", ArrayList(again))
         out.putParcelableArrayList("waiting", ArrayList((listOfNotNull(opening) + waiting).filter { it !in again }))
         out.putIntArray("pages", (old?.pages ?: pages.all).flatMap { listOf(it.id, it.source, it.index, it.turns) }.toIntArray())
+        out.putByteArray("marks", marksToBytes(old?.pages ?: pages.all))
+        out.putInt("editing", old?.editing ?: editor.id)
         out.putIntArray("selected", (old?.selected ?: pages.selected).toIntArray())
         out.putBoolean("changed", changed)
     }
@@ -121,7 +137,10 @@ class PagesActivity : Activity() {
     /** Runs when each old file was tried. Without all of them, the old order means nothing. */
     private fun restore(old: Restoring) {
         restoring = null
-        if (sources.size == old.files) pages.restore(old.pages, old.selected)
+        if (sources.size == old.files) {
+            pages.restore(old.pages, old.selected)
+            pages.all.find { it.id == old.editing }?.let(::edit)
+        }
         else {
             sources.forEachIndexed { i, it -> pages.add(i, it.sizes.size / 2) }
             saveTo?.let(::giveUp)
@@ -169,11 +188,15 @@ class PagesActivity : Activity() {
 
     private fun refresh() {
         val chosen = pages.selected.size
-        findViewById<TextView>(Ui.id.title).text = when {
+        title.text = when {
             chosen > 0 -> resources.getQuantityString(R.plurals.selected, chosen, chosen)
             sources.size == 1 -> sources[0].name
             sources.size > 1 -> resources.getQuantityString(R.plurals.files, sources.size, sources.size)
             else -> ""
+        }
+        gridScreen.findViewById<ImageButton>(Ui.id.back).run {
+            setImageResource(if (chosen == 0) Ui.drawable.back else Ui.drawable.close)
+            contentDescription = getString(if (chosen == 0) Ui.string.back else R.string.unselect)
         }
         findViewById<View>(R.id.undo).visibility = if (pages.canUndo) View.VISIBLE else View.INVISIBLE
         findViewById<View>(R.id.for_all).visibility = if (chosen == 0) View.VISIBLE else View.GONE
@@ -188,7 +211,18 @@ class PagesActivity : Activity() {
             isEnabled = !saving && opening == null && pages.all.isNotEmpty()
             alpha = if (isEnabled) 1f else 0.4f
         }
+        for (button in listOf(R.id.edit_first, R.id.edit_selected)) findViewById<View>(button).run {
+            isEnabled = pages.all.isNotEmpty()
+            alpha = if (isEnabled) 1f else 0.4f
+        }
         adapter.show(pages.all)
+    }
+
+    private val title get() = gridScreen.findViewById<TextView>(Ui.id.title)
+
+    private fun unselect() {
+        pages.unselect()
+        refresh()
     }
 
     private inner class Adapter : BaseAdapter() {
@@ -210,7 +244,7 @@ class PagesActivity : Activity() {
         override fun getView(place: Int, old: View?, parent: ViewGroup): View {
             val cell = old as? PageCell ?: PageCell(this@PagesActivity, ::move)
             val page = order[place]
-            cell.show(page, place, ratio(page), page.id in pages.selected)
+            cell.show(page, place, ratio(page), sources[page.source].sizes[page.index * 2], page.id in pages.selected)
             cell.alpha = if (page.id in dragged) 0.3f else 1f
             cell.picture = pictures[page.source to page.index]
             if (cell.picture == null) draw(cell, page)
@@ -245,6 +279,39 @@ class PagesActivity : Activity() {
         picture.eraseColor(Color.WHITE) // A broken page stays white.
         Pdfium.render(doc, index, picture, 0, 0, width, height)
         return picture
+    }
+
+    // Write on a page
+
+    /** The size in points before the turns, or null for a broken page. */
+    private fun size(page: Page): SizeF? {
+        val sizes = sources[page.source].sizes
+        val size = SizeF(sizes[page.index * 2], sizes[page.index * 2 + 1])
+        return size.takeIf { ratio(page) == it.height / it.width && it.width >= 1 && it.height >= 1 }
+    }
+
+    private fun picture(page: Page, part: RectF, scale: Float): Bitmap {
+        val picture = Bitmap.createBitmap(ceil(part.width() * scale).toInt(), ceil(part.height() * scale).toInt(), Bitmap.Config.ARGB_8888)
+        picture.eraseColor(Color.WHITE)
+        val size = size(page)
+        if (isDestroyed || size == null) return picture
+        val doc = sources[page.source].doc
+        Pdfium.render(
+            doc, page.index, picture, (-part.left * scale).roundToInt(), (-part.top * scale).roundToInt(), (size.width * scale).roundToInt(), (size.height * scale).roundToInt()
+        )
+        if (page.source in images) Pdfium.forget(doc)
+        return picture
+    }
+
+    private fun edit(page: Page?) {
+        if (page == null) return
+        if (!editor.open(page)) return tell(getString(R.string.cannot_edit))
+        gridScreen.visibility = View.GONE
+    }
+
+    private fun closeEditor() {
+        gridScreen.visibility = View.VISIBLE
+        refresh()
     }
 
     // Move pages
@@ -348,6 +415,8 @@ class PagesActivity : Activity() {
             }
         }
         val to = data?.data ?: return
+        if (request == PHOTO) return editor.usePhoto(to)
+        if (request == EXPORT) return editor.export(to)
         if (opening == null) save(pages.toSave, to) else saveTo = to
     }
 
@@ -383,25 +452,52 @@ class PagesActivity : Activity() {
         val unlocked = list.any { sources[it.source].locked }
         // Not straight into the new file: you can choose a file to replace, and it can be one that we still read.
         val part = File.createTempFile("save", ".pdf", cacheDir)
+        val over = File.createTempFile("marks", ".pdf", cacheDir)
+        val marked = list.filter { it.marks.isNotEmpty() }
         Pdfium.thread.execute {
             var picture: Bitmap? = null
+            var marks = 0L
             val written = try {
+                if (marked.isNotEmpty()) {
+                    drawMarks(marked, over)
+                    marks = Pdfium.open(ParcelFileDescriptor.open(over, MODE_READ_ONLY).detachFd())
+                    check(!Pdfium.isError(marks))
+                }
                 ParcelFileDescriptor.open(part, MODE_CREATE or MODE_TRUNCATE or MODE_READ_WRITE).use {
                     Pdfium.save(
                         it.fd, base, docs, IntArray(list.size) { i -> list[i].source }, IntArray(list.size) { i -> list[i].index },
-                        IntArray(list.size) { i -> list[i].turns }
+                        IntArray(list.size) { i -> list[i].turns }, marks, IntArray(list.size) { i -> marked.indexOf(list[i]) }
                     )
                 } && check(part, list.size) { picture = it }
             } catch (e: Exception) { // No space.
+                marks = if (Pdfium.isError(marks)) 0 else marks
                 false
             }
+            if (marks != 0L) Pdfium.close(marks)
+            over.delete()
             disk.execute { finishSave(list, part, to, written, picture, unlocked) }
+        }
+    }
+
+    /** Writes a PDF with only the marks. Android puts the letters that you used in it, so the text looks the same on each device. */
+    private fun drawMarks(list: List<Page>, to: File) {
+        val pdf = PdfDocument()
+        try {
+            for (page in list) {
+                val size = size(page)!!
+                val sheet = pdf.startPage(PdfDocument.PageInfo.Builder(ceil(size.width).toInt(), ceil(size.height).toInt(), 1).create())
+                page.marks.forEach { it.draw(sheet.canvas) }
+                pdf.finishPage(sheet)
+            }
+            to.outputStream().use(pdf::writeTo)
+        } finally {
+            pdf.close()
         }
     }
 
     /** Opens the new file, so that a broken one never counts as saved. Also makes its picture for the list. */
     private fun check(part: File, count: Int, picture: (Bitmap) -> Unit): Boolean {
-        val doc = Pdfium.open(ParcelFileDescriptor.open(part, ParcelFileDescriptor.MODE_READ_ONLY).detachFd())
+        val doc = Pdfium.open(ParcelFileDescriptor.open(part, MODE_READ_ONLY).detachFd())
         if (Pdfium.isError(doc)) return false
         val sizes = Pdfium.pageSizes(doc)
         if (sizes.size / 2 == count) picture(render(doc, 0, ratio(sizes, 0), 56))
@@ -446,9 +542,7 @@ class PagesActivity : Activity() {
 
     @Deprecated("The manifest turns off the new Back callback, so this runs on every version.")
     override fun onBackPressed() {
-        if (pages.selected.isEmpty()) return leave()
-        pages.unselect()
-        refresh()
+        if (editor.id >= 0) editor.back() else if (pages.selected.isEmpty()) leave() else unselect()
     }
 
     override fun onDestroy() {

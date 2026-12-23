@@ -7,6 +7,8 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import dev.mrwick.pdfium.matrix
+import dev.mrwick.pdfium.turned
 import java.io.File
 import java.util.Random
 

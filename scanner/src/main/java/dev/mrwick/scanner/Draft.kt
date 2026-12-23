@@ -3,6 +3,9 @@ package dev.mrwick.scanner
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.AtomicFile
+import dev.mrwick.pdfium.Photo
+import dev.mrwick.pdfium.WHOLE
+import dev.mrwick.pdfium.blackAndWhite
 import java.io.File
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors

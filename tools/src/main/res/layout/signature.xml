@@ -1,0 +1,17 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:gravity="center_vertical">
+
+    <ImageView
+        android:id="@+id/picture"
+        android:layout_width="0dp"
+        android:layout_height="72dp"
+        android:layout_weight="1"
+        android:background="@drawable/paper"
+        android:foreground="?android:attr/selectableItemBackground"
+        android:padding="12dp" />
+
+    <ImageButton android:id="@+id/remove_signature" style="@style/BarButton" android:src="@drawable/close" />
+</LinearLayout>

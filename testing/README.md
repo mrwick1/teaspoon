@@ -12,6 +12,12 @@ emulator -avd <name> -cores 2 -skin 720x1280 -no-snapshot -qemu -append "mem=102
 
 `-memory 1024` is not enough, because the emulator raises it to 1.5 GB. Check it with `adb shell cat /proc/meminfo`. `MemTotal` must be about 1,016,000 kB.
 
+The keyboard of this emulator asks for your contacts at some point, and its window then covers the app. Give it the permission before you run the tests:
+
+```sh
+adb shell pm grant com.android.inputmethod.latin android.permission.READ_CONTACTS
+```
+
 ## TalkBack
 
 The emulators do not have TalkBack, and they have no good voice for it. So we build it from the source of Google. `talkback.patch` makes it run on an x86_64 emulator and on Android 8. It also writes each spoken sentence to the log, so a script can read it.
