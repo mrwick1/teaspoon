@@ -9,12 +9,14 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.GridView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -100,6 +102,29 @@ class PagesActivityTest {
         waitFor("together ${order()}") { order() == listOf(1, 3, 2, 6, 4, 5) || order() == listOf(1, 2, 6, 3, 4, 5) }
         click(R.id.undo)
         assertEquals(listOf(2, 1, 3, 4, 5, 6), order())
+    }
+
+    /** Does what a screen reader does: finds things by their label, and never touches the screen. */
+    @Test
+    fun aScreenReaderCanSelectAndMoveAPage() {
+        waitFor("open") { order().size == 6 && grid.childCount == 6 }
+        fun node(label: String): AccessibilityNodeInfo {
+            var found: AccessibilityNodeInfo? = null
+            waitFor("find $label") {
+                found = phone.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(label)?.firstOrNull()
+                found != null
+            }
+            return found!!
+        }
+        val first = node("Page 1")
+        assertTrue(first.isCheckable && !first.isChecked && first.isClickable)
+        assertTrue(first.performAction(R.id.move_later))
+        waitFor("move ${order()}") { order() == listOf(2, 1, 3, 4, 5, 6) }
+        assertFalse(node("Page 1").performAction(R.id.move_earlier)) // It is the first one already.
+        assertTrue(node("Page 2").performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        waitFor("select") { node("Page 2").isChecked }
+        assertTrue(node("Delete").performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        waitFor("delete ${order()}") { order() == listOf(2, 3, 4, 5, 6) }
     }
 
     /** Android can end the activity while the file picker is open. */

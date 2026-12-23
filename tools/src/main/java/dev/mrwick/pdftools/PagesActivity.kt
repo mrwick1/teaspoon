@@ -18,7 +18,6 @@ import android.util.LruCache
 import android.view.DragEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.BaseAdapter
 import android.widget.GridView
 import android.widget.TextView
@@ -62,6 +61,7 @@ class PagesActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         setScreen(layoutInflater.inflate(R.layout.pages, null))
+        findViewById<View>(Ui.id.title).accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE // Says how many pages you selected.
         grid = findViewById(R.id.grid)
         grid.adapter = adapter
         grid.setOnItemClickListener { _, _, place, _ -> pages.toggle(pages.all[place].id); refresh() }
@@ -200,7 +200,7 @@ class PagesActivity : Activity() {
         override fun hasStableIds() = true
 
         override fun getView(place: Int, old: View?, parent: ViewGroup): View {
-            val cell = old as? PageCell ?: PageCell(this@PagesActivity).apply { accessibilityDelegate = Moves() }
+            val cell = old as? PageCell ?: PageCell(this@PagesActivity, ::move)
             val page = order[place]
             cell.show(page, place, ratio(page), page.id in pages.selected)
             cell.alpha = if (page.id in dragged) 0.3f else 1f
@@ -301,28 +301,15 @@ class PagesActivity : Activity() {
         }
     }
 
-    /** A screen reader cannot drag, so it gets two actions. */
-    private inner class Moves : View.AccessibilityDelegate() {
-        override fun onInitializeAccessibilityNodeInfo(cell: View, info: AccessibilityNodeInfo) {
-            super.onInitializeAccessibilityNodeInfo(cell, info)
-            info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.move_earlier, getString(R.string.move_earlier)))
-            info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.move_later, getString(R.string.move_later)))
-        }
-
-        override fun performAccessibilityAction(cell: View, action: Int, extras: Bundle?): Boolean {
-            val step = when (action) {
-                R.id.move_earlier -> -1
-                R.id.move_later -> 1
-                else -> return super.performAccessibilityAction(cell, action, extras)
-            }
-            val id = (cell as PageCell).page?.id ?: return false
-            val place = pages.all.indexOfFirst { it.id == id }
-            if (place + step !in pages.all.indices) return false
-            pages.change(pages.moved(setOf(id), place + step))
-            refresh()
-            cell.announceForAccessibility(getString(R.string.page, place + step + 1))
-            return true
-        }
+    /** Moves the page of a cell by one place, for a screen reader. */
+    private fun move(cell: PageCell, step: Int): Boolean {
+        val id = cell.page?.id ?: return false
+        val place = pages.all.indexOfFirst { it.id == id }
+        if (place + step !in pages.all.indices) return false
+        pages.change(pages.moved(setOf(id), place + step))
+        refresh()
+        cell.announceForAccessibility(getString(R.string.page, place + step + 1))
+        return true
     }
 
     // Save
