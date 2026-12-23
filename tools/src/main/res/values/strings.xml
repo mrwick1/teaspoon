@@ -12,6 +12,7 @@
     <string name="add">Add files</string>
     <string name="select_all">Select all</string>
     <string name="rotate">Turn</string>
+    <string name="turned">Turned to the right</string>
     <string name="delete">Delete</string>
     <string name="unselect">Unselect</string>
     <string name="undo">Undo</string>
