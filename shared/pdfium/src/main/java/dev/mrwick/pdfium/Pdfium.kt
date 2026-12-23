@@ -24,6 +24,9 @@ object Pdfium {
 
     external fun close(doc: Long)
 
+    /** Frees what PDFium read from the file so far. The document stays open. For an app with many open documents. */
+    external fun forget(doc: Long)
+
     /** Width and height of each page in turn, in points. */
     external fun pageSizes(doc: Long): FloatArray
 
