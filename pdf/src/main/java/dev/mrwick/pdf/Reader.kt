@@ -22,6 +22,7 @@ import android.widget.Toast
 import dev.mrwick.pdfium.Finder
 import dev.mrwick.pdfium.PagesView
 import dev.mrwick.pdfium.R as Pages
+import dev.mrwick.pdfium.Recents
 import dev.mrwick.pdfium.disk
 import dev.mrwick.ui.R as Ui
 

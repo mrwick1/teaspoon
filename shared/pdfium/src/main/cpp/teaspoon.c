@@ -1,5 +1,8 @@
+#define _GNU_SOURCE // For memmem.
 #include <android/bitmap.h>
+#include <fpdf_edit.h>
 #include <fpdf_formfill.h>
+#include <fpdf_ppo.h>
 #include <fpdf_progressive.h>
 #include <fpdf_save.h>
 #include <fpdf_text.h>
@@ -7,6 +10,8 @@
 #include <jni.h>
 #include <stdatomic.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -236,4 +241,100 @@ JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdfium_Pdfium_saveUnlocked(JNIEnv *en
     (void) env, (void) self;
     Out out = {{1, write_block}, fd};
     return FPDF_SaveAsCopy(((Doc *) (intptr_t) doc)->pdf, &out.base, FPDF_REMOVE_SECURITY) ? JNI_TRUE : JNI_FALSE;
+}
+
+// Puts the pages into one document, in the order of the arrays. [place] has room for [count] numbers.
+static int build(FPDF_DOCUMENT out, Doc **docs, int doc_count, int base, const jint *sources, const jint *pages,
+                 const jint *turns, int count, int *place, int *wanted, int *moved, int *copied) {
+    int end = FPDF_GetPageCount(out);
+    for (int i = 0; i < count; i++) if (sources[i] == base) place[i] = pages[i];
+    // One import for each document. Page by page, each page would get its own copy of a shared font.
+    for (int d = 0; d < doc_count; d++) {
+        int used = 0;
+        if (d == base) continue;
+        for (int i = 0; i < count; i++) if (sources[i] == d) {
+            wanted[used] = pages[i];
+            place[i] = end + used++;
+        }
+        if (used && !FPDF_ImportPagesByIndex(out, docs[d]->pdf, wanted, (unsigned long) used, end)) return 0;
+        end += used;
+        *copied |= used;
+    }
+    if (end != count) return 0;
+    for (int i = 0; i < count; i++) *moved |= place[i] != i;
+    if (*moved && !FPDF_MovePages(out, place, (unsigned long) count, 0)) return 0;
+    for (int i = 0; i < count; i++) if (turns[i]) {
+        FPDF_PAGE page = FPDF_LoadPage(out, i);
+        if (!page) return 0;
+        FPDFPage_SetRotation(page, (FPDFPage_GetRotation(page) + turns[i]) % 4);
+        FPDF_ClosePage(page);
+    }
+    return 1;
+}
+
+static int has(const char *from, const char *to, const char *key) {
+    return memmem(from, (size_t) (to - from), key, strlen(key)) != NULL;
+}
+
+// A page can get its size, turn, fonts and images from a group of pages above it. PDFium does not think of this:
+// a page that it moves to another group loses them, and a page that it copies takes the turn and the crop of its
+// new group. This reads the groups in the file that PDFium wrote, where each one is plain text with a /Kids list.
+static int keeps_groups(int fd, int moved, int copied) {
+    struct stat info;
+    if (!moved && !copied) return 1;
+    if (fstat(fd, &info) || info.st_size <= 0 || (uint64_t) info.st_size > SIZE_MAX) return 0;
+    char *data = mmap(NULL, (size_t) info.st_size, PROT_READ, MAP_SHARED, fd, 0);
+    if (data == MAP_FAILED) return 0;
+    const char *end = data + info.st_size, *at = data;
+    int ok = 1;
+    while (ok && (at = memmem(at, (size_t) (end - at), "/Kids", 5))) {
+        const char *from = at, *to = memmem(at, (size_t) (end - at), "endobj", 6);
+        while (from > data && memcmp(from, " obj", 4)) from--;
+        if (!to) to = end;
+        int turn = has(from, to, "/Rotate") || has(from, to, "/CropBox");
+        if (copied && turn) ok = 0;
+        if (moved && has(from, to, "/Parent") && (turn || has(from, to, "/MediaBox") || has(from, to, "/Resources"))) ok = 0;
+        at = to;
+    }
+    munmap(data, (size_t) info.st_size);
+    return ok;
+}
+
+JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdfium_Pdfium_save(JNIEnv *env, jobject self, jint fd, jint base, jlongArray docs,
+                                                               jintArray sources, jintArray pages, jintArray turns) {
+    (void) self;
+    int count = (*env)->GetArrayLength(env, pages), doc_count = (*env)->GetArrayLength(env, docs);
+    jlong *handles = (*env)->GetLongArrayElements(env, docs, NULL);
+    jint *s = (*env)->GetIntArrayElements(env, sources, NULL);
+    jint *p = (*env)->GetIntArrayElements(env, pages, NULL);
+    jint *t = (*env)->GetIntArrayElements(env, turns, NULL);
+    Doc **all = calloc((size_t) doc_count + 1, sizeof(Doc *));
+    int *place = calloc((size_t) count * 2 + 1, sizeof(int));
+    int ok = 0;
+    if (!handles || !s || !p || !t || !all || !place) goto done;
+    for (int i = 0; i < doc_count; i++) all[i] = (Doc *) (intptr_t) handles[i];
+    for (;;) {
+        // Load the base again, because the screen still shows the one that is open.
+        FPDF_DOCUMENT out = base < 0 ? FPDF_CreateNewDocument() : FPDF_LoadCustomDocument(&all[base]->file, all[base]->password);
+        int moved = 0, copied = 0;
+        Out to = {{1, write_block}, fd};
+        ok = out && build(out, all, doc_count, base, s, p, t, count, place, place + count, &moved, &copied) &&
+             FPDF_SaveAsCopy(out, &to.base, FPDF_REMOVE_SECURITY);
+        if (out) FPDF_CloseDocument(out);
+        if (base < 0 || (ok && keeps_groups(fd, moved, copied))) break;
+        // Right pages matter more than bookmarks, so copy all pages into a new document.
+        base = -1;
+        if (ftruncate(fd, 0) || lseek(fd, 0, SEEK_SET)) {
+            ok = 0;
+            break;
+        }
+    }
+done:
+    free(place);
+    free(all);
+    if (t) (*env)->ReleaseIntArrayElements(env, turns, t, JNI_ABORT);
+    if (p) (*env)->ReleaseIntArrayElements(env, pages, p, JNI_ABORT);
+    if (s) (*env)->ReleaseIntArrayElements(env, sources, s, JNI_ABORT);
+    if (handles) (*env)->ReleaseLongArrayElements(env, docs, handles, JNI_ABORT);
+    return ok ? JNI_TRUE : JNI_FALSE;
 }

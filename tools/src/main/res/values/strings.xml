@@ -1,0 +1,42 @@
+<resources>
+    <string name="app_name">Teaspoon PDF Tools</string>
+    <string name="choose">Choose PDFs</string>
+    <string name="empty">Combine PDFs, or move, turn and delete pages. The PDFs you save show up here.</string>
+    <string name="saved_heading">Saved</string>
+    <string name="clear_title">Clear this list?</string>
+    <string name="clear_text">This empties the list. It does not delete the PDFs that you saved.</string>
+    <string name="cannot_open_named">Can\'t open %s. It may be damaged, or the download did not finish.</string>
+    <string name="cannot_find">Can\'t find this file. It was moved or deleted.</string>
+
+    <string name="help">Tap a page to select it. Hold and drag to move it.</string>
+    <string name="add">Add PDF</string>
+    <string name="select_all">Select all</string>
+    <string name="rotate">Turn</string>
+    <string name="delete">Delete</string>
+    <string name="unselect">Unselect</string>
+    <string name="undo">Undo</string>
+    <string name="no_pages">No pages left. Tap Undo to get them back, or add a PDF.</string>
+    <string name="move_earlier">Move one place earlier</string>
+    <string name="move_later">Move one place later</string>
+    <string name="page">Page %d</string>
+    <plurals name="files"><item quantity="one">%d PDF</item><item quantity="other">%d PDFs</item></plurals>
+    <plurals name="pages"><item quantity="one">%d page</item><item quantity="other">%d pages</item></plurals>
+    <plurals name="selected"><item quantity="one">%d page selected</item><item quantity="other">%d pages selected</item></plurals>
+
+    <string name="save">Save as new PDF</string>
+    <plurals name="save_selected"><item quantity="one">Save %d page as new PDF</item><item quantity="other">Save %d pages as new PDF</item></plurals>
+    <string name="saving">Saving…</string>
+    <string name="saved">Saved</string>
+    <string name="saved_unlocked">%s\n\nThe new PDF has no password.</string>
+    <string name="share">Share</string>
+    <string name="done">Done</string>
+    <string name="cannot_save">Can\'t save the PDF. The phone may be out of space.</string>
+    <string name="too_big">These pages are too big for the memory of this phone. Save fewer pages at a time.</string>
+    <string name="cannot_share">No app can share this file.</string>
+    <string name="name_combined">Combined</string>
+    <string name="name_edited">%s - edited</string>
+    <string name="name_pages">%s - pages</string>
+    <string name="discard_title">Leave without saving?</string>
+    <string name="discard_text">Your changes are not in a file yet.</string>
+    <string name="discard">Leave</string>
+</resources>

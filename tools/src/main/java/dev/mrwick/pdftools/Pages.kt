@@ -1,0 +1,70 @@
+package dev.mrwick.pdftools
+
+/** One page of the new PDF: page [index] of the file [source], with [turns] quarter turns to the right. */
+data class Page(val id: Int, val source: Int, val index: Int, val turns: Int = 0)
+
+/** The pages of the new PDF in order, the selected ones, and each state before. */
+class Pages {
+    var all = listOf<Page>()
+        private set
+    var selected = setOf<Int>()
+        private set
+    private val before = ArrayDeque<List<Page>>()
+    private var nextId = 0
+
+    val canUndo get() = before.isNotEmpty()
+
+    /** The pages to save: the selected ones, or all if none is selected. */
+    val toSave get() = if (selected.isEmpty()) all else all.filter { it.id in selected }
+
+    fun add(source: Int, count: Int) {
+        val new = List(count) { Page(nextId++, source, it) }
+        // Undo must not remove a file that you added, so older states get the pages too.
+        before.indices.forEach { before[it] += new }
+        all += new
+    }
+
+    /** Goes back to a state from before the activity ended. */
+    fun restore(old: List<Page>, chosen: Set<Int>) {
+        all = old
+        selected = chosen
+        nextId = (old.maxOfOrNull { it.id } ?: -1) + 1
+    }
+
+    fun toggle(id: Int) {
+        selected = if (id in selected) selected - id else selected + id
+    }
+
+    fun selectAll() {
+        selected = all.mapTo(HashSet()) { it.id }
+    }
+
+    fun unselect() {
+        selected = emptySet()
+    }
+
+    fun turnSelected() = change(all.map { if (it.id in selected) it.copy(turns = (it.turns + 1) % 4) else it })
+
+    fun deleteSelected() {
+        change(all.filter { it.id !in selected })
+        unselect()
+    }
+
+    /** The order after you move the pages [ids] together to the place [to]. */
+    fun moved(ids: Set<Int>, to: Int): List<Page> {
+        val (moving, rest) = all.partition { it.id in ids }
+        val at = to.coerceIn(0, rest.size)
+        return rest.take(at) + moving + rest.drop(at)
+    }
+
+    fun change(new: List<Page>) {
+        if (new == all) return
+        before.addLast(all)
+        all = new
+    }
+
+    fun undo() {
+        all = before.removeLastOrNull() ?: return
+        selected = selected.intersect(all.mapTo(HashSet()) { it.id })
+    }
+}

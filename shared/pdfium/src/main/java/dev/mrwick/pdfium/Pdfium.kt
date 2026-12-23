@@ -47,6 +47,18 @@ object Pdfium {
     /** Writes the document to [fd] with no password. Does not close [fd]. */
     external fun saveUnlocked(doc: Long, fd: Int): Boolean
 
+    /**
+     * Writes a new PDF to [fd]. Its page number i is page [pages]\[i] of the document [docs]\[[sources]\[i]],
+     * with [turns]\[i] quarter turns to the right. No page can be in it twice.
+     *
+     * [base] is the place in [docs] of a document that keeps its bookmarks and its form. All of its pages
+     * must be in the new PDF. With -1, the new PDF gets nothing but the pages. This also happens for a base
+     * that PDFium cannot change without damage to the pages.
+     *
+     * [fd] must be open to read and write, and empty. It can hold half a PDF if this returns false.
+     */
+    external fun save(fd: Int, base: Int, docs: LongArray, sources: IntArray, pages: IntArray, turns: IntArray): Boolean
+
     /** Android tags pointers in the top byte, so a valid handle can be negative. Errors are small. */
     fun isError(doc: Long) = doc in -100..0
 }

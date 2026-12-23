@@ -7,10 +7,6 @@
     <string name="clear_text">This empties the list and forgets your place in each file. It does not delete the PDFs from where they came from.</string>
     <string name="cannot_open">Can\'t open this file. It may be damaged, or the download did not finish.</string>
     <string name="cannot_find">Can\'t find this file. It was moved or deleted.</string>
-    <string name="password_title">This PDF is locked</string>
-    <string name="password">Password</string>
-    <string name="password_wrong">Wrong password</string>
-    <string name="unlock">Unlock</string>
     <string name="search">Search</string>
     <string name="search_hint">Search in this PDF</string>
     <string name="search_close">Close search</string>
