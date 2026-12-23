@@ -216,6 +216,21 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
         return (if (found >= 0) found else -found - 2).coerceIn(0, count - 1)
     }
 
+    /** A small picture of [currentPage], or null if it is not drawn yet. */
+    fun preview(maxWidth: Int, maxHeight: Int): Bitmap? {
+        var page = bitmaps[currentPage()] ?: return null
+        // One big step would skip most of the pixels, and thin text would disappear.
+        while (page.width >= 2 * maxWidth && page.height >= 2) {
+            page = Bitmap.createScaledBitmap(page, page.width / 2, page.height / 2, true)
+        }
+        val fullHeight = page.height.toFloat() * maxWidth / page.width
+        val picture = Bitmap.createBitmap(maxWidth, fullHeight.roundToInt().coerceIn(1, maxHeight), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(picture)
+        canvas.drawColor(Color.WHITE)
+        canvas.drawBitmap(page, null, RectF(0f, 0f, maxWidth.toFloat(), fullHeight), Paint(Paint.FILTER_BITMAP_FLAG))
+        return picture
+    }
+
     fun currentPage() = pageAt(y + height / 2.0)
 
     /** Where [page] goes for a screen at [x], [y], in whole pixels. */

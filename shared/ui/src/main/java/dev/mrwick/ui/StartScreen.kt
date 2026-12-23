@@ -2,6 +2,7 @@ package dev.mrwick.ui
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.graphics.Bitmap
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -18,8 +19,19 @@ fun Activity.setScreen(view: View, params: FrameLayout.LayoutParams = FrameLayou
     setContentView(root)
 }
 
-/** One of your things on the start screen. [progress] goes from 0 to 1 and fills the spoon. */
-class Row(val name: String, val detail: String, val progress: Float, val open: () -> Unit, val remove: () -> Unit)
+/**
+ * One of your things on the start screen. [picture] shows its page: null is an empty page, and a
+ * [locked] thing shows a lock. [progress] goes from 0 to 1 and fills the spoon.
+ */
+class Row(
+    val name: String,
+    val detail: String,
+    val picture: Bitmap?,
+    val locked: Boolean,
+    val progress: Float,
+    val open: () -> Unit,
+    val remove: () -> Unit,
+)
 
 /**
  * The start screen of every Teaspoon app: icon and name at the top, then your things and one round
@@ -68,6 +80,12 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
             row.findViewById<TextView>(R.id.name).text = item.name
             row.tooltipText = item.name // A long press shows a name that is too long for the row.
             row.findViewById<TextView>(R.id.detail).text = item.detail
+            row.findViewById<ImageView>(R.id.preview).run {
+                if (item.locked) {
+                    setImageResource(R.drawable.page_locked)
+                    contentDescription = resources.getString(R.string.locked)
+                } else if (item.picture != null) setImageBitmap(item.picture)
+            }
             row.findViewById<ImageView>(R.id.spoon).setImageLevel(4700 + (5300 * item.progress).toInt())
             row.setOnClickListener { item.open() }
             val remove = row.findViewById<View>(R.id.remove)

@@ -1,5 +1,6 @@
 package dev.mrwick.pdf
 
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,7 +23,7 @@ class RecentsTest {
     private fun add(key: String, size: Int = 100) {
         val file = File(context.cacheDir, "source").apply { writeBytes(ByteArray(size) { key[0].code.toByte() }) }
         ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use {
-            recents.add(key, "$key.pdf", Uri.parse("content://nobody/$key"), 3, it)
+            recents.add(key, "$key.pdf", Uri.parse("content://nobody/$key"), 3, false, it)
         }
     }
 
@@ -50,19 +51,33 @@ class RecentsTest {
     fun removeForgetsOneFileOnly() {
         add("a")
         add("b")
-        recents.setPosition("a", 1.5f)
-        recents.setPosition("b", 2.5f)
+        recents.setPosition("a", 1.5f, 2)
+        recents.setPosition("b", 2.5f, 2)
         recents.remove(recents.all().first { it.key == "a" }.uri)
         assertEquals(listOf("b"), keys())
         assertEquals(0f, recents.position("a"), 0f)
         assertEquals(2.5f, recents.position("b"), 0f)
+        assertEquals(listOf(0, 2), listOf("a", "b").map { recents.page(it) })
         assertEquals(listOf("b.pdf"), File(context.cacheDir, "recent").list()!!.toList())
+    }
+
+    @Test
+    fun aPreviewGoesAwayWithItsFile() {
+        val picture = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+        add("a")
+        add("b")
+        for (key in listOf("a", "b", "stranger")) recents.setPreview(key, picture)
+        assertEquals(listOf(true, true, false), listOf("a", "b", "stranger").map { recents.preview(it).exists() })
+        recents.remove(recents.all().first { it.key == "a" }.uri)
+        assertEquals(listOf(false, true), listOf("a", "b").map { recents.preview(it).exists() })
+        recents.clear()
+        assertFalse(recents.preview("b").exists())
     }
 
     @Test
     fun clearLeavesNothing() {
         add("a")
-        recents.setPosition("a", 1.5f)
+        recents.setPosition("a", 1.5f, 2)
         recents.clear()
         assertEquals(emptyList<String>(), keys())
         assertEquals(0f, recents.position("a"), 0f)
