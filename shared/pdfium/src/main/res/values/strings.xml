@@ -1,6 +1,8 @@
 <resources>
     <string name="page_short">%1$d / %2$d</string>
     <string name="page">Page %1$d of %2$d</string>
+    <!-- The first part is "page". A screen reader says this for a scan. -->
+    <string name="page_no_text">%s. There is no text to read on this page.</string>
     <string name="password_title">This PDF is locked</string>
     <string name="password">Password</string>
     <string name="password_wrong">Wrong password</string>

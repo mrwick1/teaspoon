@@ -53,6 +53,13 @@ object Pdfium {
     /** Use [fill]. */
     external fun fill(doc: Long, pages: IntArray, fields: IntArray, values: Array<String>): Boolean
 
+    /**
+     * The text of page [index], in the order of the file. Returns null if the page has no text. If not, returns a
+     * String with one line for each line on the page, and a FloatArray with 4 numbers for each line: left, top,
+     * right and bottom from 0 to 1 across the page. See [paragraphs].
+     */
+    external fun text(doc: Long, index: Int): Array<Any>?
+
     /** Writes the document to [fd] with no password. Does not close [fd]. */
     external fun saveUnlocked(doc: Long, fd: Int): Boolean
 

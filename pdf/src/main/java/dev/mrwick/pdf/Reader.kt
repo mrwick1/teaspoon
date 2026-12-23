@@ -54,6 +54,8 @@ class Reader(
         addView(pages, LayoutParams(-1, -1))
         activity.layoutInflater.inflate(R.layout.bar, this)
         bar = getChildAt(1)
+        pages.id = generateViewId()
+        bar.accessibilityTraversalBefore = pages.id // A screen reader would only get to the bar after the last page.
         titleRow = findViewById(R.id.title_row)
         searchRow = findViewById(R.id.search_row)
         query = findViewById(R.id.query)
