@@ -12,7 +12,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -23,7 +22,6 @@ import android.widget.TextView
 class MainActivity : Activity() {
     private var reader: Reader? = null
     private var key = "" // The fingerprint of the document in [reader].
-    private var removed: Uri? = null // Off the list, but Undo still works until you leave the screen.
     private val recents by lazy { Recents(this) }
 
     override fun onCreate(state: Bundle?) {
@@ -192,33 +190,10 @@ class MainActivity : Activity() {
             val remove = row.findViewById<View>(R.id.remove)
             remove.contentDescription = getString(R.string.remove, item.name)
             remove.setOnClickListener {
-                forgetRemoved()
-                removed = item.uri
+                recents.remove(item.uri)
                 showRecents()
             }
-            if (item.uri == removed) showUndo(row)
         }
-    }
-
-    private fun showUndo(row: View) {
-        row.isEnabled = false
-        row.findViewById<View>(R.id.spoon).alpha = 0.4f
-        row.findViewById<View>(R.id.remove).visibility = View.GONE
-        row.findViewById<TextView>(R.id.name).setTextColor(getColor(R.color.text_quiet))
-        row.findViewById<TextView>(R.id.place).setText(R.string.removed)
-        val undo = row.findViewById<View>(R.id.undo)
-        undo.visibility = View.VISIBLE
-        undo.setOnClickListener {
-            removed = null
-            showRecents()
-        }
-        // The button that a screen reader was on is gone, so move it to Undo.
-        undo.post { undo.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }
-    }
-
-    private fun forgetRemoved() {
-        recents.remove(removed ?: return)
-        removed = null
     }
 
     private fun setScreen(view: View, params: FrameLayout.LayoutParams) {
@@ -244,7 +219,6 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
-        forgetRemoved()
         reader?.let { recents.setPosition(key, it.pages.position) }
     }
 
