@@ -30,12 +30,12 @@ fun Activity.setScreen(view: View, params: FrameLayout.LayoutParams = FrameLayou
 class Row(
     val name: String,
     val detail: String,
-    val short: String,
     val picture: Bitmap?,
     val locked: Boolean,
     val progress: Float,
     val open: () -> Unit,
     val remove: () -> Unit,
+    val short: String = detail,
 )
 
 /**
