@@ -3,7 +3,6 @@ package dev.mrwick.pdf
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
@@ -89,7 +88,7 @@ class MainActivity : Activity() {
             val page = recents.page(item.key) + 1
             Row(
                 item.name, getString(Pages.string.page, page, item.pages),
-                if (item.locked) null else BitmapFactory.decodeFile(recents.preview(item.key).path), item.locked,
+                recents.preview(item.key), item.locked,
                 page.toFloat() / item.pages,
                 open = { openScreen(item.uri) },
                 remove = { recents.remove(item.uri); showRecents() },

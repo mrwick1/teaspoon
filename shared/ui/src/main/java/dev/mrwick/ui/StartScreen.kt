@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -13,6 +14,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Space
 import android.widget.TextView
+import java.io.File
 
 /** Fills the window with [view], but keeps it away from the system bars. */
 fun Activity.setScreen(view: View, params: FrameLayout.LayoutParams = FrameLayout.LayoutParams(-1, -1)) {
@@ -23,14 +25,14 @@ fun Activity.setScreen(view: View, params: FrameLayout.LayoutParams = FrameLayou
 }
 
 /**
- * One of your things on the start screen. [picture] shows its page: null is an empty page, and a
- * [locked] thing shows a lock. [progress] goes from 0 to 1 and fills the spoon. [short] is [detail]
+ * One of your things on the start screen. [picture] is the file with its page: without it the page is
+ * empty, and a [locked] thing shows a lock. [progress] goes from 0 to 1 and fills the line. [short] is [detail]
  * for a tile, which has less space.
  */
 class Row(
     val name: String,
     val detail: String,
-    val picture: Bitmap?,
+    val picture: File?,
     val locked: Boolean,
     val progress: Float,
     val open: () -> Unit,
@@ -131,12 +133,18 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
             contentDescription = item.detail
         }
         view.findViewById<ImageView>(R.id.preview).run {
+            clipToOutline = true
             if (item.locked) {
                 setImageResource(R.drawable.page_locked)
                 contentDescription = resources.getString(R.string.locked)
-            } else if (item.picture != null) setImageBitmap(item.picture)
+            } else item.picture?.let { BitmapFactory.decodeFile(it.path) }?.let {
+                // The file has the size of a tile. To shrink it once for a row is faster than on each draw.
+                val scale = minOf(layoutParams.width.toFloat() / it.width, layoutParams.height.toFloat() / it.height)
+                setImageBitmap(if (scale >= 1) it else Bitmap.createScaledBitmap(it, (it.width * scale).toInt().coerceAtLeast(1), (it.height * scale).toInt().coerceAtLeast(1), true))
+            }
         }
-        view.findViewById<ImageView>(R.id.spoon).setImageLevel(4700 + (5300 * item.progress).toInt())
+        // At level 0, Android can show a full line.
+        view.findViewById<ImageView>(R.id.progress).setImageLevel((10000 * item.progress).toInt().coerceAtLeast(1))
         view.setOnClickListener { item.open() }
         val remove = view.findViewById<View>(R.id.remove)
         remove.contentDescription = resources.getString(R.string.remove, item.name)
