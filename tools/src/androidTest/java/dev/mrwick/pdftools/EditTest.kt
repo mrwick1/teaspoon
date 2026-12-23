@@ -548,4 +548,127 @@ class EditTest {
         click(R.id.edit_done)
         return page().marks.single().box.also { click(R.id.edit_first) }
     }
+
+    /** Two pages. The first one has two lines of three words, with letters of 14 points. */
+    private fun openText() {
+        screen.finish()
+        val file = File(context.cacheDir, "text.pdf")
+        val pdf = PdfDocument()
+        val paint = Paint().apply { textSize = 14f }
+        for (i in 1..2) {
+            val page = pdf.startPage(PdfDocument.PageInfo.Builder(400, 600, i).create())
+            if (i == 1) {
+                page.canvas.drawText("Morning coffee grounds", 50f, 100f, paint)
+                page.canvas.drawText("Evening garden lights", 50f, 120f, paint)
+            }
+            else page.canvas.drawText("Outside", 50f, 700f, paint) // Nobody can see it.
+            pdf.finishPage(page)
+        }
+        file.outputStream().use(pdf::writeTo)
+        open(file)
+    }
+
+    private fun highlighter(help: String) {
+        click(R.id.highlight)
+        waitFor(help) { screen.findViewById<TextView>(R.id.edit_help).text.startsWith(help) && (screen.findViewById<View>(R.id.edit_page) as EditView).text != null }
+    }
+
+    private fun boxes(mark: Mark) = (mark.thing as Highlight).boxes.map { RectF(it).apply { offset(mark.box.left, mark.box.top) } }
+
+    @Test
+    fun highlightsTheWordsUnderTheFinger() {
+        openText()
+        click(R.id.edit_first)
+        highlighter("Move your finger")
+        val paint = Paint().apply { textSize = 14f }
+        val coffee = 50 + paint.measureText("Morning ")
+        touch(at(60f, 95f)) // A tap marks one word.
+        click(R.id.blue) // Green.
+        touch(at(coffee + 10, 95f), at(60f, 116f)) // From the second word to the first one on the next line.
+        touch(at(200f, 400f)) // Nothing is here.
+        click(R.id.edit_done)
+        val (word, lines) = page().marks
+        val one = boxes(word).single()
+        near("left", 50f, one.left)
+        near("right", 50 + paint.measureText("Morning"), one.right)
+        assertTrue("$one", one.top < 92 && one.bottom > 99 && one.height() < 24)
+        assertEquals(0xFFFFEE58.toInt(), word.color)
+        val (first, second) = boxes(lines)
+        near("left", coffee, first.left)
+        near("right", 50 + paint.measureText("Morning coffee grounds"), first.right)
+        near("left", 50f, second.left)
+        near("right", 50 + paint.measureText("Evening"), second.right)
+        assertEquals(0xFFA5E88F.toInt(), lines.color)
+    }
+
+    @Test
+    fun changesAndDeletesAHighlight() {
+        openText()
+        click(R.id.edit_first)
+        highlighter("Move your finger")
+        touch(at(60f, 95f))
+        touch(at(60f, 116f))
+        phone.runOnMainSync { screen.onBackPressed() } // Leaves the highlighter, not the page.
+        assertEquals(View.VISIBLE, screen.findViewById<View>(R.id.for_page).visibility)
+        touch(at(60f, 95f), at(200f, 300f)) // It stays on its text.
+        touch(at(60f, 95f))
+        waitFor("selected") { screen.findViewById<View>(R.id.delete_mark).visibility == View.VISIBLE }
+        assertEquals(View.GONE, screen.findViewById<View>(R.id.change_mark).visibility)
+        click(R.id.red) // Pink.
+        unselect(200f, 400f)
+        touch(at(60f, 116f))
+        click(R.id.delete_mark)
+        click(R.id.undo_mark)
+        click(R.id.edit_done)
+        val marks = page().marks
+        assertEquals(listOf(0xFFFFB3D1.toInt(), 0xFFFFEE58.toInt()), marks.map { it.color })
+        near("stays", 50f, marks[0].box.left)
+        val again = marksFromBytes(marksToBytes(listOf(page())), listOf(page().copy(marks = emptyList()))).single().marks
+        assertEquals(marks.map { it.box to it.color }, again.map { it.box to it.color })
+    }
+
+    @Test
+    fun highlightsWithABoxOnAScanAndSaves() {
+        openText()
+        click(R.id.edit_first)
+        click(R.id.page_after)
+        highlighter("This page is a picture")
+        touch(at(100f, 200f), at(200f, 260f))
+        click(R.id.page_before)
+        waitFor("text") { screen.findViewById<TextView>(R.id.edit_help).text.startsWith("Move your finger") }
+        touch(at(60f, 95f))
+        click(R.id.edit_done)
+        val box = page(1).marks.single().box
+        for ((a, b) in listOf(100f to box.left, 200f to box.top, 200f to box.right, 260f to box.bottom)) near("box", a, b, 3f)
+        val out = save()
+        val check = FutureTask {
+            val doc = Pdfium.open(ParcelFileDescriptor.open(out, ParcelFileDescriptor.MODE_READ_ONLY).detachFd())
+            val picture = Bitmap.createBitmap(400, 600, Bitmap.Config.ARGB_8888)
+            Pdfium.render(doc, 1, picture, 0, 0, 400, 600)
+            val dots = listOf(picture.getPixel(150, 230), picture.getPixel(150, 280))
+            Pdfium.close(doc)
+            dots
+        }
+        Pdfium.thread.execute(check)
+        assertEquals(listOf(0xFFFFEE58.toInt(), Color.WHITE), check.get())
+        assertEquals(2, Regex("/Subtype ?/Highlight").findAll(out.readText(Charsets.ISO_8859_1)).count())
+    }
+
+    @Test
+    fun aScreenReaderHighlightsALine() {
+        openText()
+        click(R.id.edit_first)
+        highlighter("Move your finger")
+        press("Evening garden lights")
+        click(R.id.edit_done)
+        assertTrue(boxes(page().marks.single()).single().let { it.top > 100 && it.right > 160 })
+    }
+
+    @Test
+    fun twoFingersDoNotHighlight() {
+        click(R.id.edit_first)
+        highlighter("This page is a picture")
+        pinch(2f)
+        assertEquals(0, marksAfterDone().size)
+    }
 }

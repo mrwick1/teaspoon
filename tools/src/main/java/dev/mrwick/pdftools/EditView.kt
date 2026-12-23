@@ -28,6 +28,9 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
+/** Where the words of a page are, and each line with its text, in points. Both are empty for a scan. */
+class PageText(val words: List<RectF>, val lines: List<Pair<String, RectF>>)
+
 /** One page with its marks and the boxes of its form. You can zoom, and tap, drag and resize a mark. */
 class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, attributes) {
     interface Listener {
@@ -37,6 +40,10 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         /** The boxes to fill in. Runs on [Pdfium.thread]. */
         fun fields(page: Page): List<Field>
         fun showFields()
+
+        /** Runs on [Pdfium.thread]. */
+        fun text(page: Page): PageText
+        fun light(boxes: List<RectF>)
         fun tapField(field: Field)
 
         /** A tap that is not on a mark. It can be next to the page. */
@@ -64,6 +71,44 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
             if (zoom * near <= SHARP) sharp = null
             sharpen()
         }
+
+    /** The color of the marker while you highlight, or 0. */
+    var marker = 0
+        set(new) {
+            val on = field == 0 && new != 0
+            field = new
+            if (on) loadText() else if (new == 0) showText(null)
+        }
+
+    /** Null until we know it. */
+    var text: PageText? = null
+        private set
+    private var light: Mark? = null // The highlight during a drag.
+    private val lineViews = ArrayList<LineView>()
+
+    private fun loadText() {
+        showText(null)
+        val page = page ?: return
+        Pdfium.thread.execute {
+            val new = if (this.page?.id == page.id) listener.text(page) else return@execute
+            post {
+                if (this.page?.id != page.id || marker == 0) return@post
+                showText(new)
+                listener.showFields()
+            }
+        }
+    }
+
+    private fun showText(new: PageText?) {
+        text = new
+        light = null
+        lineViews.forEach(::removeView)
+        lineViews.clear()
+        new?.lines?.forEach { (words, box) -> lineViews += LineView(words, box).also(::addView) }
+        // A box to fill in does nothing now.
+        fieldViews.forEach { it.visibility = if (marker == 0) VISIBLE else INVISIBLE }
+        place()
+    }
 
     private val density = resources.displayMetrics.density
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
@@ -100,9 +145,16 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         }
         while (markViews.size < new.marks.size) MarkView(markViews.size).also { markViews += it; addView(it) }
         while (markViews.size > new.marks.size) removeView(markViews.removeAt(markViews.size - 1))
-        if (old?.id != new.id) showFields(emptyList())
+        if (old?.id != new.id) {
+            showFields(emptyList())
+            if (marker != 0) loadText()
+        }
         new.marks.forEachIndexed { i, mark ->
-            markViews[i].contentDescription = (mark.thing as? Words)?.text ?: resources.getString(R.string.signature)
+            markViews[i].contentDescription = when (mark.thing) {
+                is Words -> mark.thing.text
+                is Signature -> resources.getString(R.string.signature)
+                is Highlight -> resources.getString(R.string.highlighted)
+            }
         }
         place()
         if ((whole == null || old?.answers != new.answers) && width > 0) load()
@@ -112,7 +164,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         if (new.map { it.index } != fields.map { it.index }) {
             fieldViews.forEach(::removeView)
             fieldViews.clear()
-            new.forEach { fieldViews += FieldView(it).also(::addView) }
+            new.forEach { fieldViews += FieldView(it).also(::addView).apply { visibility = if (marker == 0) VISIBLE else INVISIBLE } }
         }
         fields = new
         new.forEachIndexed { i, it -> fieldViews[i].show(it, i) }
@@ -187,6 +239,10 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         fields.forEachIndexed { i, it ->
             val box = box(it)
             fieldViews[i].layout(box.left.toInt(), box.top.toInt(), box.right.toInt() + 1, box.bottom.toInt() + 1)
+        }
+        for (view in lineViews) {
+            val box = RectF(view.box).also(toView::mapRect)
+            view.layout(box.left.toInt(), box.top.toInt(), box.right.toInt() + 1, box.bottom.toInt() + 1)
         }
         for (i in markViews.indices) {
             val box = box(mark(i))
@@ -271,6 +327,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         brand.style = Paint.Style.FILL
         for (it in fields) canvas.drawRect(it.box.left * size.width, it.box.top * size.height, it.box.right * size.width, it.box.bottom * size.height, brand)
         page.marks.indices.forEach { mark(it).draw(canvas) }
+        light?.draw(canvas)
         canvas.restore()
         brand.color = context.getColor(Ui.color.brand)
         brand.style = Paint.Style.STROKE
@@ -279,6 +336,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         brand.color = context.getColor(Ui.color.brand_text)
         val frame = frame()
         canvas.drawRect(frame, brand)
+        if (mark(selected).thing is Highlight) return // It belongs to its text, so it stays there.
         brand.style = Paint.Style.FILL
         canvas.drawCircle(frame.right, frame.bottom, 9 * density, brand)
         canvas.drawCircle(frame.right, frame.bottom, 6 * density, paper)
@@ -289,7 +347,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
 
     // Touch
 
-    private enum class Drag { NONE, PAGE, MOVE, SIZE }
+    private enum class Drag { NONE, PAGE, MOVE, SIZE, LIGHT }
 
     private var drag = Drag.NONE
     private var touched = -1
@@ -299,6 +357,8 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
     private var lastY = 0f
     private var started = false
     private var pinched = false
+    private var fingersX = 0f // The middle of two fingers.
+    private var fingersY = 0f
 
     private val pinch = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(detector: ScaleGestureDetector): Boolean {
@@ -327,11 +387,19 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
                 downX = event.x
                 downY = event.y
                 touched = find(event.x, event.y)
-                drag = if (onHandle(event.x, event.y)) Drag.SIZE else if (touched >= 0) Drag.MOVE else Drag.PAGE
+                drag = when {
+                    onHandle(event.x, event.y) -> Drag.SIZE
+                    marker != 0 && selected < 0 && canLight(event.x, event.y) -> Drag.LIGHT
+                    touched >= 0 && page!!.marks[touched].thing !is Highlight -> Drag.MOVE
+                    else -> Drag.PAGE
+                }
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 pinched = true
                 moving = null
+                light = null
+                fingersX = (event.getX(0) + event.getX(1)) / 2
+                fingersY = (event.getY(0) + event.getY(1)) / 2
                 drag = Drag.NONE
                 place()
             }
@@ -346,16 +414,29 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
                     }
                 }
                 if (started) drag(event.x, event.y)
+            } else if (event.pointerCount == 2) {
+                // One finger can be busy with the marker, so two fingers also move the page.
+                val x = (event.getX(0) + event.getX(1)) / 2
+                val y = (event.getY(0) + event.getY(1)) / 2
+                panX += x - fingersX
+                panY += y - fingersY
+                fingersX = x
+                fingersY = y
+                place()
             }
             MotionEvent.ACTION_UP -> {
                 if (started) drag(event.x, event.y) // Android can guess the points before this one.
                 val new = moving
+                val lit = light
+                light = null
                 when {
                     pinched -> Unit
                     new != null -> listener.change(selected, new)
+                    lit != null -> listener.light(boxes(lit))
                     started -> Unit
                     drag == Drag.SIZE -> Unit
                     touched >= 0 -> listener.tapMark(touched)
+                    drag == Drag.LIGHT -> lit(event.x, event.y)?.let(listener::light)
                     else -> {
                         val field = findField(event.x, event.y)
                         if (field != null) listener.tapField(field) else pagePoint(event.x, event.y).let { (x, y) -> listener.tapPage(x, y) }
@@ -365,6 +446,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
             }
             MotionEvent.ACTION_CANCEL -> {
                 moving = null
+                light = null
                 place()
             }
         }
@@ -391,6 +473,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
                 val real = new.scale / old.scale
                 moving = new.copy(x = cornerX + (old.x - cornerX) * real, y = cornerY + (old.y - cornerY) * real).inside(size)
             }
+            Drag.LIGHT -> light = lit(x, y)?.let { Highlight.on(it, marker) }
             Drag.NONE -> return
         }
         lastX = x
@@ -398,8 +481,39 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         place()
     }
 
+    /** The marker works near text. On a scan it works on the whole page. */
+    private fun canLight(x: Float, y: Float): Boolean {
+        val words = text?.words ?: return false
+        val (pageX, pageY) = pagePoint(x, y)
+        if (words.isEmpty()) return pageX in 0f..size.width && pageY in 0f..size.height
+        return words.any { away(RectF(it).also(toView::mapRect), x, y) < 24 * density }
+    }
+
+    /** What the marker covers between the start of the touch and this place: whole words, or a box on a scan. */
+    private fun lit(x: Float, y: Float): List<RectF>? {
+        val words = text?.words ?: return null
+        val (fromX, fromY) = pagePoint(downX, downY)
+        val (toX, toY) = pagePoint(x, y)
+        if (words.isEmpty()) {
+            val box = RectF(min(fromX, toX), min(fromY, toY), max(fromX, toX), max(fromY, toY))
+            return listOf(box).takeIf { box.intersect(0f, 0f, size.width, size.height) && min(box.width(), box.height()) >= 2 }
+        }
+        // A finger moves along a line, so a word on the same line wins from one that is above or below.
+        // A small word wins from a big one, such as a watermark across the text.
+        fun near(x: Float, y: Float) = words.indices.minByOrNull { i ->
+            words[i].let { hypot(max(0f, max(it.left - x, x - it.right)), 5 * max(0f, max(it.top - y, y - it.bottom))) + it.height() / 2 }
+        }!!
+        val first = near(fromX, fromY)
+        val last = near(toX, toY)
+        return joined(words.subList(min(first, last), max(first, last) + 1))
+    }
+
+    private fun boxes(mark: Mark) = (mark.thing as Highlight).boxes.map { RectF(it).apply { offset(mark.box.left, mark.box.top) } }
+
+    private fun away(box: RectF, x: Float, y: Float) = hypot(max(0f, max(box.left - x, x - box.right)), max(0f, max(box.top - y, y - box.bottom)))
+
     private fun onHandle(x: Float, y: Float): Boolean {
-        if (selected < 0) return false
+        if (selected < 0 || mark(selected).thing is Highlight) return false
         val frame = frame()
         val away = hypot(x - frame.right, y - frame.bottom)
         // On a small mark, the handle must leave space to move it.
@@ -408,14 +522,18 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
 
     /** The mark at this place. The selected one wins, and then the one on top. */
     private fun find(x: Float, y: Float): Int {
-        fun hit(place: Int) = markViews[place].run { x >= left && x < right && y >= top && y < bottom }
+        fun hit(place: Int): Boolean {
+            val mark = page!!.marks[place]
+            if (mark.thing is Highlight) return boxes(mark).any { it.also(toView::mapRect).contains(x, y) }
+            return markViews[place].run { x >= left && x < right && y >= top && y < bottom }
+        }
         return if (selected >= 0 && hit(selected)) selected else (markViews.size - 1 downTo 0).firstOrNull(::hit) ?: -1
     }
 
     /** The box at this place or very near to it, because a box to tick is smaller than a finger. */
     private fun findField(x: Float, y: Float): Field? {
-        fun away(field: Field) = box(field).let { hypot(max(0f, max(it.left - x, x - it.right)), max(0f, max(it.top - y, y - it.bottom))) }
-        return fields.minByOrNull(::away)?.takeIf { away(it) < 12 * density }
+        if (marker != 0) return null
+        return fields.minByOrNull { away(box(it), x, y) }?.takeIf { away(box(it), x, y) < 12 * density }
     }
 
     /** Draws nothing. It tells a screen reader what to fill in and what is there now. */
@@ -459,6 +577,28 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         }
     }
 
+    /** Draws nothing. Not everyone can drag over text, so a screen reader can highlight a line with a double tap. */
+    private inner class LineView(words: String, val box: RectF) : View(context) {
+        init {
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+            contentDescription = words
+        }
+
+        override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(info)
+            info.isClickable = true
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, resources.getString(R.string.highlight)))
+        }
+
+        override fun performAccessibilityAction(action: Int, extras: Bundle?): Boolean {
+            if (action != AccessibilityNodeInfo.ACTION_CLICK) return super.performAccessibilityAction(action, extras)
+            listener.light(listOf(box))
+            @Suppress("DEPRECATION") // No text on the screen changes, so a live region has nothing to say.
+            announceForAccessibility(resources.getString(R.string.highlighted))
+            return true
+        }
+    }
+
     /** Draws nothing. It tells a screen reader where a mark is, what it says and what you can do with it. */
     private inner class MarkView(private val place: Int) : View(context) {
         init {
@@ -470,7 +610,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
             info.isClickable = true
             info.isSelected = place == selected
             info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
-            for ((id, name) in actions) info.addAction(AccessibilityNodeInfo.AccessibilityAction(id, resources.getString(name)))
+            for ((id, name) in actions) if (id == R.id.erase || page?.marks?.getOrNull(place)?.thing !is Highlight) info.addAction(AccessibilityNodeInfo.AccessibilityAction(id, resources.getString(name)))
         }
 
         override fun performAccessibilityAction(action: Int, extras: Bundle?) = when {
