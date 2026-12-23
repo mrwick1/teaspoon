@@ -8,21 +8,29 @@
         android:paddingHorizontal="@dimen/side"
         android:paddingTop="32dp">
 
-        <ImageView
-            android:id="@+id/icon"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:importantForAccessibility="no" />
-
-        <TextView
-            android:id="@+id/app_name"
-            style="@style/Title"
+        <LinearLayout
+            android:id="@+id/name_line"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:accessibilityHeading="true" />
+            android:gravity="center_vertical"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/icon"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:importantForAccessibility="no" />
+
+            <TextView
+                android:id="@+id/app_name"
+                style="@style/Title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:accessibilityHeading="true" />
+        </LinearLayout>
 
         <TextView
+            android:id="@+id/promise"
             style="@style/Quiet"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -42,7 +50,7 @@
             android:id="@+id/header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
+            android:layout_marginTop="16dp"
             android:gravity="center_vertical">
 
             <TextView
