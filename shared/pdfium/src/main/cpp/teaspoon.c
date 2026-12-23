@@ -109,6 +109,11 @@ JNIEXPORT void JNICALL Java_dev_mrwick_pdfium_Pdfium_close(JNIEnv *env, jobject 
     free_doc((Doc *) (intptr_t) doc);
 }
 
+JNIEXPORT void JNICALL Java_dev_mrwick_pdfium_Pdfium_forget(JNIEnv *env, jobject self, jlong doc) {
+    (void) env, (void) self;
+    load((Doc *) (intptr_t) doc);
+}
+
 // Returns width, height, width, height... in points.
 JNIEXPORT jfloatArray JNICALL Java_dev_mrwick_pdfium_Pdfium_pageSizes(JNIEnv *env, jobject self, jlong doc) {
     (void) self;
@@ -257,6 +262,7 @@ static int build(FPDF_DOCUMENT out, Doc **docs, int doc_count, int base, const j
             place[i] = end + used++;
         }
         if (used && !FPDF_ImportPagesByIndex(out, docs[d]->pdf, wanted, (unsigned long) used, end)) return 0;
+        if (docs[d]->read > 1 << 20) load(docs[d]); // The new document has its own copy now. Two would fill the memory.
         end += used;
         *copied |= used;
     }

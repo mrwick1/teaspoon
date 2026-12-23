@@ -39,10 +39,11 @@ import kotlin.math.roundToInt
 private const val ADD = 0
 private const val SAVE = 1
 
-/** Shows the pages of one or more PDFs. You move, turn and delete them, and save the result as a new PDF. */
+/** Shows the pages of one or more PDFs and images. An image is a page. You move, turn and delete them, and save the result as a new PDF. */
 class PagesActivity : Activity() {
     private val pages = Pages()
     private val sources = ArrayList<Opened.Pdf>()
+    private val images = HashSet<Int>() // The places in [sources] of the images.
     private val saved by lazy { Recents(this) }
     private val waiting = ArrayDeque<Uri>() // Files to open, one after the other. Each can ask for a password.
     private var opening: Uri? = null
@@ -72,7 +73,7 @@ class PagesActivity : Activity() {
         click(R.id.unselect) { pages.unselect() }
         click(R.id.rotate) { pages.turnSelected() }
         click(R.id.delete) { pages.deleteSelected() }
-        findViewById<View>(R.id.add).setOnClickListener { startActivityForResult(choosePdfs, ADD) }
+        findViewById<View>(R.id.add).setOnClickListener { startActivityForResult(chooseFiles, ADD) }
         findViewById<View>(R.id.save).setOnClickListener { chooseName() }
         if (state == null) waiting += intent.chosen()
         else {
@@ -135,9 +136,11 @@ class PagesActivity : Activity() {
             saveTo = null
             return
         }
-        openPdf(uri, saved) {
+        val image = isImage(uri)
+        val done = { it: Opened ->
             when (it) {
                 is Opened.Pdf -> {
+                    if (image) images += sources.size
                     sources += it
                     if (restoring == null) pages.add(sources.size - 1, it.sizes.size / 2)
                     spinner.visibility = View.GONE
@@ -149,6 +152,7 @@ class PagesActivity : Activity() {
             refresh()
             openNext()
         }
+        if (image) openImage(uri, done) else openPdf(uri, saved, done)
     }
 
     private fun tell(text: String) = Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
@@ -218,7 +222,9 @@ class PagesActivity : Activity() {
         // The cell can show another page by now, after a fast scroll.
         if (isDestroyed || cell.page?.id != page.id) return@execute
         val key = page.source to page.index
-        val picture = pictures[key] ?: render(sources[page.source].doc, page.index, ratio(page), 120).also { pictures.put(key, it) }
+        val doc = sources[page.source].doc
+        val picture = pictures[key] ?: render(doc, page.index, ratio(page), 120).also { pictures.put(key, it) }
+        if (page.source in images) Pdfium.forget(doc) // A long list of photos would fill the memory.
         runOnUiThread { if (cell.page?.id == page.id) cell.picture = picture }
     }
 
@@ -324,12 +330,13 @@ class PagesActivity : Activity() {
     private fun chooseName() {
         val chosen = pages.toSave
         val used = chosen.map { it.source }.distinct()
-        val name = sources[used[0]].name.removeSuffix(".pdf").removeSuffix(".PDF")
+        val name = sources[used[0]].name.run { if (used[0] in images) substringBeforeLast('.') else removeSuffix(".pdf").removeSuffix(".PDF") }
         startActivityForResult(
             Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf").putExtra(
                 Intent.EXTRA_TITLE,
                 when {
                     used.size > 1 -> getString(R.string.name_combined)
+                    used[0] in images -> name
                     chosen.size < pages.all.size -> getString(R.string.name_pages, name)
                     else -> getString(R.string.name_edited, name)
                 } + ".pdf"
@@ -354,10 +361,11 @@ class PagesActivity : Activity() {
         tell(getString(why))
     }
 
-    /** A source that keeps all of its pages can keep its bookmarks and its form too. Takes the biggest, which saves the most memory. */
+    /** A source that keeps all of its pages can keep its bookmarks and its form too. Takes the biggest, which saves the most memory, but an image has nothing to keep. */
     private fun base(list: List<Page>): Int {
         val kept = list.groupingBy { it.source }.eachCount()
-        return sources.indices.filter { kept[it] == sources[it].sizes.size / 2 }.maxByOrNull { sources[it].file.statSize } ?: -1
+        return sources.indices.filter { kept[it] == sources[it].sizes.size / 2 }
+            .maxWithOrNull(compareBy({ it !in images }, { sources[it].file.statSize })) ?: -1
     }
 
     /** PDFium holds the pages that it copies between documents in memory. */

@@ -14,7 +14,7 @@ import dev.mrwick.ui.Row
 import dev.mrwick.ui.StartScreen
 import dev.mrwick.ui.setScreen
 
-/** The start screen: the PDFs that you saved, and the button to choose PDFs. */
+/** The start screen: the PDFs that you saved, and the button to choose files. */
 class MainActivity : Activity() {
     private lateinit var start: StartScreen
     private val saved by lazy { Recents(this) }
@@ -22,7 +22,7 @@ class MainActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         start = StartScreen(this, heading = R.string.saved_heading, empty = R.string.empty, button = R.string.choose)
-        start.button.setOnClickListener { startActivityForResult(choosePdfs, 0) }
+        start.button.setOnClickListener { startActivityForResult(chooseFiles, 0) }
         start.clear.setOnClickListener {
             AlertDialog.Builder(this).setTitle(R.string.clear_title).setMessage(R.string.clear_text)
                 .setNegativeButton(Ui.string.cancel, null)
@@ -53,11 +53,11 @@ class MainActivity : Activity() {
     }
 }
 
-/** Android's file picker, for one or more PDFs. */
-val choosePdfs: Intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-    .setType("application/pdf").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+/** Android's file picker, for one or more PDFs and images. */
+val chooseFiles: Intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+    .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/*")).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
 
-/** The files in the answer of [choosePdfs], or in what another app sends. */
+/** The files in the answer of [chooseFiles], or in what another app sends. */
 fun Intent.chosen(): List<Uri> {
     val several = clipData?.let { clip -> List(clip.itemCount) { clip.getItemAt(it).uri } }.orEmpty().filterNotNull()
     return several.ifEmpty { listOfNotNull(data) }
