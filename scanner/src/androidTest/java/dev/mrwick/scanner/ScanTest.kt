@@ -206,6 +206,7 @@ class ScanTest {
         val grid = screen!!.findViewById<GridView>(R.id.grid)
         waitFor("open") { grid.childCount == 5 }
         waitFor("search") { main { draft.pages.all { it.found } } } // A change of the grid would cancel a long press.
+        waitFor("layout") { main { !grid.isLayoutRequested } } // A grid that waits for a layout ignores a long press.
         phone.waitForIdleSync()
         return pages to grid
     }

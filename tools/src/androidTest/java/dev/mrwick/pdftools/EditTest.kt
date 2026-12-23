@@ -23,7 +23,9 @@ import android.widget.GridView
 import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.mrwick.pdfium.Field
 import dev.mrwick.pdfium.Pdfium
+import dev.mrwick.pdfium.fields
 import dev.mrwick.ui.R as Ui
 import java.io.File
 import java.util.concurrent.FutureTask
@@ -51,6 +53,10 @@ class EditTest {
         val pdf = PdfDocument()
         for (i in 1..2) pdf.finishPage(pdf.startPage(PdfDocument.PageInfo.Builder(400, 600, i).create()))
         file.outputStream().use(pdf::writeTo)
+        open(file)
+    }
+
+    private fun open(file: File) {
         screen = phone.startActivitySync(Intent(context, PagesActivity::class.java).setData(Uri.fromFile(file)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         waitFor("open") { grid.count == 2 }
     }
@@ -99,6 +105,12 @@ class EditTest {
     }
 
     private fun write(text: String, button: String = "Add") {
+        type(text)
+        press(button)
+        waitForScreen()
+    }
+
+    private fun type(text: String) {
         val end = SystemClock.uptimeMillis() + 10_000
         while (true) {
             val field = phone.uiAutomation.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
@@ -109,8 +121,6 @@ class EditTest {
             assertTrue("find the input box", SystemClock.uptimeMillis() < end)
             SystemClock.sleep(50)
         }
-        press(button)
-        waitForScreen()
     }
 
     /** Waits until the card is gone, or a touch would hit it. */
@@ -295,11 +305,7 @@ class EditTest {
         assertEquals(2, page().marks.size)
         assertEquals(1, Signatures(context).all().size)
 
-        val out = File(context.cacheDir, "out.pdf").apply { delete() }
-        val monitor = answer(Intent.ACTION_CREATE_DOCUMENT, out.apply { createNewFile() })
-        click(R.id.save)
-        waitFor("save") { out.length() > 0 && !screen.hasWindowFocus() }
-        phone.removeMonitor(monitor)
+        val out = save()
         assertTrue("${out.length()}", out.length() < 60_000)
         var red = 0
         val check = FutureTask {
@@ -314,6 +320,145 @@ class EditTest {
         Pdfium.thread.execute(check)
         check.get()
         assertTrue("red dots: $red", red > 60)
+    }
+
+    private fun save(): File {
+        val out = File(context.cacheDir, "out.pdf").apply { delete() }
+        val monitor = answer(Intent.ACTION_CREATE_DOCUMENT, out.apply { createNewFile() })
+        click(R.id.save)
+        waitFor("save") { out.length() > 0 && !screen.hasWindowFocus() }
+        phone.removeMonitor(monitor)
+        return out
+    }
+
+    // Forms
+
+    /** Two pages. The first has a name, a color, a tick, notes and a signature, from the top down. Opens it in the editor. */
+    private fun openForm() {
+        phone.runOnMainSync { screen.finish() }
+        val look = "/Type/Annot/Subtype/Widget/F 4/P 3 0 R/DA(/Helv 0 Tf 0 g)"
+        val boxes = listOf(
+            "/FT/Tx/T(name)/TU(Your name)/MaxLen 12/Rect[100 500 300 520]", "/FT/Ch/Ff 131072/T(color)/Opt[(Red)(Green)(Blue)]/Rect[100 450 300 470]",
+            "/FT/Btn/T(agree)/AS/Off/AP<</N<</Yes 12 0 R/Off 13 0 R>>>>/Rect[100 400 112 412]", "/FT/Tx/Ff 4096/T(notes)/MK<</BG[1 1 0]>>/Rect[100 300 300 380]",
+            "/FT/Sig/T(sign)/Rect[100 200 300 250]",
+        )
+        fun picture(content: String) = "<</Type/XObject/Subtype/Form/BBox[0 0 12 12]/Length ${content.length}>> stream\n$content\nendstream"
+        val objects = listOf(
+            "<</Type/Catalog/Pages 2 0 R/AcroForm<</DR<</Font<</Helv 5 0 R>>>>/Fields[6 0 R 7 0 R 8 0 R 9 0 R 10 0 R]>>>>", "<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>",
+            "<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 600]/Annots[6 0 R 7 0 R 8 0 R 9 0 R 10 0 R]>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 600]>>",
+            "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
+        ) + boxes.map { "<<$look$it>>" } + listOf("<<>>", picture("0 0 12 12 re f"), picture("0 0 12 12 re S"))
+        val file = File(context.cacheDir, "boxes.pdf")
+        file.writeText("%PDF-1.7\n" + objects.withIndex().joinToString("") { (i, it) -> "${i + 1} 0 obj $it endobj\n" } + "trailer <</Root 1 0 R>>\n")
+        open(file)
+        click(R.id.edit_first)
+        waitForBoxes { size == 5 }
+    }
+
+    /** The boxes of the page on the screen. They come from the open PDF, so this also checks that it has the answers. */
+    private fun waitForBoxes(check: List<Field>.() -> Boolean) = waitFor("boxes") { (sheet as EditView).fields.check() }
+
+    private fun <T> read(file: File, check: (Long) -> T): T = FutureTask {
+        val doc = Pdfium.open(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).detachFd())
+        check(doc).also { Pdfium.close(doc) }
+    }.also(Pdfium.thread::execute).get()
+
+    @Test
+    fun fillsAForm() {
+        openForm()
+        touch(at(200f, 90f))
+        type("Ada Lovelace the first")
+        press("Next box")
+        press("Green")
+        press("Next box")
+        type("One\nTwo")
+        press("Done")
+        waitForScreen()
+        touch(at(106f, 194f))
+        waitForBoxes { this[2].on }
+        assertEquals("a box is not a mark", 0, marksAfterDone().size)
+        val fields = read(save()) { Pdfium.fields(it, 0) }
+        assertEquals("Ada Lovelace", fields[0].value) // The box takes 12 letters.
+        assertEquals("Green", fields[1].options.single { it.on }.text)
+        assertTrue(fields[2].on)
+        assertEquals("One\nTwo", fields[3].value)
+    }
+
+    @Test
+    fun undoesEachAnswer() {
+        openForm()
+        touch(at(200f, 90f))
+        write("Ada", "Done")
+        touch(at(106f, 194f))
+        waitForBoxes { this[2].on && this[0].value == "Ada" }
+        click(R.id.page_after)
+        waitForBoxes { isEmpty() }
+        click(R.id.undo_mark) // Goes back to the page of the answer.
+        waitForBoxes { size == 5 && !this[2].on && this[0].value == "Ada" }
+        click(R.id.undo_mark)
+        waitForBoxes { this[0].value.isEmpty() }
+        assertEquals(View.INVISIBLE, screen.findViewById<View>(R.id.undo_mark).visibility)
+    }
+
+    /** The font of the phone draws these letters. The yellow box must not cover them. */
+    @Test
+    fun writesInEachLanguageInABox() {
+        openForm()
+        touch(at(200f, 260f))
+        write("नमस्ते", "Done")
+        val mark = marksAfterDone().single()
+        near("left", 100f, mark.box.left)
+        near("top", 220f, mark.box.top)
+        val dark = read(save()) {
+            val picture = Bitmap.createBitmap(400, 600, Bitmap.Config.ARGB_8888)
+            Pdfium.render(it, 0, picture, 0, 0, 400, 600)
+            (100 until 300).sumOf { x -> (220 until 300).count { y -> Color.green(picture.getPixel(x, y)) < 128 } }
+        }
+        assertTrue("dark dots: $dark", dark > 30)
+    }
+
+    @Test
+    fun signsInTheBox() {
+        Signatures(context).add(Signature.of(listOf(floatArrayOf(0f, 0f, 300f, 100f))))
+        openForm()
+        touch(at(200f, 375f))
+        press("Signature 1")
+        waitForScreen()
+        val box = marksAfterDone().single().box
+        assertTrue("$box", RectF(99f, 349f, 301f, 401f).contains(box))
+        near("fills the box", 50f, box.height())
+        click(R.id.undo)
+        assertEquals(0, page().marks.size)
+        assertEquals("one step", View.INVISIBLE, screen.findViewById<View>(R.id.undo).visibility)
+    }
+
+    @Test
+    fun keepsTheAnswersWhenTheActivityStartsAgain() {
+        openForm()
+        touch(at(200f, 90f))
+        write("Ada", "Done")
+        val monitor = Instrumentation.ActivityMonitor(PagesActivity::class.java.name, null, false)
+        phone.addMonitor(monitor)
+        phone.runOnMainSync { screen.recreate() }
+        screen = phone.waitForMonitorWithTimeout(monitor, 10_000)!!
+        phone.removeMonitor(monitor)
+        waitFor("again") { sheet.isShown }
+        waitForBoxes { size == 5 && this[0].value == "Ada" }
+    }
+
+    /** Never touches the screen. */
+    @Test
+    fun aScreenReaderCanFillAForm() {
+        openForm()
+        press("Your name, empty")
+        write("Ada", "Done")
+        waitForBoxes { this[0].value == "Ada" }
+        press("agree")
+        waitForBoxes { this[2].on }
+        val node = nodes("agree").first { it.isCheckable }
+        node.refresh()
+        assertTrue(node.isChecked)
+        assertTrue(nodes("Your name, Ada").isNotEmpty())
     }
 
     private fun photo(draw: (Canvas, Paint) -> Unit): File {

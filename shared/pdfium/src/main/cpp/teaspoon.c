@@ -1,6 +1,8 @@
 #define _GNU_SOURCE // For memmem.
 #include <android/bitmap.h>
+#include <fpdf_annot.h>
 #include <fpdf_edit.h>
+#include <fpdf_flatten.h>
 #include <fpdf_formfill.h>
 #include <fpdf_ppo.h>
 #include <fpdf_progressive.h>
@@ -9,6 +11,7 @@
 #include <fpdfview.h>
 #include <jni.h>
 #include <stdatomic.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -16,6 +19,13 @@
 #include <unistd.h>
 
 // PDFium is not thread safe. Pdfium.kt documents the one-thread rule.
+
+// What you filled in: 't' and a text, 'c' and 1 or 0 for a tick, 'i' and a 1 or 0 for each choice of a list,
+// or 'x' to make the box empty and clear, so that it does not cover what is below it.
+typedef struct {
+    int page, field; // The field is its place in the annotations of the page.
+    jchar *value;
+} Answer;
 
 typedef struct {
     FPDF_FILEACCESS file; // PDFium reads from this until the document closes.
@@ -27,6 +37,8 @@ typedef struct {
     FPDF_FORMFILLINFO form_info; // PDFium reads from this until the form closes.
     FPDF_FORMHANDLE form; // Draws the fields of a form. The page itself does not contain them.
     atomic_bool stop;
+    Answer *answers; // In the order in which you gave them. A new load of the document needs them again.
+    int answer_count;
 } Doc;
 
 static int read_block(void *param, unsigned long pos, unsigned char *buf, unsigned long size) {
@@ -42,12 +54,57 @@ static int read_block(void *param, unsigned long pos, unsigned char *buf, unsign
     return 1;
 }
 
+static void free_answers(Doc *doc) {
+    for (int i = 0; i < doc->answer_count; i++) free(doc->answers[i].value);
+    free(doc->answers);
+    doc->answers = NULL;
+    doc->answer_count = 0;
+}
+
 static void free_doc(Doc *doc) {
+    free_answers(doc);
     if (doc->form) FPDFDOC_ExitFormFillEnvironment(doc->form);
     if (doc->pdf) FPDF_CloseDocument(doc->pdf);
     close(doc->fd);
     free(doc->password);
     free(doc);
+}
+
+static void answer(FPDF_FORMHANDLE form, FPDF_PAGE page, const Answer *to) {
+    FPDF_ANNOTATION field = FPDFPage_GetAnnot(page, to->field);
+    if (!field) return;
+    // PDFium has no call that sets a field and also draws it, so do what a person does.
+    if (FORM_SetFocusedAnnot(form, field)) {
+        const jchar *value = to->value + 1;
+        if (*to->value == 't' || *to->value == 'x') {
+            FORM_SelectAllText(form, page);
+            FORM_ReplaceSelection(form, page, value);
+        } else if (*to->value == 'c') {
+            if (FPDFAnnot_IsChecked(form, field) != (*value == '1')) FORM_OnChar(form, page, ' ', 0);
+        } else if (*to->value == 'i') {
+            int combo = FPDFAnnot_GetFormFieldType(form, field) == FPDF_FORMFIELD_COMBOBOX;
+            for (int i = 0; value[i]; i++) if (value[i] == '1' || !combo) FORM_SetIndexSelected(form, page, i, value[i] == '1');
+        }
+        FORM_ForceToKillFocus(form); // Keeps the value and draws the field.
+    }
+    if (*to->value == 'x') FPDFAnnot_SetAP(field, FPDF_ANNOT_APPEARANCEMODE_NORMAL, (jchar[]) {' ', 0});
+    FPDFPage_CloseAnnot(field);
+}
+
+static void fill(FPDF_DOCUMENT pdf, FPDF_FORMHANDLE form, const Doc *doc) {
+    FPDF_PAGE page = NULL;
+    for (int i = 0; form && i < doc->answer_count; i++) {
+        const Answer *to = &doc->answers[i];
+        if (!i || to->page != to[-1].page) {
+            page = FPDF_LoadPage(pdf, to->page);
+            if (page) FORM_OnAfterLoadPage(page, form);
+        }
+        if (page) answer(form, page, to);
+        if (page && (i + 1 == doc->answer_count || to[1].page != to->page)) {
+            FORM_OnBeforeClosePage(page, form);
+            FPDF_ClosePage(page);
+        }
+    }
 }
 
 static int load(Doc *doc) {
@@ -63,6 +120,8 @@ static int load(Doc *doc) {
     doc->form_info.version = 2;
     doc->form = FPDFDOC_InitFormFillEnvironment(pdf, &doc->form_info);
     if (doc->form) FPDF_SetFormFieldHighlightAlpha(doc->form, 0); // The app only reads, so do not color the fields.
+    fill(pdf, doc->form, doc);
+    doc->read = 0;
     return 1;
 }
 
@@ -170,6 +229,144 @@ JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdfium_Pdfium_render(JNIEnv *env, job
     return ok;
 }
 
+typedef unsigned long (*GetText)(FPDF_FORMHANDLE, FPDF_ANNOTATION, FPDF_WCHAR *, unsigned long);
+
+static jstring text_of(JNIEnv *env, GetText get, FPDF_FORMHANDLE form, FPDF_ANNOTATION field) {
+    unsigned long size = get(form, field, NULL, 0); // In bytes, with the zero at the end.
+    jchar *text = calloc(size / 2 + 1, sizeof(jchar));
+    if (text) get(form, field, text, size);
+    jstring result = text ? (*env)->NewString(env, text, size > 2 ? (jsize) (size / 2 - 1) : 0) : NULL;
+    free(text);
+    return result;
+}
+
+// The text in this part of the page, or NULL if it has no word.
+static jstring words_in(JNIEnv *env, FPDF_TEXTPAGE text, double left, double top, double right, double bottom) {
+    int length = FPDFText_GetBoundedText(text, left, top, right, bottom, NULL, 0), letters = 0;
+    jchar *words = length > 0 ? calloc((size_t) length + 1, sizeof(jchar)) : NULL;
+    if (!words) return NULL;
+    length = FPDFText_GetBoundedText(text, left, top, right, bottom, words, length);
+    for (int i = 0; i < length; i++) letters += words[i] > '9' && words[i] != '_';
+    jstring result = letters > 1 ? (*env)->NewString(env, words, length) : NULL;
+    free(words);
+    return result;
+}
+
+// Many forms do not say what a box is for. The words next to it on the paper do: to the right of a tick, and
+// close to the left, above or farther to the left of all others.
+static jstring words_near(JNIEnv *env, FPDF_PAGE page, FPDF_TEXTPAGE text, const FS_RECTF *box, int tick) {
+    double from = box->left - 200, to = box->right + 200;
+    double low = box->bottom + 1, high = box->bottom + 14 < box->top ? box->bottom + 14 : box->top;
+    if (!text) return NULL;
+    // Words on the other side of another box belong to that box.
+    for (int i = FPDFPage_GetAnnotCount(page) - 1; i >= 0; i--) {
+        FPDF_ANNOTATION other = FPDFPage_GetAnnot(page, i);
+        FS_RECTF at;
+        if (other && FPDFAnnot_GetRect(other, &at) && at.top > low && at.bottom < high) {
+            if (at.left >= box->right && at.left < to) to = at.left;
+            if (at.right <= box->left && at.right > from) from = at.right;
+        }
+        if (other) FPDFPage_CloseAnnot(other);
+    }
+    if (tick) return words_in(env, text, box->right, box->top, to, box->bottom);
+    jstring found = words_in(env, text, box->left - 6, high, box->left, low);
+    if (!found) found = words_in(env, text, box->left, box->top + 9, box->right, box->top - 3);
+    else (*env)->DeleteLocalRef(env, found), found = NULL;
+    return found ? found : words_in(env, text, from, high, box->left, low);
+}
+
+static int put(JNIEnv *env, jobjectArray to, int place, jstring text) {
+    if (!text) return 0;
+    (*env)->SetObjectArrayElement(env, to, place, text);
+    (*env)->DeleteLocalRef(env, text);
+    return 1;
+}
+
+// Returns 5 texts for each field that you can fill in: numbers, name, label, value and choices. The first has the numbers that Form.kt reads.
+JNIEXPORT jobjectArray JNICALL Java_dev_mrwick_pdfium_Pdfium_fieldTexts(JNIEnv *env, jobject self, jlong handle, jint index) {
+    (void) self;
+    const int grid = 1000000, hidden = FPDF_ANNOT_FLAG_HIDDEN | FPDF_ANNOT_FLAG_NOVIEW | FPDF_ANNOT_FLAG_READONLY;
+    Doc *doc = (Doc *) (intptr_t) handle;
+    FPDF_PAGE page = doc->form ? fresh_page(doc, index) : NULL;
+    int count = page ? FPDFPage_GetAnnotCount(page) : 0, used = 0;
+    if (page) FORM_OnAfterLoadPage(page, doc->form); // Without this, no box is ticked.
+    FPDF_TEXTPAGE text = NULL;
+    jclass string = (*env)->FindClass(env, "java/lang/String");
+    jobjectArray all = (*env)->NewObjectArray(env, count * 5, string, NULL);
+    for (int i = 0; all && i < count; i++) {
+        FPDF_ANNOTATION field = FPDFPage_GetAnnot(page, i);
+        FS_RECTF box;
+        int type = field ? FPDFAnnot_GetFormFieldType(doc->form, field) : -1;
+        int flags = type > FPDF_FORMFIELD_PUSHBUTTON ? FPDFAnnot_GetFormFieldFlags(doc->form, field) : FPDF_FORMFLAG_READONLY;
+        int fixed = flags & FPDF_FORMFLAG_READONLY || (type == FPDF_FORMFIELD_SIGNATURE && FPDFAnnot_HasKey(field, "V"));
+        if (!fixed && !(FPDFAnnot_GetFlags(field) & hidden) && FPDFAnnot_GetRect(field, &box)) {
+            int x1, y1, x2, y2, choices = type == FPDF_FORMFIELD_COMBOBOX || type == FPDF_FORMFIELD_LISTBOX ? FPDFAnnot_GetOptionCount(doc->form, field) : 0;
+            char numbers[200];
+            float most = 0;
+            jstring label = NULL;
+            if (FPDFAnnot_GetFormFieldAlternateName(doc->form, field, NULL, 0) <= 2) {
+                if (!text) text = FPDFText_LoadPage(page);
+                label = words_near(env, page, text, &box, type == FPDF_FORMFIELD_CHECKBOX || type == FPDF_FORMFIELD_RADIOBUTTON);
+            }
+            FPDFAnnot_GetNumberValue(field, "MaxLen", &most);
+            FPDF_PageToDevice(page, 0, 0, grid, grid, 0, box.left, box.top, &x1, &y1);
+            FPDF_PageToDevice(page, 0, 0, grid, grid, 0, box.right, box.bottom, &x2, &y2);
+            snprintf(numbers, sizeof(numbers), "%d %d %d %d %d %d %d %d %d %d", i, type, flags, FPDFAnnot_IsChecked(doc->form, field),
+                     x1 < x2 ? x1 : x2, y1 < y2 ? y1 : y2, x1 < x2 ? x2 : x1, y1 < y2 ? y2 : y1, (int) most, label != NULL);
+            // The choices, each with a 1 or 0 in front and a zero at the end.
+            jchar *options = NULL;
+            size_t length = 0;
+            for (int o = 0; o < choices; o++) {
+                unsigned long size = FPDFAnnot_GetOptionLabel(doc->form, field, o, NULL, 0) / 2;
+                jchar *more = realloc(options, (length + size + 2) * sizeof(jchar));
+                if (!more) break;
+                options = more;
+                options[length++] = FPDFAnnot_IsOptionSelected(doc->form, field, o) ? '1' : '0';
+                if (size) FPDFAnnot_GetOptionLabel(doc->form, field, o, options + length, size * 2);
+                length += size;
+                if (!size) options[length++] = 0;
+            }
+            jstring list = (*env)->NewString(env, options ? options : (jchar[]) {0}, (jsize) length);
+            free(options);
+            if (!label) label = text_of(env, FPDFAnnot_GetFormFieldAlternateName, doc->form, field);
+            int ok = put(env, all, used, (*env)->NewStringUTF(env, numbers)) &&
+                     put(env, all, used + 1, text_of(env, FPDFAnnot_GetFormFieldName, doc->form, field)) &&
+                     put(env, all, used + 2, label) &&
+                     put(env, all, used + 3, text_of(env, FPDFAnnot_GetFormFieldValue, doc->form, field)) && put(env, all, used + 4, list);
+            if (ok) used += 5;
+        }
+        if (field) FPDFPage_CloseAnnot(field);
+    }
+    if (text) FPDFText_ClosePage(text);
+    if (page) {
+        FORM_OnBeforeClosePage(page, doc->form);
+        FPDF_ClosePage(page);
+    }
+    return all;
+}
+
+JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdfium_Pdfium_fill(JNIEnv *env, jobject self, jlong handle, jintArray pages, jintArray fields,
+                                                            jobjectArray values) {
+    (void) self;
+    Doc *doc = (Doc *) (intptr_t) handle;
+    int count = (*env)->GetArrayLength(env, pages);
+    free_answers(doc);
+    doc->answers = calloc((size_t) count + 1, sizeof(Answer));
+    for (int i = 0; doc->answers && i < count; i++) {
+        jstring value = (*env)->GetObjectArrayElement(env, values, i);
+        jsize length = (*env)->GetStringLength(env, value);
+        Answer *to = &doc->answers[i];
+        to->value = calloc((size_t) length + 2, sizeof(jchar)); // PDFium needs the zero at the end.
+        if (!to->value) break;
+        (*env)->GetStringRegion(env, value, 0, length, to->value);
+        (*env)->GetIntArrayRegion(env, pages, i, 1, &to->page);
+        (*env)->GetIntArrayRegion(env, fields, i, 1, &to->field);
+        (*env)->DeleteLocalRef(env, value);
+        doc->answer_count++;
+    }
+    return load(doc) && doc->answer_count == count ? JNI_TRUE : JNI_FALSE;
+}
+
 // Returns NULL if the page has no text. If not, returns 5 numbers for each box around a match: the
 // number of the match on this page, then left, top, right and bottom from 0 to 1 across the page.
 JNIEXPORT jfloatArray JNICALL Java_dev_mrwick_pdfium_Pdfium_find(JNIEnv *env, jobject self, jlong doc, jint index, jstring query) {
@@ -272,6 +469,21 @@ static int stamp(FPDF_DOCUMENT out, FPDF_PAGE page, FPDF_DOCUMENT marks, int ind
     return ok;
 }
 
+// Makes the boxes of a form a part of the page. A copied page is no form, and many readers do not show loose boxes.
+static int flatten(FPDF_DOCUMENT out, int index) {
+    FPDF_PAGE page = FPDF_LoadPage(out, index);
+    if (!page) return 0;
+    int boxes = 0, ok = 1;
+    for (int i = FPDFPage_GetAnnotCount(page) - 1; i >= 0 && !boxes; i--) {
+        FPDF_ANNOTATION box = FPDFPage_GetAnnot(page, i);
+        boxes = box && FPDFAnnot_GetSubtype(box) == FPDF_ANNOT_WIDGET;
+        if (box) FPDFPage_CloseAnnot(box);
+    }
+    if (boxes) ok = FPDFPage_Flatten(page, FLAT_NORMALDISPLAY) != FLATTEN_FAIL;
+    FPDF_ClosePage(page);
+    return ok;
+}
+
 // Puts the pages into one document, in the order of the arrays. [place] has room for [count] numbers.
 static int build(FPDF_DOCUMENT out, Doc **docs, int doc_count, int base, const jint *sources, const jint *pages,
                  const jint *turns, FPDF_DOCUMENT marks, const jint *marked, int count, int *place, int *wanted, int *moved, int *copied) {
@@ -293,6 +505,7 @@ static int build(FPDF_DOCUMENT out, Doc **docs, int doc_count, int base, const j
     if (end != count) return 0;
     for (int i = 0; i < count; i++) *moved |= place[i] != i;
     if (*moved && !FPDF_MovePages(out, place, (unsigned long) count, 0)) return 0;
+    for (int i = 0; i < count; i++) if (sources[i] != base && !flatten(out, i)) return 0;
     for (int i = 0; i < count; i++) if (turns[i] || marked[i] >= 0) {
         FPDF_PAGE page = FPDF_LoadPage(out, i);
         if (!page) return 0;
@@ -334,6 +547,25 @@ static int keeps_groups(int fd, int moved, int copied) {
     return ok;
 }
 
+// Some forms have a second copy of all fields in another format, XFA. Acrobat shows that copy, so it would not show your
+// answers. PDFium cannot remove it, so this changes its name in the file that PDFium wrote. Readers skip an unknown name.
+static int hide_xfa(int fd) {
+    struct stat info;
+    if (fstat(fd, &info) || info.st_size <= 0 || (uint64_t) info.st_size > SIZE_MAX) return 0;
+    char *data = mmap(NULL, (size_t) info.st_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (data == MAP_FAILED) return 0;
+    char *end = data + info.st_size, *at = data;
+    while ((at = memmem(at, (size_t) (end - at), "/XFA", 4))) {
+        char *from = at, *to = memmem(at, (size_t) (end - at), "endobj", 6);
+        while (from > data && memcmp(from, " obj", 4)) from--;
+        if (!to) to = end;
+        if (has(from, to, "/Fields") && !has(from, to, "stream") && memchr(" [\r\n", at[4], 4)) at[3] = '_';
+        at += 4;
+    }
+    munmap(data, (size_t) info.st_size);
+    return 1;
+}
+
 JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdfium_Pdfium_save(JNIEnv *env, jobject self, jint fd, jint base, jlongArray docs,
                                                                jintArray sources, jintArray pages, jintArray turns, jlong marks,
                                                                jintArray marked) {
@@ -355,8 +587,15 @@ JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdfium_Pdfium_save(JNIEnv *env, jobje
         FPDF_DOCUMENT out = base < 0 ? FPDF_CreateNewDocument() : FPDF_LoadCustomDocument(&all[base]->file, all[base]->password);
         int moved = 0, copied = 0;
         Out to = {{1, write_block}, fd};
+        int filled = out && base >= 0 && all[base]->answer_count;
+        if (filled) {
+            FPDF_FORMFILLINFO info = {.version = 2};
+            FPDF_FORMHANDLE form = FPDFDOC_InitFormFillEnvironment(out, &info);
+            fill(out, form, all[base]);
+            if (form) FPDFDOC_ExitFormFillEnvironment(form);
+        }
         ok = out && build(out, all, doc_count, base, s, p, t, over, m, count, place, place + count, &moved, &copied) &&
-             FPDF_SaveAsCopy(out, &to.base, FPDF_REMOVE_SECURITY);
+             FPDF_SaveAsCopy(out, &to.base, FPDF_REMOVE_SECURITY) && (!filled || hide_xfa(fd));
         if (out) FPDF_CloseDocument(out);
         if (base < 0 || (ok && keeps_groups(fd, moved, copied))) break;
         // Right pages matter more than bookmarks, so copy all pages into a new document.

@@ -25,6 +25,7 @@ import android.widget.GridView
 import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
+import dev.mrwick.pdfium.Answer
 import dev.mrwick.pdfium.Opened
 import dev.mrwick.pdfium.Pdfium
 import dev.mrwick.pdfium.Recents
@@ -33,6 +34,8 @@ import dev.mrwick.pdfium.chosen
 import dev.mrwick.pdfium.delete
 import dev.mrwick.pdfium.deliver
 import dev.mrwick.pdfium.disk
+import dev.mrwick.pdfium.fields
+import dev.mrwick.pdfium.fill
 import dev.mrwick.pdfium.isImage
 import dev.mrwick.pdfium.nameOf
 import dev.mrwick.pdfium.openImage
@@ -64,6 +67,7 @@ class PagesActivity : Activity() {
     private var saving = false
     private var saveTo: Uri? = null // The file picker can answer before the PDFs are open again.
     private var lastSaved: List<Page>? = null
+    private val filled = HashMap<Int, List<Answer>>() // What the open forms show now.
 
     private lateinit var grid: GridView
     private lateinit var gridScreen: View
@@ -76,7 +80,7 @@ class PagesActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         gridScreen = layoutInflater.inflate(R.layout.pages, null)
-        editor = EditScreen(this, pages, ::size, ::picture, { startActivityForResult(it, PHOTO) }, { startActivityForResult(it, EXPORT) }, ::closeEditor)
+        editor = EditScreen(this, pages, ::size, ::picture, ::fields, ::fill, { startActivityForResult(it, PHOTO) }, { startActivityForResult(it, EXPORT) }, ::closeEditor)
         setScreen(FrameLayout(this).apply { addView(gridScreen); addView(editor.view) })
         title.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE // Says how many pages you selected.
         grid = findViewById(R.id.grid)
@@ -100,7 +104,9 @@ class PagesActivity : Activity() {
         if (state == null) waiting += intent.chosen()
         else {
             val files = state.uris("files")
-            val list = state.getIntArray("pages")!!.asList().chunked(4) { (id, source, index, turns) -> Page(id, source, index, turns) }
+            val list = state.getIntArray("pages")!!.asList().chunked(4) { (id, source, index, turns) ->
+                Page(id, source, index, turns, answers = state.getIntArray("answers $source")?.asList().orEmpty().chunked(2).zip(state.getStringArray("values $source").orEmpty()) { (page, field), it -> Answer(page, field, it) })
+            }
             restoring = Restoring(files.size, marksFromBytes(state.getByteArray("marks")!!, list), state.getIntArray("selected")!!.toSet(), state.getInt("editing"))
             restored = state.getBoolean("changed")
             waiting += files + state.uris("waiting")
@@ -129,6 +135,10 @@ class PagesActivity : Activity() {
         out.putParcelableArrayList("waiting", ArrayList((listOfNotNull(opening) + waiting).filter { it !in again }))
         out.putIntArray("pages", (old?.pages ?: pages.all).flatMap { listOf(it.id, it.source, it.index, it.turns) }.toIntArray())
         out.putByteArray("marks", marksToBytes(old?.pages ?: pages.all))
+        for (page in (old?.pages ?: pages.all).distinctBy { it.source }) {
+            out.putIntArray("answers ${page.source}", page.answers.flatMap { listOf(it.page, it.field) }.toIntArray())
+            out.putStringArray("values ${page.source}", page.answers.map { it.value }.toTypedArray())
+        }
         out.putInt("editing", old?.editing ?: editor.id)
         out.putIntArray("selected", (old?.selected ?: pages.selected).toIntArray())
         out.putBoolean("changed", changed)
@@ -187,6 +197,7 @@ class PagesActivity : Activity() {
     // The screen
 
     private fun refresh() {
+        fill()
         val chosen = pages.selected.size
         title.text = when {
             chosen > 0 -> resources.getQuantityString(R.plurals.selected, chosen, chosen)
@@ -301,6 +312,22 @@ class PagesActivity : Activity() {
         )
         if (page.source in images) Pdfium.forget(doc)
         return picture
+    }
+
+    private fun fields(page: Page) = if (isDestroyed || page.source in images) emptyList() else Pdfium.fields(sources[page.source].doc, page.index)
+
+    /** Puts the answers of [pages] into the open forms. What you draw or save after this has them. */
+    private fun fill() {
+        for (page in pages.all.distinctBy { it.source }) {
+            if (page.answers == filled[page.source].orEmpty()) continue
+            filled[page.source] = page.answers
+            Pdfium.thread.execute {
+                if (isDestroyed) return@execute
+                Pdfium.fill(sources[page.source].doc, page.answers)
+                pictures.snapshot().keys.filter { it.first == page.source }.forEach(pictures::remove)
+                runOnUiThread { adapter.notifyDataSetChanged() }
+            }
+        }
     }
 
     private fun edit(page: Page?) {

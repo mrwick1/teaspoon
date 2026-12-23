@@ -47,6 +47,12 @@ object Pdfium {
      */
     external fun find(doc: Long, index: Int, query: String): FloatArray?
 
+    /** Use [fields]. */
+    external fun fieldTexts(doc: Long, index: Int): Array<String?>
+
+    /** Use [fill]. */
+    external fun fill(doc: Long, pages: IntArray, fields: IntArray, values: Array<String>): Boolean
+
     /** Writes the document to [fd] with no password. Does not close [fd]. */
     external fun saveUnlocked(doc: Long, fd: Int): Boolean
 
@@ -60,6 +66,8 @@ object Pdfium {
      *
      * [marks] is a document with things to draw on top, or 0. Its page [marked]\[i] goes on page number i before
      * the turn, with the same top left corner. -1 means nothing.
+     *
+     * The answers from [fill] are in the new PDF. Without a [base] they are only a picture.
      *
      * [fd] must be open to read and write, and empty. It can hold half a PDF if this returns false.
      */
