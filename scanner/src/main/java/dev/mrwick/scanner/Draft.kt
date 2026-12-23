@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.util.AtomicFile
+import dev.mrwick.ui.GridDrag
 import java.io.File
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -96,6 +97,12 @@ class Draft private constructor(private val folder: File) {
     }
 
     fun change(page: ScanPage) = save(pages.map { if (it.id == page.id) page else it })
+
+    /** Puts page [id] at place [to], counted after you take it out. */
+    fun move(id: Int, to: Int) {
+        val new = GridDrag.moved(pages.map { it.id }, setOf(id), to).mapNotNull(::page)
+        if (new != pages) save(new)
+    }
 
     fun delete(id: Int) = save(pages.filter { it.id != id })
 
