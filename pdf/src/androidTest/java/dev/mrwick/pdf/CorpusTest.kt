@@ -15,8 +15,8 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.system.measureTimeMillis
 import org.junit.Assume.assumeTrue
-import org.junit.runner.RunWith
 import org.junit.Test
+import org.junit.runner.RunWith
 
 /**
  * Opens, draws, searches and saves every PDF in a folder on the phone, to find crashes and slow files.

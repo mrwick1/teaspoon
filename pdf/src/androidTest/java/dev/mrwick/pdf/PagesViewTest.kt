@@ -1,8 +1,8 @@
 package dev.mrwick.pdf
 
 import android.graphics.Paint
-import android.graphics.pdf.PdfDocument
 import android.graphics.Rect
+import android.graphics.pdf.PdfDocument
 import android.os.ParcelFileDescriptor
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
@@ -15,8 +15,8 @@ import java.util.concurrent.CountDownLatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.runner.RunWith
 import org.junit.Test
+import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class PagesViewTest {

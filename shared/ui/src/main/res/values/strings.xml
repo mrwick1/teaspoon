@@ -7,4 +7,13 @@
     <string name="cancel">Cancel</string>
     <string name="back">Back</string>
     <string name="locked">Locked</string>
+    <string name="done">Done</string>
+    <string name="delete">Delete</string>
+    <string name="saved">Saved</string>
+    <string name="share">Share</string>
+    <string name="cannot_share">No app can share this file.</string>
+    <string name="turned">Turned to the right</string>
+    <string name="move_earlier">Move one place earlier</string>
+    <string name="move_later">Move one place later</string>
+    <plurals name="pages"><item quantity="one">%d page</item><item quantity="other">%d pages</item></plurals>
 </resources>

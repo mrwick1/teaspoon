@@ -8,16 +8,16 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ProgressBar
+import dev.mrwick.files.Recents
 import dev.mrwick.files.disk
 import dev.mrwick.files.fingerprint
-import dev.mrwick.files.Recents
 import dev.mrwick.pdfium.Opened
 import dev.mrwick.pdfium.openPdf
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.Row
-import dev.mrwick.ui.setScreen
 import dev.mrwick.ui.StartScreen
+import dev.mrwick.ui.setScreen
 import java.io.IOException
 
 /** Shows the start screen, or a document if the intent has one. */

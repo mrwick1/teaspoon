@@ -128,7 +128,7 @@ class PhotosActivity : Activity() {
             if (allSaved) postDelayed({ text = message() }, 300) else text = message
         }
         findViewById<Button>(R.id.save).run {
-            setText(if (saving) R.string.saving else if (allSaved) R.string.share else R.string.save)
+            setText(if (saving) R.string.saving else if (allSaved) Ui.string.share else R.string.save)
             isEnabled = finished && !saving && ready.isNotEmpty()
             alpha = if (isEnabled) 1f else 0.4f
         }

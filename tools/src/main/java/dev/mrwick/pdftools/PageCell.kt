@@ -120,8 +120,8 @@ class PageCell(context: Context, private val move: (PageCell, Int) -> Boolean) :
         info.isChecked = chosen
         info.isClickable = true
         info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
-        info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.move_earlier, resources.getString(R.string.move_earlier)))
-        info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.move_later, resources.getString(R.string.move_later)))
+        info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.move_earlier, resources.getString(Ui.string.move_earlier)))
+        info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.move_later, resources.getString(Ui.string.move_later)))
     }
 
     // The grid adds the click to its cells itself, but not to cells from before the screen reader started.
