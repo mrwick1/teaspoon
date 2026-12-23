@@ -88,7 +88,7 @@ class MainActivity : Activity() {
         start?.show(recents.all().map { item ->
             val page = recents.page(item.key) + 1
             Row(
-                item.name, getString(Pages.string.page, page, item.pages),
+                item.name, getString(Pages.string.page, page, item.pages), getString(Pages.string.page_short, page, item.pages),
                 if (item.locked) null else BitmapFactory.decodeFile(recents.preview(item.key).path), item.locked,
                 page.toFloat() / item.pages,
                 open = { openScreen(item.uri) },
@@ -122,7 +122,7 @@ class MainActivity : Activity() {
 
     private fun savePreview(pages: PagesView, moved: Boolean) {
         val picture = pages.preview(
-            resources.getDimensionPixelSize(Ui.dimen.preview_width), resources.getDimensionPixelSize(Ui.dimen.preview_height)
+            resources.getDimensionPixelSize(Ui.dimen.picture_width), resources.getDimensionPixelSize(Ui.dimen.picture_height)
         )
         if (picture == null && !moved) return // You left before the page was drawn. The old picture is still right.
         try {

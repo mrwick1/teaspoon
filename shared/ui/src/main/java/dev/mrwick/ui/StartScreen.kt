@@ -2,6 +2,8 @@ package dev.mrwick.ui
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.view.View
 import android.view.ViewGroup
@@ -9,6 +11,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.Space
 import android.widget.TextView
 
 /** Fills the window with [view], but keeps it away from the system bars. */
@@ -21,11 +24,13 @@ fun Activity.setScreen(view: View, params: FrameLayout.LayoutParams = FrameLayou
 
 /**
  * One of your things on the start screen. [picture] shows its page: null is an empty page, and a
- * [locked] thing shows a lock. [progress] goes from 0 to 1 and fills the spoon.
+ * [locked] thing shows a lock. [progress] goes from 0 to 1 and fills the spoon. [short] is [detail]
+ * for a tile, which has less space.
  */
 class Row(
     val name: String,
     val detail: String,
+    val short: String,
     val picture: Bitmap?,
     val locked: Boolean,
     val progress: Float,
@@ -35,12 +40,14 @@ class Row(
 
 /**
  * The start screen of every Teaspoon app: icon and name at the top, then your things and one round
- * button near the thumb. The icon and the name come from the manifest of the app.
+ * button near the thumb. Only the list scrolls. The icon and the name come from the manifest of the app.
  */
 @SuppressLint("ViewConstructor")
 class StartScreen(private val activity: Activity, heading: Int, empty: Int, button: Int) : LinearLayout(activity) {
     private val scroll: ViewGroup
     private val rows: ViewGroup
+    private val settings = activity.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private var items = emptyList<Row>()
 
     /** The one round button. */
     val button: Button
@@ -60,9 +67,27 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
         findViewById<TextView>(R.id.heading).setText(heading)
         findViewById<TextView>(R.id.empty).setText(empty)
         this.button.setText(button)
+        showBrand(resources.configuration)
+        findViewById<View>(R.id.view).setOnClickListener {
+            settings.edit().putBoolean("tiles", !settings.getBoolean("tiles", false)).apply()
+            show(items)
+            showNewest()
+        }
         scroll.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (bottom - top != oldBottom - oldTop) showNewest()
         }
+    }
+
+    // The activity keeps this view when you turn the phone.
+    override fun onConfigurationChanged(new: Configuration) {
+        super.onConfigurationChanged(new)
+        showBrand(new)
+        show(items) // Another number of tiles fits next to each other.
+    }
+
+    /** On a phone on its side, the icon and the name would leave no space for the list. */
+    private fun showBrand(screen: Configuration) {
+        findViewById<View>(R.id.brand).visibility = if (screen.screenHeightDp < 480) GONE else VISIBLE
     }
 
     fun showMessage(text: Int) = findViewById<TextView>(R.id.message).run {
@@ -72,27 +97,47 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
 
     /** Shows [items], which has the newest one first. */
     fun show(items: List<Row>) {
+        this.items = items
+        val tiles = settings.getBoolean("tiles", false)
         findViewById<View>(R.id.header).visibility = if (items.isEmpty()) GONE else VISIBLE
         findViewById<View>(R.id.empty).visibility = if (items.isEmpty()) VISIBLE else GONE
-        rows.removeAllViews()
-        for (item in items.asReversed()) {
-            val row = activity.layoutInflater.inflate(R.layout.row, rows, false)
-            row.findViewById<TextView>(R.id.name).text = item.name
-            row.tooltipText = item.name // A long press shows a name that is too long for the row.
-            row.findViewById<TextView>(R.id.detail).text = item.detail
-            row.findViewById<ImageView>(R.id.preview).run {
-                if (item.locked) {
-                    setImageResource(R.drawable.page_locked)
-                    contentDescription = resources.getString(R.string.locked)
-                } else if (item.picture != null) setImageBitmap(item.picture)
-            }
-            row.findViewById<ImageView>(R.id.spoon).setImageLevel(4700 + (5300 * item.progress).toInt())
-            row.setOnClickListener { item.open() }
-            val remove = row.findViewById<View>(R.id.remove)
-            remove.contentDescription = resources.getString(R.string.remove, item.name)
-            remove.setOnClickListener { item.remove() }
-            rows.addView(row)
+        findViewById<ImageView>(R.id.view).run {
+            setImageResource(if (tiles) R.drawable.as_list else R.drawable.as_tiles)
+            contentDescription = resources.getString(if (tiles) R.string.as_list else R.string.as_tiles)
+            tooltipText = contentDescription
         }
+        rows.removeAllViews()
+        if (!tiles) return items.asReversed().forEach { rows.addView(fill(R.layout.row, rows, it)) }
+        val columns = ((resources.configuration.screenWidthDp - 24) / 108).coerceAtLeast(2)
+        // The newest one is at the end of the last line, so only the first line can have empty places.
+        for (line in items.chunked(columns).asReversed()) {
+            val box = LinearLayout(activity)
+            line.asReversed().forEach { box.addView(fill(R.layout.tile, box, it)) }
+            repeat(columns - line.size) { box.addView(Space(activity), LayoutParams(0, 0, 1f)) }
+            rows.addView(box)
+        }
+    }
+
+    private fun fill(layout: Int, parent: ViewGroup, item: Row): View {
+        val view = activity.layoutInflater.inflate(layout, parent, false)
+        view.findViewById<TextView>(R.id.name).text = item.name
+        view.tooltipText = item.name // A long press shows a name that is too long.
+        view.findViewById<TextView>(R.id.detail).run {
+            text = if (layout == R.layout.tile) item.short else item.detail
+            contentDescription = item.detail
+        }
+        view.findViewById<ImageView>(R.id.preview).run {
+            if (item.locked) {
+                setImageResource(R.drawable.page_locked)
+                contentDescription = resources.getString(R.string.locked)
+            } else if (item.picture != null) setImageBitmap(item.picture)
+        }
+        view.findViewById<ImageView>(R.id.spoon).setImageLevel(4700 + (5300 * item.progress).toInt())
+        view.setOnClickListener { item.open() }
+        val remove = view.findViewById<View>(R.id.remove)
+        remove.contentDescription = resources.getString(R.string.remove, item.name)
+        remove.setOnClickListener { item.remove() }
+        return view
     }
 
     /** The newest one is at the bottom, near the thumb. */
