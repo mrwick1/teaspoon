@@ -108,10 +108,14 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
         }
         rows.removeAllViews()
         if (!tiles) return items.asReversed().forEach { rows.addView(fill(R.layout.row, rows, it)) }
-        val columns = ((resources.configuration.screenWidthDp - 24) / 108).coerceAtLeast(2)
+        // The rows start 12 dp left of the text on this screen, and a tile has that space on its left.
+        val gap = (12 * resources.displayMetrics.density).toInt()
+        val space = resources.displayMetrics.widthPixels - 2 * resources.getDimensionPixelSize(R.dimen.side) + gap
+        val columns = (space / (9 * gap)).coerceAtLeast(2)
         // The newest one is at the end of the last line, so only the first line can have empty places.
         for (line in items.chunked(columns).asReversed()) {
             val box = LinearLayout(activity)
+            box.setPaddingRelative(0, 0, gap, 0)
             line.asReversed().forEach { box.addView(fill(R.layout.tile, box, it)) }
             repeat(columns - line.size) { box.addView(Space(activity), LayoutParams(0, 0, 1f)) }
             rows.addView(box)
