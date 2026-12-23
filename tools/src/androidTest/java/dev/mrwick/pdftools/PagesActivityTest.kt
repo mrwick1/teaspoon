@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.GridView
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -69,6 +70,13 @@ class PagesActivityTest {
         return middle
     }
 
+    /** A page that you drag is faint in the grid. */
+    private fun dragging(): Boolean {
+        var faint = false
+        phone.runOnMainSync { faint = (0 until grid.childCount).any { grid.getChildAt(it).alpha < 1 } }
+        return faint
+    }
+
     private fun drag(from: Int, to: Int) {
         val (x, y) = middle(from)
         val (toX, toY) = middle(to)
@@ -80,12 +88,13 @@ class PagesActivityTest {
             event.recycle()
         }
         touch(MotionEvent.ACTION_DOWN, x, y)
-        SystemClock.sleep(1000)
+        waitFor("start of the drag") { dragging() } // A busy phone can need more time than usual.
         for (i in 1..20) {
             touch(MotionEvent.ACTION_MOVE, x + (toX - x) * i / 20, y + (toY - y) * i / 20)
             SystemClock.sleep(30)
         }
         touch(MotionEvent.ACTION_UP, toX, toY)
+        waitFor("end of the drag") { !dragging() } // Before that, the new order is only on the screen.
     }
 
     @Test
@@ -93,10 +102,8 @@ class PagesActivityTest {
         waitFor("open") { order().size == 6 && grid.childCount == 6 }
         drag(0, 4)
         waitFor("forward ${order()}") { order() == listOf(2, 3, 4, 5, 1, 6) }
-        SystemClock.sleep(500)
         drag(4, 1)
         waitFor("back ${order()}") { order() == listOf(2, 1, 3, 4, 5, 6) }
-        SystemClock.sleep(500)
         select(0, 5)
         drag(5, 2)
         waitFor("together ${order()}") { order() == listOf(1, 3, 2, 6, 4, 5) || order() == listOf(1, 2, 6, 3, 4, 5) }
@@ -112,6 +119,16 @@ class PagesActivityTest {
             found != null
         }
         return found!!
+    }
+
+    /** A turn changes no text, so the app must tell a screen reader about it. */
+    @Test
+    fun saysThatAPageTurned() {
+        waitFor("open") { order().size == 6 && grid.childCount == 6 }
+        select(0)
+        phone.uiAutomation.executeAndWaitForEvent({ click(R.id.rotate) }, {
+            it.eventType == AccessibilityEvent.TYPE_ANNOUNCEMENT && it.text.toString() == "[Turned to the right]"
+        }, 5000)
     }
 
     /** Does what a screen reader does: finds things by their label, and never touches the screen. */

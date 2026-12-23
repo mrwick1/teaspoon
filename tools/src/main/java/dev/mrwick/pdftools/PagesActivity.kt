@@ -73,7 +73,11 @@ class PagesActivity : Activity() {
         click(R.id.undo) { pages.undo() }
         click(R.id.select_all) { pages.selectAll() }
         click(R.id.unselect) { pages.unselect() }
-        click(R.id.rotate) { pages.turnSelected() }
+        click(R.id.rotate) {
+            pages.turnSelected()
+            @Suppress("DEPRECATION") // No text on the screen changes, so a live region has nothing to say.
+            grid.announceForAccessibility(getString(R.string.turned))
+        }
         click(R.id.delete) { pages.deleteSelected() }
         findViewById<View>(R.id.add).setOnClickListener { startActivityForResult(chooseFiles, ADD) }
         findViewById<View>(R.id.save).setOnClickListener { chooseName() }
