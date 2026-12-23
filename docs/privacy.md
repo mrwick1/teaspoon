@@ -1,0 +1,95 @@
+# Privacy policy of the Teaspoon apps
+
+2026-12-23
+
+Teaspoon Apps makes these Android apps:
+
+- Teaspoon PDF
+- Teaspoon PDF Tools
+- Teaspoon Scanner
+- Teaspoon Photo Size
+
+This policy covers all four.
+
+## The short answer
+
+We collect nothing. We share nothing. The apps have no internet permission, so they cannot send data anywhere. Android shows the permissions of an app, so you can check this yourself.
+
+The apps have no account, no ads and no analytics.
+
+## What the apps read
+
+An app reads only a file that you choose, or that you send to it from another app. It never looks through your files by itself.
+
+- PDF and PDF Tools read PDFs. PDF Tools also reads photos.
+- Photo Size reads the photos that you choose.
+- Scanner reads photos that you take with the camera app of the phone, and photos that you choose.
+
+## What the apps keep on the phone
+
+An app keeps this in its own private storage. No other app can read it. We cannot read it.
+
+- **A list of recent files.** It holds the name, the address, the number of pages and the size of each file. Each app has its own list. The list holds at most 20 files.
+- **A small picture** of a page or of the photo, for the list. In the PDF app, it shows the page where you stopped.
+- **The page where you stopped.** Only the PDF app keeps this.
+- **A copy of a file.** Only the PDF app does this, and only when another app lets it read the file once. The copies are at most 50 MB together.
+- **Your signatures.** Only PDF Tools keeps them.
+- **A scan that is not finished.** Only Scanner keeps it. This holds your photos and the page edges that you set.
+- **Your choices**, such as tiles or a list. Photo Size on Android 9 and older also keeps the folder that you chose for new photos.
+
+An app also makes short-lived copies of your files while it works. It deletes each copy when the work ends. The share copy of Scanner and the small photos of Photo Size stay until the next time that you share or choose photos. Android can empty this storage at any time.
+
+A password that you type for a PDF stays in memory. The apps never write it to their storage.
+
+The apps do not allow backups, so Android does not copy this data to Google or to another phone.
+
+## How long, and how to delete it
+
+The apps keep this data until you delete it.
+
+- **A file in the list:** press the remove button on its row. This also deletes its picture, its copy and the place where you stopped.
+- **The whole list:** press "Clear all".
+- **A signature:** in PDF Tools, open the list of signatures and press the remove button next to it.
+- **A scan that is not finished:** in Scanner, press "Delete all pages". Scanner also deletes the scan when it saves the PDF.
+- **Everything:** clear the storage of the app in the settings of Android, or uninstall it.
+
+The list never deletes the files that you saved. Those are yours. Delete them in your own file or photo app.
+
+## When a file leaves the app
+
+A file leaves an app only when you ask for it.
+
+- You press Share. Android then shows the apps that can take the file, and you choose one.
+- You press Print. Android then sends the PDF to the printer service that you choose.
+- You save a new file in a place that you choose. Photo Size saves new photos in Pictures/Teaspoon, or in the folder that you choose on Android 9 and older.
+- You press "Read all" in the privacy card. The browser of your phone then opens this page. The apps themselves do not use the internet.
+
+Those other apps have their own privacy policies. We do not see what they do with the file.
+
+## The camera
+
+Scanner has no camera permission. It asks the camera app of your phone to take a photo, and the camera app gives the photo back. No other Teaspoon app uses the camera.
+
+## Security
+
+The apps cannot use the internet, so nobody can read your files over the network through them. The apps keep their data in private storage, and they do not let other apps read it. Only the app that you share a file with gets that file.
+
+## Children
+
+The apps do not ask for any information, so they collect nothing from children either.
+
+## What Google Play gives us
+
+If you install an app from Google Play, Google tells us how many people installed or removed it, from which countries, the ratings and reviews, and crash reports. This comes from Google. It is not from our apps. If you write a review, we see the name that Google Play shows with it. Google has its own privacy policy for Google Play.
+
+## Changes to this policy
+
+This policy is in the public repository of the apps. Each change is visible there, with its date. The date at the top is the date of the last change.
+
+## Contact
+
+Ask your questions on the issues page: https://github.com/mrwick1/teaspoon/issues
+
+Issues are public. Never put private files or private details there.
+
+For a private question, use the email address on the Google Play page of the app.
