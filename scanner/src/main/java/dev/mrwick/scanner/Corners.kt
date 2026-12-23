@@ -1,7 +1,7 @@
 package dev.mrwick.scanner
 
 import android.graphics.Bitmap
-import android.graphics.Color
+import dev.mrwick.pdfium.light
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -17,6 +17,7 @@ import kotlin.math.sin
 private const val SMALL = 300 // The long side of the small copy, in dots.
 private const val EDGE = 8f // The least change of grey per dot that counts as an edge.
 private const val SIDE = 0.8f // The part of each side that must lie on an edge.
+private const val BRIGHTER = 8f // The paper must be this much brighter than the table.
 private const val OUT = 0.015f // A corner may lie this far outside the photo. We move it in.
 
 /** A line: the dots where x * [cos] + y * [sin] = [rho]. [angle] is in degrees, from 0 to 179. */
@@ -32,9 +33,9 @@ private class Small(gray: ByteArray, width: Int, height: Int, val k: Int) {
     val gx = FloatArray(w * h)
     val gy = FloatArray(w * h)
     val mag = FloatArray(w * h)
+    private val g = FloatArray(w * h)
 
     init {
-        val g = FloatArray(w * h)
         for (y in 0 until h) for (x in 0 until w) {
             var sum = 0
             for (j in 0 until k) for (i in 0 until k) sum += gray[(y * k + j) * width + x * k + i].toInt() and 255
@@ -46,6 +47,26 @@ private class Small(gray: ByteArray, width: Int, height: Int, val k: Int) {
             gy[i] = (g[i + w - 1] + 2 * g[i + w] + g[i + w + 1] - g[i - w - 1] - 2 * g[i - w] - g[i - w + 1]) / 8
             mag[i] = hypot(gx[i], gy[i])
         }
+    }
+
+    /**
+     * How much brighter it is to the right of the segment from ([ax], [ay]) to ([bx], [by]) than to the left. On both sides it takes the
+     * brightest of three lines next to the segment. So a frame on the paper gives about 0, because there is paper on both sides of it.
+     */
+    fun brighter(ax: Double, ay: Double, bx: Double, by: Double): Float {
+        val length = hypot(bx - ax, by - ay)
+        val nx = (by - ay) / length // To the left of the way you go.
+        val ny = (ax - bx) / length
+        fun side(sign: Int) = listOf(3, 5, 8).maxOf { far ->
+            val n = length.toInt()
+            val greys = (0..n).mapNotNull { i ->
+                val x = floor(ax + (bx - ax) * i / n + nx * far * sign).toInt()
+                val y = floor(ay + (by - ay) * i / n + ny * far * sign).toInt()
+                if (x in 0 until w && y in 0 until h) g[y * w + x] else null
+            }.sorted()
+            if (greys.size < n / 2) 0f else greys[greys.size / 2]
+        }
+        return side(-1) - side(1)
     }
 
     /**
@@ -158,8 +179,8 @@ private fun Small.pairs(lines: List<Line>, vertical: Boolean) = buildList {
 }
 
 /**
- * The corners of the paper in [photo], from 0 to 1 as in [WHOLE], or null if it is not sure. The edges of the paper
- * must be edges in the photo, and each of the four sides must lie on an edge for most of its length.
+ * The corners of the paper in [photo], from 0 to 1 as in [WHOLE], or null if it is not sure. Each of the
+ * four sides must lie on an edge for most of its length, and the paper must be brighter than the table next to it.
  */
 fun findCorners(photo: Bitmap): FloatArray? {
     val width = photo.width
@@ -168,7 +189,7 @@ fun findCorners(photo: Bitmap): FloatArray? {
     val row = IntArray(width)
     for (y in 0 until height) {
         photo.getPixels(row, 0, width, 0, y, width, 1)
-        for (x in 0 until width) gray[y * width + x] = ((Color.red(row[x]) * 77 + Color.green(row[x]) * 150 + Color.blue(row[x]) * 29) shr 8).toByte()
+        for (x in 0 until width) gray[y * width + x] = light(row[x]).toByte()
     }
     val e = Small(gray, width, height, max(1, (max(width, height) + SMALL / 2) / SMALL))
     val found = lines(e)
@@ -182,7 +203,6 @@ fun findCorners(photo: Bitmap): FloatArray? {
     val others = if (vertical) across else down
 
     var best: DoubleArray? = null
-    var bestInside = 1
     var bestScore = 0f
     fun inBox(c: DoubleArray) = c.indices.all { c[it] / (if (it % 2 == 0) e.w else e.h) in -0.05..1.05 }
     for ((first, second) in if (vertical) downPairs else acrossPairs) {
@@ -200,21 +220,16 @@ fun findCorners(photo: Bitmap): FloatArray? {
             if (c.size < 8 || !inBox(c)) continue
             val normal = FloatArray(8) { (c[it] / if (it % 2 == 0) e.w else e.h).toFloat() }
             if (!isPaper(normal) || area(normal) < 0.2) continue
-            // The sides go clockwise: top, right, bottom, left. The segments of the bottom and the left go the other way.
-            val sides = listOf(0 to 1, 1 to 2, 3 to 2, 0 to 3).map { (a, b) -> e.support(c[a * 2], c[a * 2 + 1], c[b * 2], c[b * 2 + 1]) }
-            for (inside in intArrayOf(1, -1)) {
-                val support = sides.mapIndexed { i, s -> s[if ((inside == 1) != (i >= 2)) 0 else 1] }
-                if (support.any { it < SIDE }) continue
-                val score = support.average().toFloat()
-                if (score > bestScore) {
-                    bestScore = score
-                    best = c
-                    bestInside = inside
-                }
-            }
+            // The paper is the bright side of each edge. The sides go clockwise, so it is always to the right.
+            val sides = (0..3).map { doubleArrayOf(c[it * 2], c[it * 2 + 1], c[(it + 1) % 4 * 2], c[(it + 1) % 4 * 2 + 1]) }
+            val support = sides.map { (ax, ay, bx, by) -> e.support(ax, ay, bx, by)[0] }
+            val score = support.average().toFloat()
+            if (support.any { it < SIDE } || score <= bestScore || sides.any { (ax, ay, bx, by) -> e.brighter(ax, ay, bx, by) < BRIGHTER }) continue
+            bestScore = score
+            best = c
         }
     }
-    val quad = refine(gray, width, height, e.k, best?.map { it * e.k }?.toDoubleArray() ?: return null, bestInside) ?: return null
+    val quad = refine(gray, width, height, e.k, best?.map { it * e.k }?.toDoubleArray() ?: return null) ?: return null
     val corners = FloatArray(8) { (quad[it] / if (it % 2 == 0) width else height).toFloat() }
     if (corners.any { it < -OUT || it > 1 + OUT }) return null
     for (i in corners.indices) corners[i] = corners[i].coerceIn(0f, 1f)
@@ -222,7 +237,7 @@ fun findCorners(photo: Bitmap): FloatArray? {
 }
 
 /** Moves each side of [quad] to the sharpest edge close to it in the full photo, and returns the new corners, or null. */
-private fun refine(gray: ByteArray, width: Int, height: Int, k: Int, quad: DoubleArray, inside: Int): DoubleArray? {
+private fun refine(gray: ByteArray, width: Int, height: Int, k: Int, quad: DoubleArray): DoubleArray? {
     fun at(x: Double, y: Double): Double {
         val fx = (x - 0.5).coerceIn(0.0, width - 1.001)
         val fy = (y - 0.5).coerceIn(0.0, height - 1.001)
@@ -256,7 +271,7 @@ private fun refine(gray: ByteArray, width: Int, height: Int, k: Int, quad: Doubl
             var most = 2 * EDGE.toDouble()
             var place = Double.NaN
             for (j in 3 until steps + 4) {
-                val change = inside * (grey[j - 3] - grey[j + 3])
+                val change = grey[j - 3] - grey[j + 3]
                 if (change > most) {
                     most = change
                     place = (j - 3 - steps / 2) / 2.0

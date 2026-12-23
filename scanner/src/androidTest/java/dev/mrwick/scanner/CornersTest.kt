@@ -1,7 +1,10 @@
 package dev.mrwick.scanner
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.os.SystemClock
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -80,6 +83,30 @@ class CornersTest {
         for (tilt in listOf(0f, 30f, 90f)) {
             val found = find("wood $tilt", paperPhoto(width = WIDTH, table = boards(tilt)))
             if (found != null) near("wood $tilt", found, PAPER, 0.02f)
+        }
+    }
+
+    /** Forms often have a frame or a big table. It has stronger edges than the paper. */
+    @Test
+    fun takesThePaperAndNotAFrameOnIt() {
+        for ((name, table) in listOf("dark" to 0xFF5C4636.toInt(), "light" to 0xFFC8C4BC.toInt())) for (edge in listOf(40f, 90f, 160f)) {
+            val page = paper()
+            Canvas(page).drawRect(edge, edge, page.width - edge, page.height - edge, Paint().apply { style = Paint.Style.STROKE; strokeWidth = 8f; color = Color.BLACK })
+            val found = find("frame $name $edge", paperPhoto(width = WIDTH, page = page, softShadow = true, table = { c, _, _ -> c.drawColor(table) }))
+            if (found != null) near("frame $name $edge", found, PAPER, 0.02f)
+        }
+    }
+
+    /** Here the edge of the paper is not in the photo. The frame would cut away what is outside it. */
+    @Test
+    fun findsNothingInAFrameOnAPageThatFillsThePhoto() {
+        val height = WIDTH * 4 / 3
+        for (inside in listOf(Color.TRANSPARENT, Color.rgb(150, 140, 90))) {
+            val page = Bitmap.createScaledBitmap(paper(), WIDTH, height, true)
+            val box = RectF(150f, 200f, WIDTH - 100f, height - 250f)
+            Canvas(page).drawRect(box, Paint().apply { color = inside })
+            Canvas(page).drawRect(box, Paint().apply { style = Paint.Style.STROKE; strokeWidth = 6f })
+            assertNull(find("only a frame", page))
         }
     }
 

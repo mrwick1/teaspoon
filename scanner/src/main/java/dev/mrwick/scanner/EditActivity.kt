@@ -7,6 +7,8 @@ import android.os.Bundle
 import android.view.View
 import android.widget.CheckBox
 import android.widget.TextView
+import dev.mrwick.pdfium.Photo
+import dev.mrwick.pdfium.WHOLE
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.setScreen

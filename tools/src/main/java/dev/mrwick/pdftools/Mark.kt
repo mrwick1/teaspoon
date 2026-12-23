@@ -1,0 +1,205 @@
+package dev.mrwick.pdftools
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RectF
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import kotlin.math.ceil
+import kotlin.math.min
+
+/** Something that you can put on a page, in its own units. */
+sealed class Thing {
+    abstract val width: Float
+    abstract val height: Float
+
+    /** The screen and a save can draw the same thing at the same time, on two threads. */
+    @Synchronized
+    fun draw(canvas: Canvas, color: Int) = onDraw(canvas, color)
+
+    protected abstract fun onDraw(canvas: Canvas, color: Int)
+}
+
+/** Text with letters of [Words.SIZE] units. A line gets no longer than [wrap]. */
+class Words(val text: String, val wrap: Float) : Thing() {
+    private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply { textSize = SIZE }
+    private val layout = min(wrap, Layout.getDesiredWidth(text, paint)).let {
+        StaticLayout.Builder.obtain(text, 0, text.length, paint, ceil(it).toInt().coerceAtLeast(1)).build()
+    }
+    override val width get() = layout.width.toFloat()
+    override val height get() = layout.height.toFloat()
+    val line get() = layout.getLineBottom(0).toFloat()
+
+    override fun onDraw(canvas: Canvas, color: Int) {
+        paint.color = color
+        layout.draw(canvas)
+    }
+
+    companion object {
+        const val SIZE = 12f // Near the real size. Old versions of Android draw much smaller letters badly.
+    }
+}
+
+/** A signature: the lines that you drew, or a PNG with the ink from a photo. [bytes] is also how it is kept on the phone. */
+class Signature(val bytes: ByteArray) : Thing() {
+    private val photo = if (bytes[0] == LINES) null else BitmapFactory.decodeByteArray(bytes, 0, bytes.size)!!
+    private var inked: Bitmap? = null
+    private var ink = 0
+    private val path = Path()
+    private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = PEN
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    override val width: Float
+    override val height: Float
+
+    init {
+        if (photo != null) {
+            width = photo.width.toFloat()
+            height = photo.height.toFloat()
+        } else {
+            val lines = DataInputStream(ByteArrayInputStream(bytes, 1, bytes.size - 1)).run {
+                List(readInt()) { FloatArray(readInt()) { readFloat() } }
+            }
+            lines.forEach { path.addLine(it) }
+            val points = lines.flatMap { it.asList() }
+            val left = points.filterIndexed { i, _ -> i % 2 == 0 }.min() - PEN
+            val top = points.filterIndexed { i, _ -> i % 2 == 1 }.min() - PEN
+            width = points.filterIndexed { i, _ -> i % 2 == 0 }.max() + PEN - left
+            height = points.filterIndexed { i, _ -> i % 2 == 1 }.max() + PEN - top
+            path.offset(-left, -top)
+        }
+    }
+
+    override fun onDraw(canvas: Canvas, color: Int) {
+        if (photo == null) {
+            pen.color = color
+            return canvas.drawPath(path, pen)
+        }
+        if (inked == null || ink != color) {
+            // Not a color filter: not every version of Android can write one to a PDF.
+            inked = Bitmap.createBitmap(photo.width, photo.height, Bitmap.Config.ARGB_8888).also {
+                it.eraseColor(color)
+                Canvas(it).drawBitmap(photo, null, RectF(0f, 0f, width, height), Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
+            }
+            ink = color
+        }
+        canvas.drawBitmap(inked!!, null, RectF(0f, 0f, width, height), Paint(Paint.FILTER_BITMAP_FLAG))
+    }
+
+    /** A picture that is at most [most] dots wide. */
+    fun picture(most: Int): Bitmap {
+        val scale = min(most / width, most / 2 / height)
+        val picture = Bitmap.createBitmap(ceil(width * scale).toInt(), ceil(height * scale).toInt(), Bitmap.Config.ARGB_8888)
+        picture.eraseColor(Color.WHITE)
+        draw(Canvas(picture).apply { scale(scale, scale) }, Color.BLACK)
+        return picture
+    }
+
+    companion object {
+        const val PEN = 3f
+        private const val LINES: Byte = 1 // A PNG starts with another number.
+
+        /** [lines] hold an x and a y for each point. */
+        fun of(lines: List<FloatArray>): ByteArray {
+            val bytes = ByteArrayOutputStream()
+            DataOutputStream(bytes).run {
+                writeByte(LINES.toInt())
+                writeInt(lines.size)
+                lines.forEach { line -> writeInt(line.size); line.forEach(::writeFloat) }
+            }
+            return bytes.toByteArray()
+        }
+    }
+}
+
+/** Adds a line through the [points] without sharp corners. A tap is a dot. */
+fun Path.addLine(points: FloatArray) {
+    moveTo(points[0], points[1])
+    for (i in 2 until points.size - 1 step 2) quadTo(points[i - 2], points[i - 1], (points[i - 2] + points[i]) / 2, (points[i - 1] + points[i + 1]) / 2)
+    lineTo(points[points.size - 2] + if (points.size == 2) 0.01f else 0f, points[points.size - 1])
+}
+
+/**
+ * A [thing] on a page. [x] and [y] are its middle in points from the top left corner of the page, before
+ * the turns that you gave the page. One unit of the thing is [scale] points.
+ */
+data class Mark(val thing: Thing, val x: Float, val y: Float, val scale: Float, val turns: Int, val color: Int) {
+    val box: RectF
+        get() {
+            val across = (if (turns % 2 == 0) thing.width else thing.height) * scale / 2
+            val down = (if (turns % 2 == 0) thing.height else thing.width) * scale / 2
+            return RectF(x - across, y - down, x + across, y + down)
+        }
+
+    fun draw(canvas: Canvas) {
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.rotate(90f * turns)
+        canvas.scale(scale, scale)
+        canvas.translate(-thing.width / 2, -thing.height / 2)
+        thing.draw(canvas, color)
+        canvas.restore()
+    }
+}
+
+/** The marks of all pages, for when Android ends the activity. A signature that you used many times is in it once. */
+fun marksToBytes(pages: List<Page>): ByteArray {
+    val bytes = ByteArrayOutputStream()
+    val things = pages.flatMap { page -> page.marks.map { it.thing } }.distinct()
+    DataOutputStream(bytes).run {
+        writeInt(things.size)
+        for (thing in things) when (thing) {
+            is Words -> {
+                writeBoolean(true)
+                writeUTF(thing.text)
+                writeFloat(thing.wrap)
+            }
+            is Signature -> {
+                writeBoolean(false)
+                writeInt(thing.bytes.size)
+                write(thing.bytes)
+            }
+        }
+        for (page in pages) for (mark in page.marks) {
+            listOf(page.id, things.indexOf(mark.thing), mark.turns, mark.color).forEach(::writeInt)
+            listOf(mark.x, mark.y, mark.scale).forEach(::writeFloat)
+        }
+    }
+    return bytes.toByteArray()
+}
+
+/** Puts the marks back on their pages. */
+fun marksFromBytes(bytes: ByteArray, pages: List<Page>): List<Page> = DataInputStream(ByteArrayInputStream(bytes)).run {
+    val things = List(readInt()) { if (readBoolean()) Words(readUTF(), readFloat()) else Signature(ByteArray(readInt()).also(::readFully)) }
+    val marks = HashMap<Int, List<Mark>>()
+    while (available() > 0) {
+        val id = readInt()
+        val thing = things[readInt()]
+        val turns = readInt()
+        val color = readInt()
+        marks[id] = marks[id].orEmpty() + Mark(thing, readFloat(), readFloat(), readFloat(), turns, color)
+    }
+    pages.map { it.copy(marks = marks[it.id].orEmpty()) }
+}
+
+/** A quarter turn to the right, [times] times, of a step on the page. */
+fun turnStep(x: Float, y: Float, times: Int): Pair<Float, Float> = when (times.mod(4)) {
+    1 -> -y to x
+    2 -> -x to -y
+    3 -> y to -x
+    else -> x to y
+}

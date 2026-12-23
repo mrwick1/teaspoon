@@ -1,1 +1,1 @@
-<resources><item name="move_earlier" type="id" /><item name="move_later" type="id" /></resources>
+<resources><item name="move_earlier" type="id" /><item name="move_later" type="id" /><item name="move_up" type="id" /><item name="move_down" type="id" /><item name="move_left" type="id" /><item name="move_right" type="id" /><item name="bigger" type="id" /><item name="smaller" type="id" /><item name="erase" type="id" /></resources>

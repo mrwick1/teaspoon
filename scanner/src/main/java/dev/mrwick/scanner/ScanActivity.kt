@@ -121,13 +121,13 @@ class ScanActivity : Activity() {
         findViewById<View>(R.id.help).visibility = if (count == 0) View.INVISIBLE else View.VISIBLE
         findViewById<TextView>(R.id.help).setText(if (count > 1) R.string.help_drag else R.string.help)
         findViewById<View>(R.id.delete_all).visibility = if (count == 0) View.INVISIBLE else View.VISIBLE
-        findViewById<TextView>(R.id.save).setText(if (working) R.string.working else R.string.save)
         // A PDF must not get a page before its corners are set.
         val searching = draft.pages.filter { !it.found }
         for (page in searching) if (waiting.add(page.id)) draft.search(page.id) {
             waiting.remove(page.id)
             if (!isDestroyed) refresh()
         }
+        findViewById<TextView>(R.id.save).setText(if (working) R.string.working else if (searching.isNotEmpty()) R.string.searching else R.string.save)
         for (id in listOf(R.id.save, R.id.share)) enable(id, count > 0 && !working && searching.isEmpty())
         enable(R.id.delete_all, count > 0 && !working)
         for (id in listOf(R.id.take, R.id.choose, R.id.grid)) enable(id, !working)

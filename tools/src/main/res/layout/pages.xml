@@ -67,15 +67,16 @@
             android:text="@string/help" />
 
         <!-- One of these two rows shows. They have the same height, so the page grid does not jump. -->
-        <LinearLayout android:id="@+id/for_all" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <LinearLayout android:id="@+id/for_all" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
             <TextView android:id="@+id/add" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/add" />
             <TextView android:id="@+id/select_all" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/select_all" />
+            <TextView android:id="@+id/edit_first" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/edit" />
         </LinearLayout>
 
-        <LinearLayout android:id="@+id/for_selected" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone">
+        <LinearLayout android:id="@+id/for_selected" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false" android:visibility="gone">
+            <TextView android:id="@+id/edit_selected" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/edit" />
             <TextView android:id="@+id/rotate" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/rotate" />
             <TextView android:id="@+id/delete" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/delete" />
-            <TextView android:id="@+id/unselect" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/unselect" />
         </LinearLayout>
 
         <Button android:id="@+id/save" style="@style/MainButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/save" />

@@ -9,6 +9,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
+import dev.mrwick.pdfium.matrix
+import dev.mrwick.pdfium.turned
 import java.io.File
 import java.util.Random
 
@@ -32,14 +34,13 @@ fun paper(): Bitmap {
  * [width] is the width of the photo, and its height is 4/3 of that. [table] draws the table. [softShadow] puts a thin shadow around the paper.
  */
 fun paperPhoto(
-    corners: FloatArray = PAPER, blur: Int = 1, width: Int = 2250, softShadow: Boolean = false,
+    corners: FloatArray = PAPER, blur: Int = 1, width: Int = 2250, softShadow: Boolean = false, page: Bitmap = paper(),
     table: (Canvas, Int, Int) -> Unit = { canvas, _, _ -> canvas.drawColor(Color.rgb(92, 70, 54)) },
 ): Bitmap {
     val height = width * 4 / 3
     val photo = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(photo)
     table(canvas, width, height)
-    val page = paper()
     val to = FloatArray(8) { corners[it] * if (it % 2 == 0) width else height }
     if (softShadow) {
         val path = Path().apply { for (i in 0..3) (if (i == 0) ::moveTo else ::lineTo)(to[i * 2] + width / 150f, to[i * 2 + 1] + width / 110f); close() }

@@ -14,6 +14,7 @@ import android.widget.GridView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.mrwick.pdfium.Pdfium
+import dev.mrwick.pdfium.WHOLE
 import dev.mrwick.pdfium.imagesToPdf
 import java.io.File
 import java.util.concurrent.FutureTask

@@ -3,8 +3,10 @@ package dev.mrwick.ui
 import android.app.Activity
 import android.app.Dialog
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
@@ -23,7 +25,10 @@ class Ask(
         findViewById<TextView>(R.id.ask_title).setText(title)
     }
 
-    val text: TextView = findViewById<TextView>(R.id.ask_text).also { it.text = text }
+    val text: TextView = findViewById<TextView>(R.id.ask_text).also {
+        it.text = text
+        if (text.isEmpty()) it.visibility = View.GONE
+    }
 
     val yes: Button = findViewById<Button>(R.id.ask_yes).also {
         it.setText(yes)
@@ -40,7 +45,10 @@ class Ask(
         }
     }
 
-    /** Shows the input box, opens the keyboard, and lets its Done key press [yes]. */
+    /** Puts [view] under the text. */
+    fun add(view: View) = (text.parent as ViewGroup).addView(view)
+
+    /** Shows the input box and opens the keyboard. Its Done key presses [yes], but if the text can have many lines, that key starts a new line. */
     fun input(hint: Int, type: Int): EditText {
         val field = findViewById<EditText>(R.id.ask_field)
         val typeface = field.typeface
@@ -49,7 +57,7 @@ class Ask(
         field.setHint(hint)
         field.visibility = View.VISIBLE
         field.requestFocus()
-        field.setOnEditorActionListener { _, _, _ -> !yes.isEnabled || yes.performClick() }
+        if (type and InputType.TYPE_TEXT_FLAG_MULTI_LINE == 0) field.setOnEditorActionListener { _, _, _ -> !yes.isEnabled || yes.performClick() }
         window!!.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
         return field
     }

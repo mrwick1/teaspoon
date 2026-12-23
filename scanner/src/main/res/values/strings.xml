@@ -21,6 +21,7 @@
     <string name="share">Share</string>
     <string name="save">Save as PDF</string>
     <string name="working">Making the PDF…</string>
+    <string name="searching">Finding the corners…</string>
     <string name="file_name">Scan %s</string>
     <string name="saved">Saved</string>
     <string name="open">Open</string>
