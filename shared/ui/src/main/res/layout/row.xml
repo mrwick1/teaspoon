@@ -20,7 +20,7 @@
             android:id="@+id/preview"
             android:layout_width="36dp"
             android:layout_height="50dp"
-            android:background="@drawable/frame"
+            android:background="@color/surface"
             android:src="@drawable/page_empty" />
 
         <ImageView

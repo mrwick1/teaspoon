@@ -133,7 +133,6 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
             contentDescription = item.detail
         }
         view.findViewById<ImageView>(R.id.preview).run {
-            clipToOutline = true
             if (item.locked) {
                 setImageResource(R.drawable.page_locked)
                 contentDescription = resources.getString(R.string.locked)

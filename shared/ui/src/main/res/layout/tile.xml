@@ -17,7 +17,7 @@
             android:id="@+id/preview"
             android:layout_width="@dimen/picture_width"
             android:layout_height="@dimen/picture_height"
-            android:background="@drawable/frame"
+            android:background="@color/surface"
             android:src="@drawable/page_empty" />
 
         <!-- The touch area is larger than the cross, and covers the corner of the page. -->

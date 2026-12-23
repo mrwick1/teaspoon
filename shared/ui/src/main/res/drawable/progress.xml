@@ -1,9 +1,10 @@
-<!-- A thin line that fills from the start. The level goes from 0 to 10000. -->
+<!-- A thin line that fills from the start. The level goes from 0 to 10000. Round ends would make
+     the first frame slow on a weak phone. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><shape><corners android:radius="2dp" /><solid android:color="@color/steel" /></shape></item>
+    <item><shape><solid android:color="@color/steel" /></shape></item>
     <item>
         <clip android:clipOrientation="horizontal" android:gravity="start">
-            <shape><corners android:radius="2dp" /><solid android:color="@color/brand_text" /></shape>
+            <shape><solid android:color="@color/brand_text" /></shape>
         </clip>
     </item>
 </layer-list>
