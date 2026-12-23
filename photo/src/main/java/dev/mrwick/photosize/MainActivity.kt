@@ -40,16 +40,10 @@ class MainActivity : Activity() {
     private fun showSaved(): Unit = start.show(saved.all().map { item ->
         Row(
             item.name, sizeText(item.size), saved.preview(item.key), locked = false, progress = null,
-            open = { open(item.uri) },
+            open = { openPhoto(item.uri) },
             remove = { saved.remove(item.uri); showSaved() },
         )
     })
-
-    private fun open(photo: Uri) = try {
-        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(photo, "image/jpeg").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-    } catch (e: RuntimeException) { // No app for photos, or the photo is gone.
-        Toast.makeText(applicationContext, R.string.cannot_open, Toast.LENGTH_LONG).show()
-    }
 
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         val uris = data?.chosen().orEmpty()
@@ -66,6 +60,13 @@ class MainActivity : Activity() {
         showSaved()
         start.showNewest()
     }
+}
+
+/** Shows [photo] in the photo app of the phone. */
+fun Activity.openPhoto(photo: Uri) = try {
+    startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(photo, "image/jpeg").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+} catch (e: RuntimeException) { // No app for photos, or the photo is gone.
+    Toast.makeText(applicationContext, R.string.cannot_open, Toast.LENGTH_LONG).show()
 }
 
 /** Android's photo picker, or the file picker on phones that do not have it. Both give us only the photos that you choose. */

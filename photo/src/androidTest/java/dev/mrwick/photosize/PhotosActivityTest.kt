@@ -1,6 +1,7 @@
 package dev.mrwick.photosize
 
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.view.View
 import android.widget.Button
@@ -69,7 +70,7 @@ class PhotosActivityTest {
         tap("50 KB")
         tap("100 KB") // You change your mind. Only the last size counts.
         waitFor("the photos") { save.isEnabled }
-        assertTrue(message, message.contains("1 photo"))
+        assertEquals("Can't open 1 photo. It may be damaged. The other 2 photos are ready to save.", message)
         assertEquals("Can't open", size(1))
         for (place in listOf(0, 2)) assertTrue(size(place), size(place).substringAfter("→ ").removeSuffix(" KB").toInt() in 75..99)
     }
@@ -80,8 +81,13 @@ class PhotosActivityTest {
         open(photo("mine.jpg"))
         tap("200 KB")
         waitFor("the photo") { save.isEnabled }
+        assertEquals("Ready to save. The new photo is smaller than 200 KB.", message)
+        val grid = screen.findViewById<GridView>(R.id.grid)
+        assertFalse(main { grid.adapter.isEnabled(0) })
         main { save.performClick() }
-        waitFor("the save") { save.text == "Share" }
+        waitFor("the save") { save.text == "Done" }
+        assertFalse(main { screen.findViewById<View>(R.id.choices_1).isShown || screen.findViewById<View>(R.id.choices_2).isShown })
+        assertTrue(main { screen.findViewById<View>(R.id.share).isShown })
         waitFor("the place") { screen.findViewById<TextView>(R.id.message).text.contains("Pictures/Teaspoon") }
         val item = Recents(app).all().single()
         assertEquals("content", item.uri.scheme)
@@ -89,6 +95,12 @@ class PhotosActivityTest {
         assertTrue(Recents(app).preview(item.key).exists())
         assertEquals(item.size, app.contentResolver.openInputStream(item.uri)!!.use { it.readBytes().size.toLong() })
         assertTrue(item.size in 150_000..199_999)
+        // A tap on the photo opens the new one, and Done closes the screen.
+        val viewer = phone.addMonitor(IntentFilter(Intent.ACTION_VIEW, "image/jpeg").apply { addDataScheme("content") }, null, true)
+        assertTrue(main { grid.adapter.isEnabled(0) && grid.performItemClick(grid.getChildAt(0), 0, 0) })
+        waitFor("the photo app") { viewer.hits == 1 }
+        main { save.performClick() }
+        assertTrue(main { screen.isFinishing })
         assertEquals(1, app.contentResolver.delete(item.uri, null, null))
     }
 }
