@@ -1,4 +1,4 @@
-package dev.mrwick.scanner
+package dev.mrwick.ui
 
 import android.app.Activity
 import android.content.res.Configuration
@@ -7,7 +7,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 
-/** Puts the buttons next to the pages when the phone lies on its side, because below them there is no room. */
+/** Puts the second part of the view `parts` next to the first one when the phone lies on its side, because below it there is no room. */
 fun Activity.placeParts(config: Configuration) {
     val wide = config.orientation == Configuration.ORIENTATION_LANDSCAPE
     val parts = findViewById<LinearLayout>(R.id.parts) ?: return

@@ -1,0 +1,94 @@
+package dev.mrwick.photosize
+
+import android.content.Intent
+import android.net.Uri
+import android.view.View
+import android.widget.Button
+import android.widget.GridView
+import android.widget.TextView
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.mrwick.files.Recents
+import dev.mrwick.files.clipOf
+import java.io.File
+import java.util.concurrent.FutureTask
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class PhotosActivityTest {
+    private val phone = InstrumentationRegistry.getInstrumentation()
+    private val app = phone.targetContext
+    private lateinit var screen: PhotosActivity
+
+    private fun <T> main(action: () -> T): T = FutureTask(action).also(phone::runOnMainSync).get()
+
+    private fun open(vararg files: File) {
+        val intent = Intent(app, PhotosActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        intent.clipData = clipOf(files.map(Uri::fromFile))
+        screen = phone.startActivitySync(intent) as PhotosActivity
+    }
+
+    private val save get() = screen.findViewById<Button>(R.id.save)
+    private val message get() = main { screen.findViewById<TextView>(R.id.message).text.toString() }
+    private fun size(place: Int) = main { screen.findViewById<GridView>(R.id.grid).getChildAt(place).findViewById<TextView>(R.id.size).text.toString() }
+
+    private fun tap(text: String) = main {
+        val found = ArrayList<View>()
+        screen.window.decorView.findViewsWithText(found, text, View.FIND_VIEWS_WITH_TEXT)
+        found.first { it is Button }.performClick()
+    }
+
+    private fun waitFor(what: String, until: () -> Boolean) {
+        val end = System.currentTimeMillis() + 30_000
+        while (!main(until)) {
+            check(System.currentTimeMillis() < end) { "Waited too long: $what. The screen says: $message" }
+            Thread.sleep(50)
+        }
+        phone.waitForIdleSync()
+    }
+
+    private fun photo(name: String) = picture(2000, 1500).saveTo(File(app.cacheDir, name))
+
+    @After
+    fun close() = main {
+        if (::screen.isInitialized) screen.finish()
+        Recents(app).clear()
+    }
+
+    @Test
+    fun aBrokenFileDoesNotStopTheOthers() {
+        val broken = File(app.cacheDir, "broken.jpg").apply { writeText("no photo") }
+        open(photo("one.jpg"), broken, photo("two.jpg"))
+        assertFalse(main { save.isEnabled })
+        tap("50 KB")
+        tap("100 KB") // You change your mind. Only the last size counts.
+        waitFor("the photos") { save.isEnabled }
+        assertTrue(message, message.contains("1 photo"))
+        assertEquals("Can't open", size(1))
+        for (place in listOf(0, 2)) assertTrue(size(place), size(place).substringAfter("→ ").removeSuffix(" KB").toInt() in 75..99)
+    }
+
+    @Test
+    fun savesInPicturesAndShowsItInTheList() {
+        assumeFalse(needsFolder) // There you choose a folder in another app.
+        open(photo("mine.jpg"))
+        tap("200 KB")
+        waitFor("the photo") { save.isEnabled }
+        main { save.performClick() }
+        waitFor("the save") { save.text == "Share" }
+        assertTrue(message, message.contains("Pictures/Teaspoon"))
+        val item = Recents(app).all().single()
+        assertEquals("content", item.uri.scheme)
+        assertTrue(item.name, item.name.startsWith("mine") && item.name.endsWith(".jpg"))
+        assertTrue(Recents(app).preview(item.key).exists())
+        assertEquals(item.size, app.contentResolver.openInputStream(item.uri)!!.use { it.readBytes().size.toLong() })
+        assertTrue(item.size in 150_000..199_999)
+        assertEquals(1, app.contentResolver.delete(item.uri, null, null))
+    }
+}
