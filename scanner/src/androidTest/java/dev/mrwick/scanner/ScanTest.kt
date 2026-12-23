@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.InputDevice
@@ -13,7 +15,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.GridView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import dev.mrwick.pdfium.Pdfium
 import dev.mrwick.photos.WHOLE
 import dev.mrwick.photos.imagesToPdf
 import java.io.File
@@ -25,6 +26,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -266,12 +268,32 @@ class ScanTest {
         val pdf = File(app.cacheDir, "test.pdf")
         imagesToPdf(pdf, files.map { file -> { file.inputStream() } })
         val found = FutureTask {
-            val doc = Pdfium.open(ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY).detachFd())
             val picture = Bitmap.createBitmap(30, 40, Bitmap.Config.ARGB_8888)
-            List(Pdfium.pageSizes(doc).size / 2) { Pdfium.render(doc, it, picture, 0, 0, 30, 40); picture.getPixel(15, 20) }.also { Pdfium.close(doc) }
-        }.also(Pdfium.thread::execute).get()
+            PdfRenderer(ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY)).use { doc ->
+                List(doc.pageCount) { place ->
+                    doc.openPage(place).use { it.render(picture, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY) }
+                    picture.getPixel(15, 20)
+                }
+            }
+        }.also(Draft.worker::execute).get()
         assertEquals(3, found.size)
         for ((a, b) in colors.zip(found)) assertTrue(listOf(16, 8, 0).all { kotlin.math.abs((a shr it and 255) - (b shr it and 255)) < 12 })
+    }
+
+    @Test
+    fun aBrokenPdfIsNotSaved() {
+        assumeTrue(Build.VERSION.SDK_INT > Build.VERSION_CODES.O) // There, the next tests could not open a PDF: see opens().
+        repeat(3) { main { draft.add(photo()) } }
+        val files = FutureTask { draft.pages.map(draft::make) }.also(Draft.worker::execute).get()
+        val pdf = File(app.cacheDir, "test.pdf")
+        imagesToPdf(pdf, files.map { file -> { file.inputStream() } })
+        val good = pdf.readBytes()
+        assertTrue(opens(pdf, 3))
+        assertFalse(opens(pdf, 2))
+        for (broken in listOf(ByteArray(0), "hello".toByteArray(), good.copyOf(good.size / 2))) {
+            pdf.writeBytes(broken)
+            assertFalse(opens(pdf, 3))
+        }
     }
 
     private fun <T : Activity> open(kind: Class<T>, page: Int): Activity =

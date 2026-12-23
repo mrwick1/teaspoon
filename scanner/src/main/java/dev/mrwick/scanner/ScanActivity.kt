@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
@@ -27,7 +28,6 @@ import dev.mrwick.files.deliver
 import dev.mrwick.files.disk
 import dev.mrwick.files.nameOf
 import dev.mrwick.files.sharePdf
-import dev.mrwick.pdfium.Pdfium
 import dev.mrwick.photos.imagesToPdf
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.GridDrag
@@ -289,17 +289,8 @@ class ScanActivity : Activity() {
             } catch (e: Exception) { // No space.
                 null
             }
-            Pdfium.thread.execute { done(picture?.takeIf { opens(to, pages.size) }) }
+            done(picture?.takeIf { opens(to, pages.size) })
         }
-    }
-
-    /** Opens the new file, so that a broken one never counts as saved. */
-    private fun opens(file: File, count: Int): Boolean {
-        val doc = Pdfium.open(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).detachFd())
-        if (Pdfium.isError(doc)) return false
-        val pages = Pdfium.pageSizes(doc).size / 2
-        Pdfium.close(doc)
-        return pages == count
     }
 
     private fun save(to: Uri) {
@@ -342,4 +333,14 @@ class ScanActivity : Activity() {
             }
         }
     }
+}
+
+/**
+ * Opens the new PDF [file] and counts its pages, so that a broken one never counts as saved.
+ * On Android 8, after one broken file, Android refuses the good ones too until the app starts again.
+ */
+internal fun opens(file: File, count: Int) = try {
+    ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { PdfRenderer(it).use { pdf -> pdf.pageCount == count } }
+} catch (e: Exception) {
+    false
 }
