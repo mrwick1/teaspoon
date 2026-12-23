@@ -27,23 +27,23 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
-import dev.mrwick.pdfium.Answer
-import dev.mrwick.pdfium.Opened
-import dev.mrwick.pdfium.Pdfium
 import dev.mrwick.files.Recents
 import dev.mrwick.files.byName
 import dev.mrwick.files.chosen
 import dev.mrwick.files.delete
 import dev.mrwick.files.deliver
 import dev.mrwick.files.disk
+import dev.mrwick.files.nameOf
+import dev.mrwick.files.sharePdf
+import dev.mrwick.pdfium.Answer
+import dev.mrwick.pdfium.Opened
+import dev.mrwick.pdfium.Pdfium
 import dev.mrwick.pdfium.fields
 import dev.mrwick.pdfium.fill
-import dev.mrwick.photos.isImage
-import dev.mrwick.files.nameOf
 import dev.mrwick.pdfium.openImage
 import dev.mrwick.pdfium.openPdf
-import dev.mrwick.files.sharePdf
 import dev.mrwick.pdfium.shrink
+import dev.mrwick.photos.isImage
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.GridDrag
 import dev.mrwick.ui.R as Ui
@@ -124,7 +124,7 @@ class PagesActivity : Activity() {
         click(R.id.rotate) {
             pages.turnSelected()
             @Suppress("DEPRECATION") // No text on the screen changes, so a live region has nothing to say.
-            grid.announceForAccessibility(getString(R.string.turned))
+            grid.announceForAccessibility(getString(Ui.string.turned))
         }
         click(R.id.delete) { pages.deleteSelected() }
         findViewById<View>(R.id.add).setOnClickListener { startActivityForResult(chooseFiles, ADD) }
@@ -577,10 +577,10 @@ class PagesActivity : Activity() {
             if (done) lastSaved = list
             when {
                 !done -> tell(getString(R.string.cannot_save))
-                isFinishing || isDestroyed -> tell(getString(R.string.saved))
+                isFinishing || isDestroyed -> tell(getString(Ui.string.saved))
                 else -> Ask(
-                    this, R.string.saved, listOfNotNull(name, note, if (unlocked) getString(R.string.saved_unlocked) else null).joinToString("\n\n"),
-                    yes = R.string.share, no = R.string.done,
+                    this, Ui.string.saved, listOfNotNull(name, note, if (unlocked) getString(R.string.saved_unlocked) else null).joinToString("\n\n"),
+                    yes = Ui.string.share, no = Ui.string.done,
                 ) { share(to) }.show()
             }
             if (!isDestroyed) refresh()
@@ -588,7 +588,7 @@ class PagesActivity : Activity() {
     }
 
     private fun share(uri: Uri) {
-        if (!sharePdf(uri)) tell(getString(R.string.cannot_share))
+        if (!sharePdf(uri)) tell(getString(Ui.string.cannot_share))
     }
 
     // Leave

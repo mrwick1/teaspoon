@@ -58,15 +58,22 @@ fun Context.delete(uri: Uri) = try {
 }
 
 /** Opens Android's share screen for a PDF. Returns false if no app takes a PDF, or the file is gone. */
-fun Activity.sharePdf(uri: Uri): Boolean {
-    val send = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    send.clipData = ClipData.newRawUri(null, uri) // Lets the share screen itself read the name.
+fun Activity.sharePdf(uri: Uri) = share(listOf(uri), "application/pdf")
+
+/** Opens Android's share screen for one or more files of the same [type]. Returns false if no app takes them, or a file is gone. */
+fun Activity.share(uris: List<Uri>, type: String): Boolean {
+    val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+    else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+    send.setType(type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    send.clipData = clipOf(uris) // Lets the share screen itself read the names.
     return try {
-        // This app can take PDFs too, but you just came from it.
+        // This app can take such files too, but you just came from it.
         startActivity(Intent.createChooser(send, null).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(componentName)))
         true
     } catch (e: RuntimeException) {
         false
     }
 }
+
+/** Puts files in an intent, so that the receiver may read all of them. [chosen] gets them out again. */
+fun clipOf(uris: List<Uri>): ClipData = ClipData.newRawUri(null, uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }

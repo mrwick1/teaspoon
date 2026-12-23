@@ -35,7 +35,7 @@ class MainActivity : Activity() {
 
     private fun showSaved(): Unit = start.show(saved.all().map { item ->
         Row(
-            item.name, item.withSize(this, resources.getQuantityString(R.plurals.pages, item.pages, item.pages)),
+            item.name, item.withSize(this, resources.getQuantityString(Ui.plurals.pages, item.pages, item.pages)),
             saved.preview(item.key), locked = false, progress = null,
             open = { startActivity(pagesScreen(this, listOf(item.uri))) },
             remove = { saved.remove(item.uri); showSaved() },

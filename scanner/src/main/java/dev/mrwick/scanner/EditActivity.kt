@@ -11,6 +11,7 @@ import dev.mrwick.photos.Photo
 import dev.mrwick.photos.WHOLE
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
+import dev.mrwick.ui.placeParts
 import dev.mrwick.ui.setScreen
 
 /** One page: the photo with a handle on each corner of the paper. Each change is saved at once. */
@@ -41,7 +42,7 @@ class EditActivity : Activity() {
         click(R.id.down) { crop.nudge(0, 1) }
         click(R.id.turn) {
             change(page.change(turns = (page.turns + 1) % 4))
-            crop.announceForAccessibility(getString(R.string.turned))
+            crop.announceForAccessibility(getString(Ui.string.turned))
         }
         findViewById<CheckBox>(R.id.black_white).run {
             isChecked = page.blackAndWhite
@@ -50,7 +51,7 @@ class EditActivity : Activity() {
         click(R.id.next) { leave(NEXT) }
         click(R.id.again) { leave(AGAIN) }
         click(R.id.delete) {
-            Ask(this, R.string.delete_title, getString(R.string.delete_text), R.string.delete) { draft.delete(page.id); finish() }.show()
+            Ask(this, R.string.delete_title, getString(R.string.delete_text), Ui.string.delete) { draft.delete(page.id); finish() }.show()
         }
         load()
     }

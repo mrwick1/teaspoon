@@ -1,0 +1,40 @@
+<resources>
+    <string name="app_name">Teaspoon Photo Size</string>
+    <string name="short_name">Shrink</string>
+    <string name="choose">Choose photos</string>
+    <string name="empty">Make photos smaller than a size you choose. The photos you save show up here.</string>
+    <string name="saved_heading">Saved</string>
+    <string name="clear_title">Clear this list?</string>
+    <string name="clear_text">This empties the list. It does not delete the photos that you saved.</string>
+    <string name="cannot_open">No app can open this photo, or it was moved or deleted.</string>
+    <string name="too_many">You can choose %1$d photos at a time. These are the first %1$d.</string>
+
+    <plurals name="photos"><item quantity="one">%d photo</item><item quantity="other">%d photos</item></plurals>
+    <string name="kb">%d KB</string>
+    <string name="mb">%s MB</string>
+    <string name="question">Make each photo smaller than:</string>
+    <string name="other">Other</string>
+    <string name="other_size">Other: %s</string>
+    <string name="other_title">How big can a photo be?</string>
+    <string name="other_text">From %1$d to %2$d KB. 1000 KB is 1 MB.</string>
+    <string name="other_hint">Size in KB</string>
+    <string name="use">Use this size</string>
+    <string name="working">Making the photos smaller…</string>
+    <plurals name="all_done"><item quantity="one">The photo is now smaller than %2$s.</item><item quantity="other">All %1$d photos are now smaller than %2$s.</item></plurals>
+    <plurals name="too_small"><item quantity="one">%1$d photo can\'t get smaller than %2$s.</item><item quantity="other">%1$d photos can\'t get smaller than %2$s.</item></plurals>
+    <plurals name="broken"><item quantity="one">Can\'t open %d photo. It may be damaged.</item><item quantity="other">Can\'t open %d photos. They may be damaged.</item></plurals>
+    <string name="before_after">%1$s → %2$s</string>
+    <string name="spoken">%1$s, %2$s</string>
+    <string name="spoken_after">%1$s, was %2$s, now %3$s</string>
+    <string name="not_opened">Can\'t open</string>
+    <string name="not_smaller">Can\'t shrink</string>
+    <string name="save">Save</string>
+    <string name="saving">Saving…</string>
+    <string name="saved_in">Saved in Pictures/Teaspoon. Your own photos did not change.</string>
+    <string name="saved_in_folder">Saved in the folder that you chose. Your own photos did not change.</string>
+    <string name="folder_title">Where do you want your photos?</string>
+    <string name="folder_text">Choose a folder. The app saves all smaller photos there from now on.</string>
+    <string name="folder_choose">Choose a folder</string>
+    <string name="cannot_save">Can\'t save all photos. The phone may be out of space.</string>
+    <string name="cannot_share">No app can share these photos.</string>
+</resources>
