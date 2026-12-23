@@ -9,7 +9,7 @@
     <string name="cannot_open">No app can open this PDF, or it was moved or deleted.</string>
 
     <plurals name="pages"><item quantity="one">%d page</item><item quantity="other">%d pages</item></plurals>
-    <string name="page">Page %d</string>
+    <string name="page_number">Page %d</string>
     <string name="help">Tap a page to change it.</string>
     <string name="no_pages">No pages yet. Take a photo of a paper, or choose a photo.</string>
     <string name="take_photo">Take a photo</string>
@@ -34,6 +34,7 @@
     <string name="delete_title">Delete this page?</string>
     <string name="delete_text">This deletes the photo. You cannot get it back.</string>
     <string name="turn">Turn</string>
+    <string name="turned">Turned to the right</string>
     <string name="black_white">Black and white</string>
     <string name="take_again">Take again</string>
     <string name="next_page">Next page</string>

@@ -2,6 +2,7 @@ package dev.mrwick.scanner
 
 import android.app.Activity
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
 import android.widget.CheckBox
@@ -20,7 +21,9 @@ class EditActivity : Activity() {
         super.onCreate(state)
         page = draft.page(intent.getIntExtra("page", 0)) ?: return finish()
         setScreen(layoutInflater.inflate(R.layout.edit, null))
-        findViewById<TextView>(Ui.id.title).text = getString(R.string.page, draft.pages.indexOf(page) + 1)
+        placeParts(resources.configuration)
+        title = getString(R.string.page_number, draft.pages.indexOf(page) + 1) // TalkBack says it when the screen opens.
+        findViewById<TextView>(Ui.id.title).text = title
         crop = findViewById(R.id.crop)
         val corner = findViewById<TextView>(R.id.corner)
         crop.onSelect = { corner.setText(it) }
@@ -33,7 +36,10 @@ class EditActivity : Activity() {
         click(R.id.right) { crop.nudge(1, 0) }
         click(R.id.up) { crop.nudge(0, -1) }
         click(R.id.down) { crop.nudge(0, 1) }
-        click(R.id.turn) { change(page.change(turns = (page.turns + 1) % 4)) }
+        click(R.id.turn) {
+            change(page.change(turns = (page.turns + 1) % 4))
+            crop.announceForAccessibility(getString(R.string.turned))
+        }
         findViewById<CheckBox>(R.id.black_white).run {
             isChecked = page.blackAndWhite
             setOnCheckedChangeListener { _, on -> change(page.change(blackAndWhite = on)) }
@@ -44,6 +50,11 @@ class EditActivity : Activity() {
             Ask(this, R.string.delete_title, getString(R.string.delete_text), R.string.delete) { draft.delete(page.id); finish() }.show()
         }
         load()
+    }
+
+    override fun onConfigurationChanged(config: Configuration) {
+        super.onConfigurationChanged(config)
+        placeParts(config)
     }
 
     private fun click(button: Int, action: () -> Unit) = findViewById<View>(button).setOnClickListener { action() }

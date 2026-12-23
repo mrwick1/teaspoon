@@ -9,54 +9,62 @@
         <ImageButton android:id="@+id/delete_all" style="@style/BarButton" android:contentDescription="@string/delete_all" android:src="@drawable/trash" />
     </LinearLayout>
 
-    <FrameLayout
+    <LinearLayout
+        android:id="@+id/parts"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:orientation="vertical">
 
-        <GridView
-            android:id="@+id/grid"
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:columnWidth="104dp"
-            android:horizontalSpacing="4dp"
-            android:numColumns="auto_fit"
-            android:padding="12dp"
-            android:scrollbarStyle="outsideOverlay"
-            android:stretchMode="columnWidth"
-            android:verticalSpacing="4dp" />
+            android:layout_height="0dp"
+            android:layout_weight="1">
 
-        <TextView
-            android:id="@+id/no_pages"
-            style="@style/Body"
+            <GridView
+                android:id="@+id/grid"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:columnWidth="104dp"
+                android:horizontalSpacing="4dp"
+                android:numColumns="auto_fit"
+                android:padding="12dp"
+                android:scrollbarStyle="outsideOverlay"
+                android:stretchMode="columnWidth"
+                android:verticalSpacing="4dp" />
+
+            <TextView
+                android:id="@+id/no_pages"
+                style="@style/Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:paddingHorizontal="@dimen/side"
+                android:text="@string/no_pages"
+                android:textColor="@color/text_quiet" />
+        </FrameLayout>
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:gravity="center"
-            android:paddingHorizontal="@dimen/side"
-            android:text="@string/no_pages"
-            android:textColor="@color/text_quiet" />
-    </FrameLayout>
+            android:background="@color/surface"
+            android:elevation="3dp"
+            android:orientation="vertical"
+            android:paddingHorizontal="12dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="12dp">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/surface"
-        android:elevation="3dp"
-        android:orientation="vertical"
-        android:paddingHorizontal="12dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="12dp">
+            <TextView android:id="@+id/help" style="@style/Quiet" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="@string/help" />
 
-        <TextView android:id="@+id/help" style="@style/Quiet" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="@string/help" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+                <TextView android:id="@+id/take" style="@style/TextButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="@string/take_photo" />
+                <TextView android:id="@+id/choose" style="@style/TextButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="@string/choose_photos" />
+                <TextView android:id="@+id/share" style="@style/TextButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="@string/share" />
+            </LinearLayout>
 
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
-            <TextView android:id="@+id/take" style="@style/TextButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="@string/take_photo" />
-            <TextView android:id="@+id/choose" style="@style/TextButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="@string/choose_photos" />
-            <TextView android:id="@+id/share" style="@style/TextButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="@string/share" />
+            <Button android:id="@+id/save" style="@style/MainButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/save" />
         </LinearLayout>
-
-        <Button android:id="@+id/save" style="@style/MainButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/save" />
     </LinearLayout>
 </LinearLayout>

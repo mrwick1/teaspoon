@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -53,6 +54,7 @@ class ScanActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         setScreen(layoutInflater.inflate(R.layout.scan, null))
+        placeParts(resources.configuration)
         val grid = findViewById<GridView>(R.id.grid)
         grid.adapter = adapter
         grid.setOnItemClickListener { _, _, place, _ -> edit(draft.pages[place].id) }
@@ -81,6 +83,11 @@ class ScanActivity : Activity() {
         refresh()
     }
 
+    override fun onConfigurationChanged(config: Configuration) {
+        super.onConfigurationChanged(config)
+        placeParts(config)
+    }
+
     private fun click(button: Int, action: () -> Unit) = findViewById<View>(button).setOnClickListener { action() }
 
     private fun tell(text: String) = Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
@@ -89,7 +96,8 @@ class ScanActivity : Activity() {
 
     private fun refresh() {
         val count = draft.pages.size
-        findViewById<TextView>(Ui.id.title).text = if (count == 0) "" else resources.getQuantityString(R.plurals.pages, count, count)
+        title = if (count == 0) getString(R.string.app_name) else resources.getQuantityString(R.plurals.pages, count, count)
+        findViewById<TextView>(Ui.id.title).text = if (count == 0) "" else title
         findViewById<View>(R.id.no_pages).visibility = if (count == 0) View.VISIBLE else View.GONE
         findViewById<View>(R.id.help).visibility = if (count == 0) View.INVISIBLE else View.VISIBLE
         findViewById<View>(R.id.delete_all).visibility = if (count == 0) View.INVISIBLE else View.VISIBLE
@@ -114,7 +122,7 @@ class ScanActivity : Activity() {
             val page = draft.pages[place]
             val cell = old ?: layoutInflater.inflate(R.layout.cell, parent, false)
             cell.tag = page.made
-            cell.contentDescription = getString(R.string.page, place + 1)
+            cell.contentDescription = getString(R.string.page_number, place + 1)
             cell.findViewById<TextView>(R.id.number).text = "%d".format(place + 1)
             val view = cell.findViewById<ImageView>(R.id.picture)
             val picture = pictures[page.made]

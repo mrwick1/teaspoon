@@ -130,7 +130,7 @@ class ScanTest {
         val scan = open(ScanActivity::class.java, 0)
         val grid = scan.findViewById<GridView>(R.id.grid)
         phone.waitForIdleSync()
-        assertEquals(app.getString(R.string.page, 1), grid.getChildAt(0).contentDescription)
+        assertEquals(app.getString(R.string.page_number, 1), grid.getChildAt(0).contentDescription)
         scan.finish()
     }
 }
