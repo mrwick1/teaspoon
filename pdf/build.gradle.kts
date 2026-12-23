@@ -30,6 +30,7 @@ android {
 
 dependencies {
     implementation(project(":shared:ui"))
+    implementation(project(":shared:files"))
     implementation(project(":shared:pdfium"))
     // Test only. The app itself has no library dependencies.
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

@@ -1,21 +1,22 @@
-package dev.mrwick.pdfium
+package dev.mrwick.pdf
 
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.pdf.PdfDocument
+import android.graphics.Rect
 import android.os.ParcelFileDescriptor
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.mrwick.pdfium.Pdfium
 import dev.mrwick.ui.R as Ui
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.Test
 
 @RunWith(AndroidJUnit4::class)
 class PagesViewTest {

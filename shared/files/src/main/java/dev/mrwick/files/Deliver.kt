@@ -1,4 +1,4 @@
-package dev.mrwick.pdfium
+package dev.mrwick.files
 
 import android.app.Activity
 import android.content.ClipData

@@ -1,4 +1,4 @@
-// The PDF engine, the view that shows the pages, and the code that turns an image into a page.
+// The PDF engine, and the code that opens a PDF or a photo with it.
 plugins { id("com.android.library") }
 
 android {
@@ -17,6 +17,8 @@ android {
 
 dependencies {
     implementation(project(":shared:ui"))
+    implementation(project(":shared:files"))
+    implementation(project(":shared:photos"))
     // Test only. The apps themselves have no library dependencies.
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

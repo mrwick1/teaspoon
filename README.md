@@ -14,10 +14,12 @@ Small Android apps. Each one does one job.
 | [Teaspoon PDF Tools](tools) | Combine PDFs and photos, move, turn or delete pages, fill in forms, and write or sign on a page | In progress |
 | [Teaspoon Scanner](scanner) | Take photos of papers and make one PDF | In progress |
 
-The apps share two parts:
+The apps share these parts:
 
 - [shared/ui](shared/ui): the look. Every app uses it.
-- [shared/pdfium](shared/pdfium): the PDF engine, the code that opens a PDF, the view that shows the pages, and the code that turns photos into a PDF. Only an app that works with PDFs uses it.
+- [shared/files](shared/files): the list of recent files, the file picker, saving and sharing.
+- [shared/photos](shared/photos): the code that reads a photo, cleans it up and turns photos into a PDF.
+- [shared/pdfium](shared/pdfium): the PDF engine, and the code that opens a PDF with it. It is most of the download size, so only an app that needs it uses it.
 
 We build this in the open. [Decisions](docs/decisions.md) says what we chose and why. [Log](docs/log.md) says what we built and measured.
 

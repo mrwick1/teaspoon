@@ -1,4 +1,4 @@
-package dev.mrwick.pdfium
+package dev.mrwick.files
 
 import android.content.Context
 import android.content.Intent

@@ -5,9 +5,9 @@ import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.util.AtomicFile
-import dev.mrwick.pdfium.Photo
-import dev.mrwick.pdfium.WHOLE
-import dev.mrwick.pdfium.blackAndWhite
+import dev.mrwick.photos.Photo
+import dev.mrwick.photos.WHOLE
+import dev.mrwick.photos.blackAndWhite
 import dev.mrwick.ui.GridDrag
 import java.io.File
 import java.util.concurrent.Executor

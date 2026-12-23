@@ -1,4 +1,4 @@
-package dev.mrwick.pdfium
+package dev.mrwick.photos
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory

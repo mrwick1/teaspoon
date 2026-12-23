@@ -9,8 +9,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
-import dev.mrwick.pdfium.matrix
-import dev.mrwick.pdfium.turned
+import dev.mrwick.photos.matrix
+import dev.mrwick.photos.turned
 import java.io.File
 import java.util.Random
 

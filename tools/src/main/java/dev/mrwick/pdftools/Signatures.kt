@@ -12,9 +12,9 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.view.MotionEvent
 import android.view.View
-import dev.mrwick.pdfium.Photo
-import dev.mrwick.pdfium.WHOLE
-import dev.mrwick.pdfium.blackAndWhite
+import dev.mrwick.photos.Photo
+import dev.mrwick.photos.WHOLE
+import dev.mrwick.photos.blackAndWhite
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.max

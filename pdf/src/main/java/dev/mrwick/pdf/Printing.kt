@@ -8,9 +8,8 @@ import android.print.PageRange
 import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
-import dev.mrwick.pdfium.PagesView
+import dev.mrwick.files.disk
 import dev.mrwick.pdfium.Pdfium
-import dev.mrwick.pdfium.disk
 import java.io.FileInputStream
 
 /** Hands the PDF to Android's print screen, which does the rest. */

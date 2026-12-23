@@ -8,17 +8,16 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ProgressBar
+import dev.mrwick.files.disk
+import dev.mrwick.files.fingerprint
+import dev.mrwick.files.Recents
 import dev.mrwick.pdfium.Opened
-import dev.mrwick.pdfium.PagesView
-import dev.mrwick.pdfium.R as Pages
-import dev.mrwick.pdfium.Recents
-import dev.mrwick.pdfium.disk
 import dev.mrwick.pdfium.openPdf
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.Row
-import dev.mrwick.ui.StartScreen
 import dev.mrwick.ui.setScreen
+import dev.mrwick.ui.StartScreen
 import java.io.IOException
 
 /** Shows the start screen, or a document if the intent has one. */
@@ -87,12 +86,12 @@ class MainActivity : Activity() {
         start?.show(recents.all().map { item ->
             val page = recents.page(item.key) + 1
             Row(
-                item.name, item.withSize(this, getString(Pages.string.page, page, item.pages)),
+                item.name, item.withSize(this, getString(R.string.page, page, item.pages)),
                 recents.preview(item.key), item.locked,
                 page.toFloat() / item.pages,
                 open = { openScreen(item.uri) },
                 remove = { recents.remove(item.uri); showRecents() },
-                short = item.withSize(this, getString(Pages.string.page_short, page, item.pages)),
+                short = item.withSize(this, getString(R.string.page_short, page, item.pages)),
             )
         })
     }

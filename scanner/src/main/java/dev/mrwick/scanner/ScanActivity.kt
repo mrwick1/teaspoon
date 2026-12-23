@@ -20,15 +20,15 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import dev.mrwick.pdfium.Pdfium
-import dev.mrwick.pdfium.Recents
-import dev.mrwick.pdfium.byName
-import dev.mrwick.pdfium.chosen
-import dev.mrwick.pdfium.delete
-import dev.mrwick.pdfium.deliver
-import dev.mrwick.pdfium.disk
-import dev.mrwick.pdfium.imagesToPdf
-import dev.mrwick.pdfium.nameOf
-import dev.mrwick.pdfium.sharePdf
+import dev.mrwick.files.Recents
+import dev.mrwick.files.byName
+import dev.mrwick.files.chosen
+import dev.mrwick.files.delete
+import dev.mrwick.files.deliver
+import dev.mrwick.files.disk
+import dev.mrwick.photos.imagesToPdf
+import dev.mrwick.files.nameOf
+import dev.mrwick.files.sharePdf
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.GridDrag
 import dev.mrwick.ui.R as Ui
