@@ -1,9 +1,16 @@
 package dev.mrwick.pdfium
 
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.pdf.PdfDocument
+import android.os.ParcelFileDescriptor
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.mrwick.ui.R as Ui
+import java.io.File
+import java.util.concurrent.CountDownLatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,5 +45,51 @@ class PagesViewTest {
             assertTrue(AccessibilityAction.ACTION_SCROLL_FORWARD in actions) // The top is below the bar.
             assertFalse(AccessibilityAction.ACTION_SCROLL_BACKWARD in actions)
         }
+    }
+
+    @Test
+    fun aScreenReaderCanStepThroughAllPages() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val file = File(context.cacheDir, "spoken.pdf")
+        val pdf = PdfDocument()
+        for (i in 1..12) {
+            val page = pdf.startPage(PdfDocument.PageInfo.Builder(400, 600, i).create())
+            if (i != 5) page.canvas.drawText("Tea number $i", 40f, 500f, Paint()) // Page 5 is like a scan.
+            pdf.finishPage(page)
+        }
+        file.outputStream().use(pdf::writeTo)
+        val doc = Pdfium.open(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).detachFd())
+        lateinit var view: PagesView
+        lateinit var spoken: SpokenPages
+        instrumentation.runOnMainSync {
+            view = PagesView(context, doc, Pdfium.pageSizes(doc), 0f)
+            view.layout(0, 0, 720, 1200)
+            spoken = SpokenPages(view)
+        }
+        val heard = ArrayList<String>()
+        var id = 0
+        while (true) {
+            var children = emptyList<Int>()
+            instrumentation.runOnMainSync {
+                spoken.performAction(id, AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+            }
+            repeat(4) { // The text of the pages near by comes one page at a time.
+                CountDownLatch(1).also { Pdfium.thread.execute(it::countDown) }.await()
+                instrumentation.runOnMainSync {}
+            }
+            instrumentation.runOnMainSync {
+                heard += spoken.createAccessibilityNodeInfo(id)!!.text.toString()
+                children = spoken.children()
+                val spot = Rect().also(spoken.createAccessibilityNodeInfo(id)!!::getBoundsInScreen)
+                assertTrue(spot.height() > 2) // It scrolled to the part.
+            }
+            id = children.getOrNull(children.indexOf(id) + 1) ?: break
+        }
+        val wanted = (1..12).flatMap {
+            if (it == 5) listOf("Page 5 of 12. There is no text to read on this page.") else listOf("Page $it of 12", "Tea number $it")
+        }
+        assertEquals(wanted, heard)
+        instrumentation.runOnMainSync(view::close)
     }
 }

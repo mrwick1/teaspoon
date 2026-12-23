@@ -1,5 +1,6 @@
 #define _GNU_SOURCE // For memmem.
 #include <android/bitmap.h>
+#include <ctype.h>
 #include <fpdf_annot.h>
 #include <fpdf_edit.h>
 #include <fpdf_flatten.h>
@@ -415,6 +416,92 @@ JNIEXPORT jfloatArray JNICALL Java_dev_mrwick_pdfium_Pdfium_find(JNIEnv *env, jo
     if (search) FPDFText_FindClose(search);
     result = (*env)->NewFloatArray(env, used);
     if (result && used) (*env)->SetFloatArrayRegion(env, result, 0, used, boxes);
+done:
+    free(words);
+    free(boxes);
+    if (text) FPDFText_ClosePage(text);
+    if (page) FPDF_ClosePage(page);
+    return result;
+}
+
+static int empty(FS_RECTF box) {
+    return box.right <= box.left || box.top <= box.bottom;
+}
+
+// Returns NULL if the page has no text. If not, returns two things. A string has one line of text for each line on
+// the page. Each line ends with a new line, and with a space before it if the next line starts a new word.
+// Then 4 numbers for each line: left, top, right and bottom from 0 to 1 across the page.
+JNIEXPORT jobjectArray JNICALL Java_dev_mrwick_pdfium_Pdfium_text(JNIEnv *env, jobject self, jlong doc, jint index) {
+    (void) self;
+    const int grid = 1000000;
+    jobjectArray result = NULL;
+    FPDF_PAGE page = fresh_page((Doc *) (intptr_t) doc, index);
+    FPDF_TEXTPAGE text = page ? FPDFText_LoadPage(page) : NULL;
+    int count = text ? FPDFText_CountChars(text) : 0;
+    if (count < 0) count = 0;
+    // Each character needs at most two places in the string, and its line can end with a space and a new line.
+    jchar *words = malloc(sizeof(jchar) * ((size_t) count * 4 + 4));
+    jfloat *boxes = malloc(sizeof(jfloat) * ((size_t) count * 4 + 4));
+    int used = 0, lines = 0, start = 0, visible = 0, letters = 0;
+    FS_RECTF line = {0, 0, 0, 0};
+    if (!words || !boxes) goto done;
+    for (int i = 0; i <= count; i++) {
+        unsigned int c = i < count ? FPDFText_GetUnicode(text, i) : '\n';
+        int hyphen = i < count && (c == 2 || c == 0xFFFE || FPDFText_IsHyphen(text, i) == 1); // It cuts a word in two.
+        if (c == '\n' || hyphen) {
+            if (visible && !empty(line)) {
+                int x1, y1, x2, y2;
+                // This also applies the rotation and the crop of the page.
+                FPDF_PageToDevice(page, 0, 0, grid, grid, 0, line.left, line.top, &x1, &y1);
+                FPDF_PageToDevice(page, 0, 0, grid, grid, 0, line.right, line.bottom, &x2, &y2);
+                boxes[lines * 4] = (jfloat) (x1 < x2 ? x1 : x2) / grid;
+                boxes[lines * 4 + 1] = (jfloat) (y1 < y2 ? y1 : y2) / grid;
+                boxes[lines * 4 + 2] = (jfloat) (x1 < x2 ? x2 : x1) / grid;
+                boxes[lines * 4 + 3] = (jfloat) (y1 < y2 ? y2 : y1) / grid;
+                lines++;
+                if (!hyphen && words[used - 1] != ' ') words[used++] = ' ';
+                words[used++] = '\n';
+                start = used;
+            }
+            used = start;
+            visible = letters = 0;
+            line = (FS_RECTF) {0, 0, 0, 0};
+            continue;
+        }
+        if (c <= ' ' || c == 0xA0) {
+            if (used > start && words[used - 1] != ' ') words[used++] = ' ';
+            continue;
+        }
+        if (c > 0xFFFF) {
+            words[used++] = (jchar) (0xD7C0 + (c >> 10));
+            words[used++] = (jchar) (0xDC00 + (c & 0x3FF));
+        } else {
+            words[used++] = (jchar) c;
+        }
+        visible = 1;
+        FS_RECTF box;
+        // The loose box has the height of the font, so all lines of a paragraph have the same height.
+        if (FPDFText_IsGenerated(text, i) == 1 || !FPDFText_GetLooseCharBox(text, i, &box) || empty(box)) continue;
+        // A symbol often comes from a font with another height. Only letters and numbers say how high the line is.
+        int letter = c < 0x80 ? isalnum((int) c) : c >= 0xC0 && c != 0xD7 && c != 0xF7 && (c < 0x2000 || c > 0x2BFF);
+        if (empty(line)) line = box;
+        if (letter && !letters) line.top = box.top, line.bottom = box.bottom;
+        letters |= letter;
+        if (box.left < line.left) line.left = box.left;
+        if (box.right > line.right) line.right = box.right;
+        if (letters && !letter) continue;
+        if (box.top > line.top) line.top = box.top;
+        if (box.bottom < line.bottom) line.bottom = box.bottom;
+    }
+    if (!lines) goto done;
+    jstring string = (*env)->NewString(env, words, used);
+    jfloatArray numbers = string ? (*env)->NewFloatArray(env, lines * 4) : NULL;
+    if (!numbers) goto done;
+    (*env)->SetFloatArrayRegion(env, numbers, 0, lines * 4, boxes);
+    result = (*env)->NewObjectArray(env, 2, (*env)->FindClass(env, "java/lang/Object"), NULL);
+    if (!result) goto done;
+    (*env)->SetObjectArrayElement(env, result, 0, string);
+    (*env)->SetObjectArrayElement(env, result, 1, numbers);
 done:
     free(words);
     free(boxes);

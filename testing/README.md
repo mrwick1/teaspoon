@@ -45,6 +45,7 @@ testing/talkback.py 5554 off
 ```
 
 - If TalkBack is silent, restart the emulator.
+- If TalkBack does not read on by itself, the voice may be stuck. Stop eSpeak with `adb shell am force-stop com.reecedunn.espeak` and open it again.
 - The first time, TalkBack opens its own lesson. Press Back.
 - `adb shell input swipe` does not work here, because its touches do not go through TalkBack. The script sends touches through the emulator.
 - Turn TalkBack off before you run the device tests.

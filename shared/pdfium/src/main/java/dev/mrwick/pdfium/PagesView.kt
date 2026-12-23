@@ -21,8 +21,10 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import android.view.accessibility.AccessibilityNodeProvider
 import android.view.animation.DecelerateInterpolator
 import android.widget.EdgeEffect
 import android.widget.OverScroller
@@ -201,6 +203,10 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
         keptPosition = position
         val description = resources.getString(R.string.page, currentPage() + 1, count)
         if (description != contentDescription) contentDescription = description
+        if (touchReader.isTouchExplorationEnabled) {
+            removeCallbacks(tellMoved)
+            postDelayed(tellMoved, 100)
+        }
         invalidate()
     }
 
@@ -582,6 +588,37 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
         KeyEvent.KEYCODE_DPAD_DOWN -> scrollScreens(0.1)
         KeyEvent.KEYCODE_DPAD_UP -> scrollScreens(-0.1)
         else -> super.onKeyDown(code, event)
+    }
+
+    // Only a screen reader that you use with touch needs the text, so nobody else pays for it.
+    private val touchReader = context.getSystemService(AccessibilityManager::class.java)
+    private val spoken by lazy { SpokenPages(this) }
+    private val tellMoved = Runnable { spoken.moved() }
+
+    val visiblePages get() = pageAt(y)..pageAt(y + height)
+
+    override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider? =
+        if (touchReader.isTouchExplorationEnabled && width > 0 && count > 0 && !closed) spoken else null
+
+    override fun dispatchHoverEvent(event: MotionEvent) =
+        accessibilityNodeProvider != null && spoken.hover(event) || super.dispatchHoverEvent(event)
+
+    /** Where a part of [page] is in this view. The numbers go from 0 to 1 across the page. */
+    fun spot(page: Int, left: Float, top: Float, right: Float, bottom: Float): Rect {
+        place(page, x, y, zoom, spot)
+        return Rect(
+            (spot.left + left * spot.width()).toInt(), (spot.top + top * spot.height()).toInt(),
+            (spot.left + right * spot.width()).toInt(), (spot.top + bottom * spot.height()).toInt()
+        )
+    }
+
+    /** Scrolls until you see [part], or its start if it is too large. */
+    fun show(part: Rect) {
+        val inX = part.left >= 0 && (part.right <= width || part.left < width / 3)
+        val inY = part.top >= topSpace && (part.bottom <= height || part.top < height / 3)
+        if (inX && inY) return
+        stopMotion()
+        moveTo(if (inX) x else x + part.left - gap, if (inY) y else y + part.top - topSpace - gap)
     }
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
