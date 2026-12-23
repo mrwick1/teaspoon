@@ -1,3 +1,4 @@
+<!-- One of your things on the start screen. See Row. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -24,19 +25,17 @@
 
         <TextView
             android:id="@+id/name"
+            style="@style/Body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="middle"
-            android:singleLine="true"
-            android:textColor="@color/text"
-            android:textSize="16sp" />
+            android:singleLine="true" />
 
         <TextView
-            android:id="@+id/place"
+            android:id="@+id/detail"
+            style="@style/Quiet"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textColor="@color/text_quiet"
-            android:textSize="14sp" />
+            android:layout_height="wrap_content" />
     </LinearLayout>
 
     <ImageButton

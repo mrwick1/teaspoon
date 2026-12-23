@@ -1,0 +1,12 @@
+<resources>
+    <!-- Each app sets its own two brand colors, for light and for dark. These grays show that it forgot. -->
+    <color name="brand">#5B6268</color>
+    <color name="brand_text">#5B6268</color>
+
+    <!-- The same in every app. -->
+    <color name="surface">#FFFFFF</color>
+    <color name="text">#1D2023</color>
+    <color name="text_quiet">#5B6268</color>
+    <color name="steel">#B4BBC1</color>
+    <color name="background">#E4E6E9</color>
+</resources>

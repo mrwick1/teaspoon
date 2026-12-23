@@ -68,12 +68,12 @@ static FPDF_PAGE fresh_page(Doc *doc, int index) {
     return FPDF_LoadPage(doc->pdf, index);
 }
 
-JNIEXPORT void JNICALL Java_dev_mrwick_pdf_Pdfium_init(JNIEnv *env, jobject self) {
+JNIEXPORT void JNICALL Java_dev_mrwick_pdfium_Pdfium_init(JNIEnv *env, jobject self) {
     (void) env, (void) self;
     FPDF_InitLibrary();
 }
 
-JNIEXPORT jlong JNICALL Java_dev_mrwick_pdf_Pdfium_open(JNIEnv *env, jobject self, jint fd, jbyteArray password) {
+JNIEXPORT jlong JNICALL Java_dev_mrwick_pdfium_Pdfium_open(JNIEnv *env, jobject self, jint fd, jbyteArray password) {
     (void) self;
     struct stat64 st;
     Doc *doc = calloc(1, sizeof(Doc));
@@ -99,13 +99,13 @@ JNIEXPORT jlong JNICALL Java_dev_mrwick_pdf_Pdfium_open(JNIEnv *env, jobject sel
     return (jlong) (intptr_t) doc;
 }
 
-JNIEXPORT void JNICALL Java_dev_mrwick_pdf_Pdfium_close(JNIEnv *env, jobject self, jlong doc) {
+JNIEXPORT void JNICALL Java_dev_mrwick_pdfium_Pdfium_close(JNIEnv *env, jobject self, jlong doc) {
     (void) env, (void) self;
     free_doc((Doc *) (intptr_t) doc);
 }
 
 // Returns width, height, width, height... in points.
-JNIEXPORT jfloatArray JNICALL Java_dev_mrwick_pdf_Pdfium_pageSizes(JNIEnv *env, jobject self, jlong doc) {
+JNIEXPORT jfloatArray JNICALL Java_dev_mrwick_pdfium_Pdfium_pageSizes(JNIEnv *env, jobject self, jlong doc) {
     (void) self;
     FPDF_DOCUMENT pdf = ((Doc *) (intptr_t) doc)->pdf;
     int count = FPDF_GetPageCount(pdf);
@@ -119,7 +119,7 @@ JNIEXPORT jfloatArray JNICALL Java_dev_mrwick_pdf_Pdfium_pageSizes(JNIEnv *env, 
     return sizes;
 }
 
-JNIEXPORT void JNICALL Java_dev_mrwick_pdf_Pdfium_stop(JNIEnv *env, jobject self, jlong doc, jboolean stop) {
+JNIEXPORT void JNICALL Java_dev_mrwick_pdfium_Pdfium_stop(JNIEnv *env, jobject self, jlong doc, jboolean stop) {
     (void) env, (void) self;
     atomic_store(&((Doc *) (intptr_t) doc)->stop, stop);
 }
@@ -128,7 +128,7 @@ static FPDF_BOOL must_stop(IFSDK_PAUSE *pause) {
     return atomic_load(&((Doc *) pause->user)->stop);
 }
 
-JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdf_Pdfium_render(JNIEnv *env, jobject self, jlong handle, jint index, jobject bitmap,
+JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdfium_Pdfium_render(JNIEnv *env, jobject self, jlong handle, jint index, jobject bitmap,
                                                               jint left, jint top, jint width, jint height) {
     (void) self;
     Doc *doc = (Doc *) (intptr_t) handle;
@@ -162,7 +162,7 @@ JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdf_Pdfium_render(JNIEnv *env, jobjec
 
 // Returns NULL if the page has no text. If not, returns 5 numbers for each box around a match: the
 // number of the match on this page, then left, top, right and bottom from 0 to 1 across the page.
-JNIEXPORT jfloatArray JNICALL Java_dev_mrwick_pdf_Pdfium_find(JNIEnv *env, jobject self, jlong doc, jint index, jstring query) {
+JNIEXPORT jfloatArray JNICALL Java_dev_mrwick_pdfium_Pdfium_find(JNIEnv *env, jobject self, jlong doc, jint index, jstring query) {
     (void) self;
     const int grid = 1000000;
     jfloatArray result = NULL;
@@ -232,7 +232,7 @@ static int write_block(FPDF_FILEWRITE *self, const void *data, unsigned long siz
     return 1;
 }
 
-JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdf_Pdfium_saveUnlocked(JNIEnv *env, jobject self, jlong doc, jint fd) {
+JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdfium_Pdfium_saveUnlocked(JNIEnv *env, jobject self, jlong doc, jint fd) {
     (void) env, (void) self;
     Out out = {{1, write_block}, fd};
     return FPDF_SaveAsCopy(((Doc *) (intptr_t) doc)->pdf, &out.base, FPDF_REMOVE_SECURITY) ? JNI_TRUE : JNI_FALSE;

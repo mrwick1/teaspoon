@@ -1,0 +1,14 @@
+<!-- The start of a bar: Back and the title. Include it in a row, and put the buttons of the screen after it. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <ImageButton android:id="@+id/back" style="@style/BarButton" android:contentDescription="@string/back" android:src="@drawable/back" />
+
+    <TextView
+        android:id="@+id/title"
+        style="@style/Heading"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="4dp"
+        android:layout_weight="1"
+        android:ellipsize="middle"
+        android:singleLine="true" />
+</merge>

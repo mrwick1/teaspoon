@@ -1,4 +1,4 @@
-package dev.mrwick.pdf
+package dev.mrwick.pdfium
 
 import android.graphics.Bitmap
 import java.util.concurrent.Executor

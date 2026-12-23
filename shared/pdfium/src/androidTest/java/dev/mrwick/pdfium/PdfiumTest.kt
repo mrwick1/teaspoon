@@ -1,4 +1,4 @@
-package dev.mrwick.pdf
+package dev.mrwick.pdfium
 
 import android.graphics.Bitmap
 import android.graphics.Color

@@ -1,0 +1,7 @@
+<resources>
+    <string name="promise">No ads. No tracking. Your files stay on your phone.</string>
+    <string name="clear">Clear all</string>
+    <string name="remove">Remove %s from the list</string>
+    <string name="cancel">Cancel</string>
+    <string name="back">Back</string>
+</resources>
