@@ -28,10 +28,10 @@ fun sortKey(name: String) = name.lowercase().replace(Regex("[0-9]+")) { it.value
 
 /**
  * Copies the finished PDF [part] to the place [to] that you chose, and puts it in the list [saved].
- * [picture] is null for a PDF that must not be readable in the list. Returns false if it did not work,
+ * [picture] is null for a PDF that must not be readable in the list. [locked] means that it needs a password. Returns false if it did not work,
  * and then there is no file at [to]. Slow.
  */
-fun Activity.deliver(part: File, to: Uri, pages: Int, saved: Recents, picture: Bitmap?): Boolean {
+fun Activity.deliver(part: File, to: Uri, pages: Int, saved: Recents, picture: Bitmap?, locked: Boolean = false): Boolean {
     try {
         contentResolver.openOutputStream(to, "wt")!!.use { out -> part.inputStream().use { it.copyTo(out) } }
     } catch (e: Exception) { // No space, or the app that owns the place failed.
@@ -42,7 +42,7 @@ fun Activity.deliver(part: File, to: Uri, pages: Int, saved: Recents, picture: B
         ParcelFileDescriptor.open(part, MODE_READ_ONLY).use {
             val key = fingerprint(it)
             if (saved.all().any { old -> old.uri == to }) saved.remove(to) // You replaced it.
-            saved.add(key, nameOf(to), to, pages, false, it)
+            saved.add(key, nameOf(to), to, pages, locked, it)
             saved.setPreview(key, picture)
         }
     } catch (e: Exception) { // The PDF is safe. Only the list does not have it.
