@@ -36,16 +36,25 @@ subprojects {
                 testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
             }
 
-            // One APK per phone type, so a sideloaded APK carries one copy of PDFium.
-            splits { abi { isEnable = true; reset(); include("arm64-v8a", "armeabi-v7a", "x86_64") } }
+            // One APK per phone type, so a sideloaded APK carries one copy of PDFium. A bundle for Google Play has all types, and Google splits it.
+            val bundle = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
+            splits { abi { isEnable = !bundle; reset(); include("arm64-v8a", "armeabi-v7a", "x86_64") } }
+
+            // The key for Google Play is not in this repository. Without it, a release build has the debug key, and Google Play refuses that.
+            val key = providers.environmentVariable("TEASPOON_UPLOAD_KEY").orNull
+            if (key != null) signingConfigs.create("upload") {
+                storeFile = file(key)
+                storePassword = providers.environmentVariable("TEASPOON_UPLOAD_PASSWORD").get()
+                keyAlias = "upload"
+                keyPassword = storePassword
+            }
 
             buildTypes {
                 release {
                     isMinifyEnabled = true
                     isShrinkResources = true
                     proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-                    // Local test builds only. The Play Store key comes later.
-                    signingConfig = signingConfigs.getByName("debug")
+                    signingConfig = signingConfigs.getByName(if (key != null) "upload" else "debug")
                 }
             }
         }
