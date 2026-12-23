@@ -87,12 +87,12 @@ class MainActivity : Activity() {
         start?.show(recents.all().map { item ->
             val page = recents.page(item.key) + 1
             Row(
-                item.name, getString(Pages.string.page, page, item.pages),
+                item.name, item.withSize(this, getString(Pages.string.page, page, item.pages)),
                 recents.preview(item.key), item.locked,
                 page.toFloat() / item.pages,
                 open = { openScreen(item.uri) },
                 remove = { recents.remove(item.uri); showRecents() },
-                short = getString(Pages.string.page_short, page, item.pages),
+                short = item.withSize(this, getString(Pages.string.page_short, page, item.pages)),
             )
         })
     }

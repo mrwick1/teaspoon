@@ -28,7 +28,8 @@ fun Activity.setScreen(view: View, params: FrameLayout.LayoutParams = FrameLayou
 
 /**
  * One of your things on the start screen. [picture] is the file with its page: without it the page is
- * empty, and a [locked] thing shows a lock. [progress] goes from 0 to 1 and fills the line. [short] is [detail]
+ * empty, and a [locked] thing shows a lock. [progress] goes from 0 to 1 and fills the line, and
+ * without it there is no line. [short] is [detail]
  * for a tile, which has less space.
  */
 class Row(
@@ -36,7 +37,7 @@ class Row(
     val detail: String,
     val picture: File?,
     val locked: Boolean,
-    val progress: Float,
+    val progress: Float?,
     val open: () -> Unit,
     val remove: () -> Unit,
     val short: String = detail,
@@ -152,7 +153,9 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
             }
         }
         // At level 0, Android can show a full line.
-        view.findViewById<ImageView>(R.id.progress).setImageLevel((10000 * item.progress).toInt().coerceAtLeast(1))
+        view.findViewById<ImageView>(R.id.progress).run {
+            if (item.progress == null) visibility = GONE else setImageLevel((10000 * item.progress).toInt().coerceAtLeast(1))
+        }
         view.setOnClickListener { item.open() }
         val remove = view.findViewById<View>(R.id.remove)
         remove.contentDescription = resources.getString(R.string.remove, item.name)
