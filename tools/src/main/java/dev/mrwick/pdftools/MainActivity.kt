@@ -1,7 +1,6 @@
 package dev.mrwick.pdftools
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -11,6 +10,7 @@ import android.os.Bundle
 import dev.mrwick.pdfium.Recents
 import dev.mrwick.pdfium.disk
 import dev.mrwick.pdfium.nameOf
+import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.Row
 import dev.mrwick.ui.StartScreen
@@ -26,10 +26,10 @@ class MainActivity : Activity() {
         start = StartScreen(this, heading = R.string.saved_heading, empty = R.string.empty, button = R.string.choose)
         start.button.setOnClickListener { startActivityForResult(chooseFiles, 0) }
         start.clear.setOnClickListener {
-            AlertDialog.Builder(this).setTitle(R.string.clear_title).setMessage(R.string.clear_text)
-                .setNegativeButton(Ui.string.cancel, null)
-                .setPositiveButton(Ui.string.clear) { _, _ -> saved.clear(); showSaved() }
-                .show()
+            Ask(this, R.string.clear_title, getString(R.string.clear_text), yes = Ui.string.clear) {
+                saved.clear()
+                showSaved()
+            }.show()
         }
         setScreen(start)
     }

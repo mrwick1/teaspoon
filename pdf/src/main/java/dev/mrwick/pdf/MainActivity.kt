@@ -1,7 +1,6 @@
 package dev.mrwick.pdf
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -16,6 +15,7 @@ import dev.mrwick.pdfium.R as Pages
 import dev.mrwick.pdfium.Recents
 import dev.mrwick.pdfium.disk
 import dev.mrwick.pdfium.openPdf
+import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.Row
 import dev.mrwick.ui.StartScreen
@@ -74,10 +74,10 @@ class MainActivity : Activity() {
             )
         }
         screen.clear.setOnClickListener {
-            AlertDialog.Builder(this).setTitle(R.string.clear_title).setMessage(R.string.clear_text)
-                .setNegativeButton(Ui.string.cancel, null)
-                .setPositiveButton(Ui.string.clear) { _, _ -> recents.clear(); showRecents() }
-                .show()
+            Ask(this, R.string.clear_title, getString(R.string.clear_text), yes = Ui.string.clear) {
+                recents.clear()
+                showRecents()
+            }.show()
         }
         start = screen
         setScreen(screen)
