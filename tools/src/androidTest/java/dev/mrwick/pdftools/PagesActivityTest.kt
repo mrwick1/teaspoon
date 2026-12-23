@@ -5,6 +5,7 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import android.os.Bundle
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -46,6 +47,13 @@ class PagesActivityTest {
         var order = listOf<Int>()
         phone.runOnMainSync { order = List(grid.count) { (grid.getItemAtPosition(it) as Page).index + 1 } }
         return order
+    }
+
+    /** The page numbers that a save would use. During a drag, [order] is already the new one, but this is not. */
+    private fun kept(): List<Int> {
+        val state = Bundle()
+        phone.runOnMainSync { phone.callActivityOnSaveInstanceState(screen, state) }
+        return state.getIntArray("pages")!!.asList().chunked(4) { it[2] + 1 }
     }
 
     private fun waitFor(what: String, check: () -> Boolean) {
@@ -94,19 +102,19 @@ class PagesActivityTest {
             SystemClock.sleep(30)
         }
         touch(MotionEvent.ACTION_UP, toX, toY)
-        waitFor("end of the drag") { !dragging() } // Before that, the new order is only on the screen.
+        waitFor("end of the drag") { !dragging() }
     }
 
     @Test
     fun aDragMovesAPage() {
         waitFor("open") { order().size == 6 && grid.childCount == 6 }
         drag(0, 4)
-        waitFor("forward ${order()}") { order() == listOf(2, 3, 4, 5, 1, 6) }
+        waitFor("forward ${order()}") { kept() == listOf(2, 3, 4, 5, 1, 6) }
         drag(4, 1)
-        waitFor("back ${order()}") { order() == listOf(2, 1, 3, 4, 5, 6) }
+        waitFor("back ${order()}") { kept() == listOf(2, 1, 3, 4, 5, 6) }
         select(0, 5)
         drag(5, 2)
-        waitFor("together ${order()}") { order() == listOf(1, 3, 2, 6, 4, 5) || order() == listOf(1, 2, 6, 3, 4, 5) }
+        waitFor("together ${order()}") { kept() == listOf(1, 3, 2, 6, 4, 5) || kept() == listOf(1, 2, 6, 3, 4, 5) }
         click(R.id.undo)
         assertEquals(listOf(2, 1, 3, 4, 5, 6), order())
     }
