@@ -21,3 +21,7 @@ You need JDK 17, Android SDK 36, NDK 27.1.12297006 and CMake 3.22.1.
     ./gradlew :pdf:assembleRelease
 
 PDFium comes from [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries). The script pins the version and checks each download.
+
+## License
+
+Teaspoon is free software under the [GNU General Public License, version 3](LICENSE). PDFium has its own [license](https://pdfium.googlesource.com/pdfium/+/refs/heads/main/LICENSE).
