@@ -2,7 +2,6 @@ package dev.mrwick.pdftools
 
 import android.app.Activity
 import android.app.ActivityManager
-import android.app.AlertDialog
 import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
@@ -31,6 +30,7 @@ import dev.mrwick.pdfium.isImage
 import dev.mrwick.pdfium.nameOf
 import dev.mrwick.pdfium.openImage
 import dev.mrwick.pdfium.openPdf
+import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.setScreen
 import java.io.File
@@ -429,11 +429,10 @@ class PagesActivity : Activity() {
             when {
                 !done -> tell(getString(R.string.cannot_save))
                 isFinishing || isDestroyed -> tell(getString(R.string.saved))
-                else -> AlertDialog.Builder(this).setTitle(R.string.saved)
-                    .setMessage(if (unlocked) getString(R.string.saved_unlocked, name) else name)
-                    .setPositiveButton(R.string.share) { _, _ -> share(to) }
-                    .setNegativeButton(R.string.done, null)
-                    .show()
+                else -> Ask(
+                    this, R.string.saved, if (unlocked) getString(R.string.saved_unlocked, name) else name,
+                    yes = R.string.share, no = R.string.done,
+                ) { share(to) }.show()
             }
             if (!isDestroyed) refresh()
         }
@@ -464,10 +463,7 @@ class PagesActivity : Activity() {
 
     private fun leave() {
         if (!changed || pages.all == lastSaved) return finish()
-        AlertDialog.Builder(this).setTitle(R.string.discard_title).setMessage(R.string.discard_text)
-            .setNegativeButton(Ui.string.cancel, null)
-            .setPositiveButton(R.string.discard) { _, _ -> finish() }
-            .show()
+        Ask(this, R.string.discard_title, getString(R.string.discard_text), yes = R.string.discard) { finish() }.show()
     }
 
     @Deprecated("The manifest turns off the new Back callback, so this runs on every version.")

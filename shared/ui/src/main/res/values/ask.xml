@@ -1,0 +1,4 @@
+<resources>
+    <dimen name="ask_margin">12dp</dimen>
+    <dimen name="ask_width">400dp</dimen>
+</resources>
