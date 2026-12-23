@@ -1,8 +1,9 @@
-package dev.mrwick.pdf
+package dev.mrwick.pdfium
 
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.mrwick.ui.R as Ui
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -30,7 +31,7 @@ class PagesViewTest {
     fun aPageThatFitsOnlyWithoutTheBarScrolls() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
-            val bar = instrumentation.targetContext.resources.getDimension(R.dimen.bar)
+            val bar = instrumentation.targetContext.resources.getDimension(Ui.dimen.bar)
             val view = PagesView(instrumentation.targetContext, 0, floatArrayOf(1000f, 2000f - bar / 2), 0f)
             view.layout(0, 0, 1000, 2000)
             val actions = view.createAccessibilityNodeInfo().actionList

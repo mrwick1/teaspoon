@@ -3,7 +3,7 @@ plugins { id("com.android.application") }
 android {
     namespace = "dev.mrwick.pdf"
     compileSdk = 36
-    ndkVersion = "27.1.12297006"
+    ndkVersion = "27.1.12297006" // Strips the native code. Without it, the download is bigger.
 
     defaultConfig {
         applicationId = "dev.mrwick.pdf"
@@ -13,8 +13,6 @@ android {
         versionName = "0.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-
-    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
 
     // One APK per phone type, so a sideloaded APK carries one copy of PDFium.
     splits { abi { isEnable = true; reset(); include("arm64-v8a", "armeabi-v7a", "x86_64") } }
@@ -30,5 +28,10 @@ android {
     }
 }
 
-// Test only. The app itself has no library dependencies.
-dependencies { androidTestImplementation("androidx.test.ext:junit:1.2.1"); androidTestImplementation("androidx.test:runner:1.6.2") }
+dependencies {
+    implementation(project(":shared:ui"))
+    implementation(project(":shared:pdfium"))
+    // Test only. The app itself has no library dependencies.
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+}

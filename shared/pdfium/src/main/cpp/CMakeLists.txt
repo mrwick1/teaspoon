@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(teaspoon C)
 
-set(PDFIUM ${CMAKE_SOURCE_DIR}/../../../pdfium/${ANDROID_ABI})
+set(PDFIUM ${CMAKE_SOURCE_DIR}/../../../prebuilt/${ANDROID_ABI})
 if(NOT EXISTS ${PDFIUM})
-    message(FATAL_ERROR "PDFium is missing. Run pdf/fetch-pdfium.sh first.")
+    message(FATAL_ERROR "PDFium is missing. Run shared/pdfium/fetch-pdfium.sh first.")
 endif()
 
 add_library(pdfium SHARED IMPORTED)

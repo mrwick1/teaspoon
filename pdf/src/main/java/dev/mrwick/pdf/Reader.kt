@@ -19,6 +19,11 @@ import android.widget.FrameLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
+import dev.mrwick.pdfium.Finder
+import dev.mrwick.pdfium.PagesView
+import dev.mrwick.pdfium.R as Pages
+import dev.mrwick.pdfium.disk
+import dev.mrwick.ui.R as Ui
 
 /** An open document: the pages, and the bar that you show and hide with a tap. */
 @SuppressLint("ViewConstructor")
@@ -58,11 +63,11 @@ class Reader(
         pages.onTap = { showBar(!barShown) }
         pages.onReadOn = { showBar(false) }
 
-        findViewById<TextView>(R.id.title).run {
+        findViewById<TextView>(Ui.id.title).run {
             text = name
             tooltipText = name // A long press shows a name that is too long for the bar.
         }
-        findViewById<View>(R.id.back).setOnClickListener { activity.finish() }
+        findViewById<View>(Ui.id.back).setOnClickListener { activity.finish() }
         findViewById<View>(R.id.search).setOnClickListener { openSearch() }
         findViewById<View>(R.id.more).setOnClickListener(::showMenu)
         findViewById<View>(R.id.search_close).setOnClickListener { closeSearch() }
@@ -161,7 +166,7 @@ class Reader(
 
     private fun showFound() {
         found.text = when {
-            finder.total > 0 -> resources.getString(R.string.page_short, finder.place, finder.total)
+            finder.total > 0 -> resources.getString(Pages.string.page_short, finder.place, finder.total)
             finder.running || query.text.isBlank() -> ""
             else -> resources.getString(R.string.no_match)
         }

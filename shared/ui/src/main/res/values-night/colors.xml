@@ -1,0 +1,7 @@
+<resources>
+    <color name="surface">#2A2C2F</color>
+    <color name="text">#E8EAED</color>
+    <color name="text_quiet">#A9AFB5</color>
+    <color name="steel">#5F666C</color>
+    <color name="background">#202124</color>
+</resources>

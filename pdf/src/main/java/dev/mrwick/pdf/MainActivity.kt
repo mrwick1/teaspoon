@@ -13,18 +13,27 @@ import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import dev.mrwick.pdfium.PagesView
+import dev.mrwick.pdfium.Pdfium
+import dev.mrwick.pdfium.R as Pages
+import dev.mrwick.pdfium.disk
+import dev.mrwick.pdfium.fingerprint
+import dev.mrwick.pdfium.seekable
+import dev.mrwick.ui.R as Ui
+import dev.mrwick.ui.Row
+import dev.mrwick.ui.StartScreen
+import dev.mrwick.ui.setScreen
 import java.io.IOException
 
 /** Shows the start screen, or a document if the intent has one. */
 class MainActivity : Activity() {
+    private var start: StartScreen? = null // Null if a document is on the screen.
     private var reader: Reader? = null
     private var key = "" // The fingerprint of the document in [reader].
     private val recents by lazy { Recents(this) }
@@ -101,7 +110,7 @@ class MainActivity : Activity() {
         val view = Reader(this, from.name, from.uri, from.key, from.file, locked, pages)
         reader = view
         key = from.key
-        setScreen(view, FrameLayout.LayoutParams(-1, -1))
+        setScreen(view)
         pages.requestFocus()
         disk.execute {
             try {
@@ -133,7 +142,7 @@ class MainActivity : Activity() {
             .setTitle(R.string.password_title)
             .setView(box)
             .setPositiveButton(R.string.unlock, null)
-            .setNegativeButton(R.string.cancel) { it, _ -> it.cancel() }
+            .setNegativeButton(Ui.string.cancel) { it, _ -> it.cancel() }
             .setOnCancelListener {
                 from.file.close()
                 finish()
@@ -159,72 +168,35 @@ class MainActivity : Activity() {
 
     private fun showStart(message: Int? = null) {
         if (isDestroyed) return
-        val screen = layoutInflater.inflate(R.layout.start, null)
-        if (message != null) screen.findViewById<TextView>(R.id.message).run {
-            setText(message)
-            visibility = View.VISIBLE
-        }
-        screen.findViewById<View>(R.id.open).setOnClickListener {
+        val screen = StartScreen(this, heading = R.string.recent, empty = R.string.empty, button = R.string.open_pdf)
+        if (message != null) screen.showMessage(message)
+        screen.button.setOnClickListener {
             startActivityForResult(
                 Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf"), 0
             )
         }
-        screen.findViewById<View>(R.id.clear).setOnClickListener {
+        screen.clear.setOnClickListener {
             AlertDialog.Builder(this).setTitle(R.string.clear_title).setMessage(R.string.clear_text)
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.clear) { _, _ -> recents.clear(); showRecents() }
+                .setNegativeButton(Ui.string.cancel, null)
+                .setPositiveButton(Ui.string.clear) { _, _ -> recents.clear(); showRecents() }
                 .show()
         }
-        screen.findViewById<View>(R.id.scroll).addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-            if (bottom - top != oldBottom - oldTop) showNewest()
-        }
-        setScreen(screen, FrameLayout.LayoutParams(-1, -1))
+        start = screen
+        setScreen(screen)
         showRecents()
     }
 
-    /** The newest file is at the bottom, near the thumb. */
-    private fun showNewest() {
-        val scroll = findViewById<ViewGroup>(R.id.scroll) ?: return
-        scroll.post { scroll.scrollTo(0, scroll.getChildAt(0).height) }
-    }
-
     private fun showRecents() {
-        val rows = findViewById<ViewGroup>(R.id.recents) ?: return // A document is on the screen.
-        val items = recents.all()
-        findViewById<View>(R.id.recent_header).visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.empty).visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
-        rows.removeAllViews()
-        for (item in items.asReversed()) {
-            val row = layoutInflater.inflate(R.layout.recent, rows, false)
-            row.findViewById<TextView>(R.id.name).text = item.name
-            row.tooltipText = item.name // A long press shows a name that is too long for the row.
+        start?.show(recents.all().map { item ->
             val page = recents.page(item.key) + 1
-            row.findViewById<TextView>(R.id.place).text = getString(R.string.page, page, item.pages)
-            row.findViewById<ImageView>(R.id.preview).run {
-                val picture = if (item.locked) null else BitmapFactory.decodeFile(recents.preview(item.key).path)
-                if (picture != null) setImageBitmap(picture)
-                else if (item.locked) {
-                    setImageResource(R.drawable.page_locked)
-                    contentDescription = getString(R.string.locked)
-                }
-            }
-            row.findViewById<ImageView>(R.id.spoon).setImageLevel(4700 + 5300 * page / item.pages)
-            row.setOnClickListener { openScreen(item.uri) }
-            rows.addView(row)
-            val remove = row.findViewById<View>(R.id.remove)
-            remove.contentDescription = getString(R.string.remove, item.name)
-            remove.setOnClickListener {
-                recents.remove(item.uri)
-                showRecents()
-            }
-        }
-    }
-
-    private fun setScreen(view: View, params: FrameLayout.LayoutParams) {
-        val root = FrameLayout(this)
-        root.fitsSystemWindows = true
-        root.addView(view, params)
-        setContentView(root)
+            Row(
+                item.name, getString(Pages.string.page, page, item.pages),
+                if (item.locked) null else BitmapFactory.decodeFile(recents.preview(item.key).path), item.locked,
+                page.toFloat() / item.pages,
+                open = { openScreen(item.uri) },
+                remove = { recents.remove(item.uri); showRecents() },
+            )
+        })
     }
 
     /** A document gets its own screen, so Back returns to the start screen. */
@@ -238,7 +210,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         showRecents()
-        showNewest()
+        start?.showNewest()
     }
 
     override fun onPause() {
@@ -252,7 +224,7 @@ class MainActivity : Activity() {
 
     private fun savePreview(pages: PagesView, moved: Boolean) {
         val picture = pages.preview(
-            resources.getDimensionPixelSize(R.dimen.preview_width), resources.getDimensionPixelSize(R.dimen.preview_height)
+            resources.getDimensionPixelSize(Ui.dimen.preview_width), resources.getDimensionPixelSize(Ui.dimen.preview_height)
         )
         if (picture == null && !moved) return // You left before the page was drawn. The old picture is still right.
         try {

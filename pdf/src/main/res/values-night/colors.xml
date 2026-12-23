@@ -1,8 +1,1 @@
-<resources>
-    <color name="brand_text">#FF8F87</color>
-    <color name="surface">#2A2C2F</color>
-    <color name="text">#E8EAED</color>
-    <color name="text_quiet">#A9AFB5</color>
-    <color name="steel">#5F666C</color>
-    <color name="behind_pages">#202124</color>
-</resources>
+<resources><color name="brand_text">#FF8F87</color></resources>

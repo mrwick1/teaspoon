@@ -1,10 +1,5 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="@dimen/bar"
-    android:background="@color/surface"
-    android:clickable="true"
-    android:elevation="3dp"
-    android:focusable="false">
+    style="@style/Bar">
 
     <LinearLayout
         android:id="@+id/title_row"
@@ -13,20 +8,7 @@
         android:gravity="center_vertical"
         android:paddingHorizontal="4dp">
 
-        <ImageButton android:id="@+id/back" style="@style/BarButton" android:contentDescription="@string/back" android:src="@drawable/back" />
-
-        <TextView
-            android:id="@+id/title"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="4dp"
-            android:layout_weight="1"
-            android:ellipsize="middle"
-            android:singleLine="true"
-            android:textColor="@color/text"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
+        <include layout="@layout/bar_title" />
         <ImageButton android:id="@+id/search" style="@style/BarButton" android:contentDescription="@string/search" android:src="@drawable/search" />
         <ImageButton android:id="@+id/more" style="@style/BarButton" android:contentDescription="@string/more" android:src="@drawable/more" />
     </LinearLayout>
@@ -43,6 +25,7 @@
 
         <EditText
             android:id="@+id/query"
+            style="@style/Body"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginHorizontal="4dp"
@@ -52,18 +35,15 @@
             android:imeOptions="actionSearch|flagNoExtractUi"
             android:importantForAutofill="no"
             android:inputType="text|textNoSuggestions"
-            android:textColor="@color/text"
-            android:textColorHint="@color/text_quiet"
-            android:textSize="16sp" />
+            android:textColorHint="@color/text_quiet" />
 
         <TextView
             android:id="@+id/found"
+            style="@style/Quiet"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:accessibilityLiveRegion="polite"
-            android:fontFeatureSettings="tnum"
-            android:textColor="@color/text_quiet"
-            android:textSize="14sp" />
+            android:fontFeatureSettings="tnum" />
 
         <ImageButton android:id="@+id/previous" style="@style/BarButton" android:contentDescription="@string/previous" android:src="@drawable/up" />
         <ImageButton android:id="@+id/next" style="@style/BarButton" android:contentDescription="@string/next" android:src="@drawable/down" />

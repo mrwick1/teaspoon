@@ -1,7 +1,8 @@
-package dev.mrwick.pdf
+package dev.mrwick.pdfium
 
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -25,6 +26,7 @@ import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.view.animation.DecelerateInterpolator
 import android.widget.EdgeEffect
 import android.widget.OverScroller
+import dev.mrwick.ui.R as Ui
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.round
@@ -77,7 +79,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
         private set
 
     /** Empty space above the first page, for the bar. */
-    private val topSpace = resources.getDimension(R.dimen.bar).toDouble()
+    private val topSpace = resources.getDimension(Ui.dimen.bar).toDouble()
 
     /** Runs when you tap the page. */
     var onTap = {}
@@ -125,7 +127,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
     }
 
     init {
-        setBackgroundColor(context.getColor(R.color.behind_pages))
+        setBackgroundColor(context.getColor(Ui.color.background))
         isFocusable = true
         isClickable = true
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
@@ -346,7 +348,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
     private fun reportDrawn() {
         if (reported) return
         reported = true
-        (context as? MainActivity)?.reportFullyDrawn() // Android logs the time to the first page.
+        (context as? Activity)?.reportFullyDrawn() // Android logs the time to the first page.
     }
 
     private fun drawEdges(canvas: Canvas) {
@@ -384,7 +386,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
             val pillWidth = textPaint.measureText(resources.getString(R.string.page_short, count, count)) + 28 * density
             val top = (topSpace + gap + pillTravel * (y / maxY).coerceIn(0.0, 1.0)).toFloat()
             pill.set(width - gap - pillWidth, top, width - gap, top + pillHeight)
-            pillPaint.color = context.getColor(R.color.brand)
+            pillPaint.color = context.getColor(Ui.color.brand)
             pillPaint.alpha = (pillPaint.alpha * pillAlpha).toInt()
             textPaint.alpha = (255 * pillAlpha).toInt()
             canvas.drawRoundRect(pill, pillHeight / 2, pillHeight / 2, pillPaint)
