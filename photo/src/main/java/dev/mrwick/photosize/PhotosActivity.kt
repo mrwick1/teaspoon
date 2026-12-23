@@ -7,6 +7,8 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import android.system.ErrnoException
+import android.system.OsConstants
 import android.text.Editable
 import android.text.InputType
 import android.text.SpannableStringBuilder
@@ -51,6 +53,7 @@ class PhotosActivity : Activity() {
         var size = 0L // 0 until the photo is on the screen.
         var picture: Bitmap? = null
         var broken = false
+        var full = false // It did not work, because the phone has no space.
 
         // For the size that you chose.
         var small: File? = null
@@ -146,10 +149,10 @@ class PhotosActivity : Activity() {
     private fun message(): CharSequence {
         if (allSaved) return savedMessage()
         val broken = items.count { it.broken }
-        val problem = if (broken > 0) resources.getQuantityString(R.plurals.broken, broken, broken) + " " else ""
+        val problem = if (items.any { it.full }) getString(R.string.full) + " " else if (broken > 0) resources.getQuantityString(R.plurals.broken, broken, broken) + " " else ""
         if (limit == 0L) return problem + getString(R.string.question)
         if (!finished) return getString(R.string.working)
-        val left = items.size - broken - ready.size
+        val left = items.count { it.small == null && !it.broken && !it.full }
         val tooSmall = if (left > 0) resources.getQuantityString(R.plurals.too_small, left, left, sizeText(limit)) + " " else ""
         return problem + tooSmall + when (ready.size) {
             0 -> ""
@@ -204,19 +207,23 @@ class PhotosActivity : Activity() {
         }
     }
 
+    private fun noSpace(error: Throwable) = generateSequence(error) { it.cause }.any { (it as? ErrnoException)?.errno == OsConstants.ENOSPC }
+
     /** Shows the photos. Each one appears when it is ready. */
     private fun load() = disk.execute {
         for (item in items) {
             if (isDestroyed) return@execute
             var name = nameOf(item.uri)
             var size = 0L
+            var full = false
             val picture = try {
                 withCopy(item) {
                     name = jpegName(name, dateOf(it))
                     size = it.length()
                     Photo(it).flat(WHOLE, 0, 40_000)
                 }
-            } catch (e: Exception) { // Not a photo, or its app cannot give it.
+            } catch (e: Exception) { // Not a photo, its app cannot give it, or no space.
+                full = noSpace(e)
                 null
             } catch (e: OutOfMemoryError) {
                 null
@@ -226,6 +233,7 @@ class PhotosActivity : Activity() {
                 item.size = size
                 item.picture = picture
                 item.broken = picture == null
+                item.full = full
                 if (!isDestroyed) refresh()
             }
         }
@@ -236,6 +244,7 @@ class PhotosActivity : Activity() {
         val mine = ++round
         for (item in items) {
             item.small = null
+            item.full = item.full && item.broken
             item.done = false
             item.saved = null
         }
@@ -248,9 +257,11 @@ class PhotosActivity : Activity() {
             items.forEachIndexed { i, item ->
                 if (mine != round) return@execute
                 val to = File(folder, "$i.jpg")
+                var full = false
                 val small = try {
                     withCopy(item) { shrink(it, to, size) }
                 } catch (e: Exception) { // Not a photo, or no space.
+                    full = noSpace(e)
                     false
                 } catch (e: OutOfMemoryError) {
                     false
@@ -258,6 +269,7 @@ class PhotosActivity : Activity() {
                 runOnUiThread {
                     if (mine != round) return@runOnUiThread
                     item.small = to.takeIf { small }
+                    item.full = item.full || full
                     item.done = true
                     refresh()
                 }

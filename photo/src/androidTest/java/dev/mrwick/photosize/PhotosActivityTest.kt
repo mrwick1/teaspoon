@@ -103,4 +103,21 @@ class PhotosActivityTest {
         assertTrue(main { screen.isFinishing })
         assertEquals(1, app.contentResolver.delete(item.uri, null, null))
     }
+
+    /** Without a date, each photo that comes from Android's photo picker has the same name. */
+    @Test
+    fun savesManyPhotosWithTheSameName() {
+        assumeFalse(needsFolder) // There you choose a folder in another app.
+        val photo = photo("same.jpg")
+        open(photo)
+        val saved = ArrayList<Uri>()
+        try {
+            repeat(MOST_PHOTOS) { saved += screen.savePhoto(photo, "same.jpg") }
+            assertEquals(MOST_PHOTOS, saved.map { nameOf(it) }.toSet().size)
+        } finally {
+            saved.forEach { app.contentResolver.delete(it, null, null) }
+        }
+    }
+
+    private fun nameOf(uri: Uri) = app.contentResolver.query(uri, arrayOf("_display_name"), null, null, null)!!.use { it.moveToFirst(); it.getString(0) }
 }
