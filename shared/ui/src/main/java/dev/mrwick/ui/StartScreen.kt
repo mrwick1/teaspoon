@@ -3,9 +3,11 @@ package dev.mrwick.ui
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Build
 import android.view.View
 import android.view.ViewGroup
@@ -17,6 +19,8 @@ import android.widget.LinearLayout
 import android.widget.Space
 import android.widget.TextView
 import java.io.File
+
+private const val PRIVACY_POLICY = "https://github.com/mrwick1/teaspoon/blob/main/docs/privacy.md"
 
 /** Fills the window with [view], but keeps it away from the system bars. */
 fun Activity.setScreen(view: View, params: FrameLayout.LayoutParams = FrameLayout.LayoutParams(-1, -1)) {
@@ -73,6 +77,7 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
         findViewById<TextView>(R.id.empty).setText(empty)
         this.button.setText(button)
         showBrand(resources.configuration)
+        for (link in listOf(R.id.privacy, R.id.privacy_small)) findViewById<View>(link).setOnClickListener { askPrivacy() }
         findViewById<View>(R.id.view).setOnClickListener {
             settings.edit().putBoolean("tiles", !settings.getBoolean("tiles", false)).apply()
             show(items)
@@ -103,11 +108,22 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
         findViewById<LinearLayout>(R.id.name_line).orientation = if (small) HORIZONTAL else VERTICAL
         val size = dp(if (small) 32 else 48)
         findViewById<View>(R.id.icon).layoutParams = LayoutParams(size, size)
-        findViewById<View>(R.id.app_name).layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+        findViewById<View>(R.id.app_name).layoutParams = LayoutParams(if (small) 0 else LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, if (small) 1f else 0f).apply {
             if (small) marginStart = dp(12) else topMargin = dp(12)
         }
         findViewById<View>(R.id.promise).visibility = if (small) GONE else VISIBLE
+        findViewById<View>(R.id.privacy).visibility = if (small) GONE else VISIBLE
+        findViewById<View>(R.id.privacy_small).visibility = if (small) VISIBLE else GONE
     }
+
+    /** A short version of the privacy policy. "Read all" opens the whole policy in the browser. */
+    private fun askPrivacy() = Ask(activity, R.string.privacy, activity.getString(R.string.privacy_text), R.string.privacy_read, R.string.privacy_close) {
+        try {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY)))
+        } catch (e: RuntimeException) { // No browser on the phone.
+            showMessage(R.string.privacy_cannot_open)
+        }
+    }.show()
 
     fun showMessage(text: Int) = findViewById<TextView>(R.id.message).run {
         setText(text)

@@ -27,6 +27,15 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:accessibilityHeading="true" />
+
+            <Button
+                android:id="@+id/privacy_small"
+                style="@style/TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="-12dp"
+                android:text="@string/privacy"
+                android:visibility="gone" />
         </LinearLayout>
 
         <TextView
@@ -36,6 +45,14 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:text="@string/promise" />
+
+        <Button
+            android:id="@+id/privacy"
+            style="@style/TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="-12dp"
+            android:text="@string/privacy" />
     </LinearLayout>
 
     <LinearLayout
