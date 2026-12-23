@@ -3,6 +3,9 @@ package dev.mrwick.pdftools
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.graphics.Rect
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.os.Bundle
@@ -16,6 +19,7 @@ import android.widget.GridView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import kotlin.random.Random
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,10 +32,14 @@ class PagesActivityTest {
     private val phone = InstrumentationRegistry.getInstrumentation()
     private var screen: Activity = start()
 
-    private fun start(): Activity {
+    private fun start(photo: Bitmap? = null): Activity {
         val file = File(phone.targetContext.cacheDir, "six.pdf")
         val pdf = PdfDocument()
-        for (i in 1..6) pdf.finishPage(pdf.startPage(PdfDocument.PageInfo.Builder(200, 300, i).create()))
+        for (i in 1..6) {
+            val page = pdf.startPage(PdfDocument.PageInfo.Builder(200, 300, i).create())
+            if (photo != null && i == 1) page.canvas.drawBitmap(photo, null, Rect(0, 0, 200, 200), null)
+            pdf.finishPage(page)
+        }
         file.outputStream().use(pdf::writeTo)
         val intent = Intent(phone.targetContext, PagesActivity::class.java).setData(Uri.fromFile(file)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return phone.startActivitySync(intent)
@@ -185,5 +193,36 @@ class PagesActivityTest {
         waitFor("again") { order() == listOf(1, 3, 4, 5, 6) }
         phone.runOnMainSync { assertEquals(1, (grid.getItemAtPosition(0) as Page).turns) }
         assertEquals("1 page selected", screen.findViewById<android.widget.TextView>(dev.mrwick.ui.R.id.title).text)
+    }
+
+    /** Saves with the [choice] on the card, and returns the new file. */
+    private fun save(choice: String): File {
+        val file = File(phone.targetContext.cacheDir, "new.pdf").apply { delete() }
+        val picker = IntentFilter(Intent.ACTION_CREATE_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); addDataType("application/pdf") }
+        val monitor = phone.addMonitor(picker, Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(Uri.fromFile(file))), true)
+        click(R.id.save)
+        assertTrue(node(choice).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        waitFor("choose") { node(choice).isChecked }
+        val yes = phone.uiAutomation.rootInActiveWindow.findAccessibilityNodeInfosByViewId("dev.mrwick.pdftools:id/ask_yes").single()
+        assertTrue(yes.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        node("Share")
+        phone.removeMonitor(monitor)
+        return file
+    }
+
+    @Test
+    fun savesASmallerPdf() {
+        screen.finish()
+        val random = Random(1)
+        val dots = IntArray(1000 * 1000) { random.nextInt() or (255 shl 24) }
+        screen = start(Bitmap.createBitmap(dots, 1000, 1000, Bitmap.Config.ARGB_8888))
+        waitFor("open") { order().size == 6 && grid.childCount == 6 }
+        val full = save("Full quality").length()
+        assertTrue("$full", full > 1_000_000)
+        assertTrue(node("Done").performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        waitFor("close") { phone.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText("Share")?.isEmpty() == true }
+        val small = save("Smallest").length()
+        assertTrue("$small", small in 1..full / 10)
+        node("It was ")
     }
 }
