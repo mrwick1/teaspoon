@@ -1,4 +1,4 @@
-package dev.mrwick.pdftools
+package dev.mrwick.pdfium
 
 import android.app.Activity
 import android.graphics.Bitmap
@@ -11,10 +11,6 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.os.ParcelFileDescriptor.MODE_READ_ONLY
 import android.webkit.MimeTypeMap
-import dev.mrwick.pdfium.Opened
-import dev.mrwick.pdfium.Pdfium
-import dev.mrwick.pdfium.disk
-import dev.mrwick.pdfium.nameOf
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
