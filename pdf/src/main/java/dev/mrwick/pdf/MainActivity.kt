@@ -3,6 +3,7 @@ package dev.mrwick.pdf
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
@@ -20,6 +21,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import java.io.IOException
 
 /** Shows the start screen, or a document if the intent has one. */
 class MainActivity : Activity() {
@@ -103,7 +105,7 @@ class MainActivity : Activity() {
         pages.requestFocus()
         disk.execute {
             try {
-                copy.use { recents.add(from.key, from.name, from.uri, pages.count, it) }
+                copy.use { recents.add(from.key, from.name, from.uri, pages.count, locked, it) }
             } catch (e: Exception) { // No space, or the file went away. The document is open, so carry on.
             }
         }
@@ -196,8 +198,16 @@ class MainActivity : Activity() {
             val row = layoutInflater.inflate(R.layout.recent, rows, false)
             row.findViewById<TextView>(R.id.name).text = item.name
             row.tooltipText = item.name // A long press shows a name that is too long for the row.
-            val page = recents.position(item.key).toInt() + 1
+            val page = recents.page(item.key) + 1
             row.findViewById<TextView>(R.id.place).text = getString(R.string.page, page, item.pages)
+            row.findViewById<ImageView>(R.id.preview).run {
+                val picture = if (item.locked) null else BitmapFactory.decodeFile(recents.preview(item.key).path)
+                if (picture != null) setImageBitmap(picture)
+                else if (item.locked) {
+                    setImageResource(R.drawable.page_locked)
+                    contentDescription = getString(R.string.locked)
+                }
+            }
             row.findViewById<ImageView>(R.id.spoon).setImageLevel(4700 + 5300 * page / item.pages)
             row.setOnClickListener { openScreen(item.uri) }
             rows.addView(row)
@@ -233,7 +243,22 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
-        reader?.let { recents.setPosition(key, it.pages.position) }
+        reader?.let {
+            val page = it.pages.currentPage()
+            if (!it.locked) savePreview(it.pages, page != recents.page(key))
+            recents.setPosition(key, it.pages.position, page)
+        }
+    }
+
+    private fun savePreview(pages: PagesView, moved: Boolean) {
+        val picture = pages.preview(
+            resources.getDimensionPixelSize(R.dimen.preview_width), resources.getDimensionPixelSize(R.dimen.preview_height)
+        )
+        if (picture == null && !moved) return // You left before the page was drawn. The old picture is still right.
+        try {
+            recents.setPreview(key, picture)
+        } catch (e: IOException) { // No space. The list shows an empty page.
+        }
     }
 
     @Deprecated("The manifest turns off the new Back callback, so this runs on every version.")

@@ -14,6 +14,7 @@
     <string name="password_title">This PDF is locked</string>
     <string name="password">Password</string>
     <string name="password_wrong">Wrong password</string>
+    <string name="locked">Locked</string>
     <string name="unlock">Unlock</string>
     <string name="page_short">%1$d / %2$d</string>
     <string name="page">Page %1$d of %2$d</string>

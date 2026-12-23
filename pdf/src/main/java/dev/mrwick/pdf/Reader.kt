@@ -28,7 +28,7 @@ class Reader(
     private val uri: Uri,
     private val key: String,
     private val file: ParcelFileDescriptor,
-    private val locked: Boolean,
+    val locked: Boolean,
     val pages: PagesView,
 ) : FrameLayout(activity) {
 
