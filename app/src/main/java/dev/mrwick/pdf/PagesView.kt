@@ -1,0 +1,466 @@
+package dev.mrwick.pdf
+
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import android.os.Build
+import android.os.Bundle
+import android.view.GestureDetector
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import android.view.animation.DecelerateInterpolator
+import android.widget.EdgeEffect
+import android.widget.OverScroller
+import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.round
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+private const val MAX_ZOOM = 8.0
+private const val TAP_ZOOM = 2.5
+private const val MAX_PAGE_PIXELS = 8_000_000.0 // 32 MB. A very long page would not fit in memory.
+
+/**
+ * Shows the pages of [doc] in one column, fitted to the width at zoom 1. Owns [doc].
+ *
+ * Each page near the screen has one bitmap at zoom 1. When that is too coarse, one more bitmap the
+ * size of the screen holds the sharp picture of what is visible.
+ */
+@SuppressLint("ViewConstructor")
+class PagesView(context: Context, private val doc: Long, private val sizes: FloatArray, private var start: Float) :
+    View(context) {
+
+    private val count = sizes.size / 2
+    private val density = resources.displayMetrics.density
+    private val gap = 8 * density
+
+    // Where things are. Pixels at zoom 1 in [tops], pixels at the current zoom in x and y.
+    private val tops = DoubleArray(count + 1)
+    var zoom = 1.0
+        private set
+    private var x = 0.0
+    private var y = 0.0
+
+    private class Sharp(val bitmap: Bitmap, var x: Double = 0.0, var y: Double = 0.0, var zoom: Double = 0.0)
+
+    private val bitmaps = HashMap<Int, Bitmap>()
+    private var sharp: Sharp? = null
+    private var spare: Sharp? = null
+    private var drawing = false // True while the PDFium thread works for this view.
+    private var closed = false
+
+    private val white = Paint().apply { color = Color.WHITE }
+    private val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.pill_text)
+        textSize = 14 * density * resources.configuration.fontScale
+        textAlign = Paint.Align.CENTER
+        fontFeatureSettings = "tnum"
+    }
+
+    private val scroller = OverScroller(context)
+    private var zoomAnimation: ValueAnimator? = null
+    private val topEdge = EdgeEffect(context)
+    private val bottomEdge = EdgeEffect(context)
+
+    private val pill = RectF()
+    private var pillAlpha = 0f
+    private var pillGrab = Float.NaN // Finger position inside the pill during a drag.
+    private var pillFade: ValueAnimator? = null
+    private val hidePill = Runnable {
+        pillFade = ValueAnimator.ofFloat(1f, 0f).setDuration(200).apply {
+            addUpdateListener { pillAlpha = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
+
+    init {
+        setBackgroundColor(context.getColor(R.color.behind_pages))
+        isFocusable = true
+        accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+
+    /** The page at the top of the screen, plus how far down that page the screen starts. */
+    var position: Float
+        get() {
+            if (width == 0) return start
+            val page = pageAt(y)
+            return page + ((y / zoom - tops[page]) / (tops[page + 1] - tops[page])).toFloat().coerceIn(0f, 0.999f)
+        }
+        private set(value) {
+            val page = value.toInt().coerceIn(0, count - 1)
+            y = (tops[page] + (value - page) * (tops[page + 1] - tops[page])) * zoom
+        }
+
+    fun close() {
+        closed = true
+        Pdfium.thread.execute { Pdfium.close(doc) }
+    }
+
+    // Layout
+
+    private fun pageHeight(page: Int): Double {
+        val ratio = sizes[page * 2 + 1].toDouble() / sizes[page * 2]
+        return maxOf(1.0, width * if (ratio.isFinite() && ratio > 0) ratio else 1.4)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
+        if (w == 0 || count == 0) return
+        val keep = if (oldW == 0) start else keptPosition
+        if (w != oldW) bitmaps.clear()
+        sharp = null
+        spare = null
+        for (page in 0 until count) tops[page + 1] = tops[page] + pageHeight(page) + gap
+        if (oldW != 0) x = x / oldW * w
+        position = keep
+        moveTo(x, y)
+    }
+
+    // The position from before a rotation. onSizeChanged runs after width has changed.
+    private var keptPosition = start
+
+    private val maxX get() = width * (zoom - 1)
+    private val contentHeight get() = (tops[count] - gap) * zoom
+    private val maxY get() = contentHeight - height
+
+    private fun moveTo(newX: Double, newY: Double) {
+        // Whole pixels keep the text sharp.
+        x = round(newX.coerceIn(0.0, maxX))
+        y = round(if (maxY <= 0) maxY / 2 else newY.coerceIn(0.0, maxY))
+        keptPosition = position
+        val description = resources.getString(R.string.page, currentPage() + 1, count)
+        if (description != contentDescription) contentDescription = description
+        invalidate()
+    }
+
+    private fun zoomTo(target: Double, focusX: Float, focusY: Float) {
+        val next = target.coerceIn(1.0, MAX_ZOOM)
+        val change = next / zoom
+        zoom = next
+        moveTo((x + focusX) * change - focusX, (y + focusY) * change - focusY)
+    }
+
+    private fun pageAt(contentY: Double): Int {
+        val found = tops.binarySearch(contentY / zoom)
+        return (if (found >= 0) found else -found - 2).coerceIn(0, count - 1)
+    }
+
+    private fun currentPage() = pageAt(y + height / 2.0)
+
+    /** Where [page] goes for a screen at [x], [y], in whole pixels. */
+    private fun place(page: Int, x: Double, y: Double, zoom: Double, out: Rect) {
+        val top = (tops[page] * zoom - y).roundToInt()
+        out.set((-x).roundToInt(), top, (width * zoom - x).roundToInt(), top + (pageHeight(page) * zoom).roundToInt())
+    }
+
+    // Drawing
+
+    private val spot = Rect()
+    private val sharpSpot = RectF()
+
+    override fun onDraw(canvas: Canvas) {
+        if (count == 0 || closed) return
+        for (page in pageAt(y)..pageAt(y + height)) {
+            place(page, x, y, zoom, spot)
+            val bitmap = bitmaps[page]
+            if (bitmap == null) canvas.drawRect(spot, white) else canvas.drawBitmap(bitmap, null, spot, smooth)
+        }
+        sharp?.let {
+            val scale = zoom / it.zoom
+            val left = (it.x * scale - x).toFloat()
+            val top = (it.y * scale - y).toFloat()
+            sharpSpot.set(left, top, left + (it.bitmap.width * scale).toFloat(), top + (it.bitmap.height * scale).toFloat())
+            canvas.drawBitmap(it.bitmap, null, sharpSpot, smooth)
+        }
+        drawPill(canvas)
+        drawEdges(canvas)
+        drawNext()
+    }
+
+    /** Starts the most useful piece of PDF drawing, if none is running. Each result calls onDraw again. */
+    private fun drawNext() {
+        if (drawing) return
+        val first = pageAt(y)
+        val last = pageAt(y + height)
+        bitmaps.keys.retainAll { it in first - 1..last + 1 }
+        val missing = (first..last).firstOrNull { it !in bitmaps }
+        if (missing != null) return drawPage(missing)
+        if (zoom > 1 || (first..last).any { bitmaps.getValue(it).width < width }) {
+            val done = sharp
+            if (done == null || done.x != x || done.y != y || done.zoom != zoom) {
+                if (!scaling.isInProgress && zoomAnimation?.isRunning != true) drawSharp(first, last)
+                return
+            }
+        } else {
+            sharp = null
+        }
+        intArrayOf(last + 1, first - 1).firstOrNull { it in 0 until count && it !in bitmaps }?.let(::drawPage)
+    }
+
+    private fun drawPage(page: Int) {
+        val fullHeight = pageHeight(page)
+        val scale = min(1.0, sqrt(MAX_PAGE_PIXELS / (width * fullHeight)))
+        val forWidth = width
+        val w = (width * scale).roundToInt().coerceAtLeast(1)
+        val h = (fullHeight * scale).roundToInt().coerceAtLeast(1)
+        onPdfiumThread({
+            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { Pdfium.render(doc, page, it, 0, 0, w, h) }
+        }) { if (width == forWidth) bitmaps[page] = it }
+    }
+
+    private fun drawSharp(first: Int, last: Int) {
+        val target = spare ?: Sharp(Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888))
+        spare = null
+        target.x = x
+        target.y = y
+        target.zoom = zoom
+        val spots = (first..last).map { page -> Rect().also { place(page, x, y, zoom, it) } }
+        onPdfiumThread({
+            target.bitmap.eraseColor(Color.TRANSPARENT)
+            spots.forEachIndexed { i, it ->
+                Pdfium.render(doc, first + i, target.bitmap, it.left, it.top, it.width(), it.height())
+            }
+        }) {
+            if (target.bitmap.width == width && target.bitmap.height == height) {
+                spare = sharp
+                sharp = target
+            }
+        }
+    }
+
+    private fun <T> onPdfiumThread(work: () -> T, done: (T) -> Unit) {
+        drawing = true
+        Pdfium.thread.execute {
+            val result = work()
+            post {
+                drawing = false
+                done(result)
+                reportDrawn()
+                invalidate()
+            }
+        }
+    }
+
+    private var reported = false
+
+    private fun reportDrawn() {
+        if (reported) return
+        reported = true
+        (context as? MainActivity)?.reportFullyDrawn() // Android logs the time to the first page.
+    }
+
+    private fun drawEdges(canvas: Canvas) {
+        var more = false
+        if (!topEdge.isFinished) {
+            topEdge.setSize(width, height)
+            more = topEdge.draw(canvas)
+        }
+        if (!bottomEdge.isFinished) {
+            val saved = canvas.save()
+            canvas.rotate(180f, width / 2f, height / 2f)
+            bottomEdge.setSize(width, height)
+            more = bottomEdge.draw(canvas) or more
+            canvas.restoreToCount(saved)
+        }
+        if (more) postInvalidateOnAnimation()
+    }
+
+    // The page number. It is also the handle for fast scrolling.
+
+    private fun showPill() {
+        if (count < 2 || maxY <= 0) return
+        pillFade?.cancel()
+        pillAlpha = 1f
+        removeCallbacks(hidePill)
+        if (pillGrab.isNaN()) postDelayed(hidePill, 1500)
+    }
+
+    private val pillHeight get() = maxOf(40 * density, textPaint.textSize * 2)
+    private val pillTravel get() = height - pillHeight - 2 * gap
+
+    private fun drawPill(canvas: Canvas) {
+        if (pillAlpha > 0) {
+            // Measured for the longest number, so the pill does not change width while it moves.
+            val pillWidth = textPaint.measureText(resources.getString(R.string.page_short, count, count)) + 28 * density
+            val top = (gap + pillTravel * (y / maxY).coerceIn(0.0, 1.0)).toFloat()
+            pill.set(width - gap - pillWidth, top, width - gap, top + pillHeight)
+            pillPaint.color = context.getColor(R.color.pill)
+            pillPaint.alpha = (pillPaint.alpha * pillAlpha).toInt()
+            textPaint.alpha = (255 * pillAlpha).toInt()
+            canvas.drawRoundRect(pill, pillHeight / 2, pillHeight / 2, pillPaint)
+            val text = resources.getString(R.string.page_short, currentPage() + 1, count)
+            canvas.drawText(text, pill.centerX(), pill.centerY() - (textPaint.ascent() + textPaint.descent()) / 2, textPaint)
+        } else {
+            pill.setEmpty()
+        }
+        if (Build.VERSION.SDK_INT >= 29) { // The Back gesture must not steal a drag on the pill.
+            systemGestureExclusionRects = if (pill.isEmpty) emptyList() else listOf(Rect().also(pill::roundOut))
+        }
+    }
+
+    private fun touchPill(event: MotionEvent): Boolean {
+        val slop = 8 * density
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (pill.isEmpty || event.x < pill.left - slop || event.y !in pill.top - slop..pill.bottom + slop) return false
+                stopMotion()
+                pillGrab = event.y - pill.top
+            }
+            MotionEvent.ACTION_MOVE -> if (!pillGrab.isNaN()) moveTo(x, (event.y - pillGrab - gap) / pillTravel * maxY)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (!pillGrab.isNaN()) {
+                pillGrab = Float.NaN
+                showPill()
+                return true
+            }
+        }
+        if (pillGrab.isNaN()) return false
+        showPill()
+        return true
+    }
+
+    // Touch
+
+    private var scaled = false // True if the second tap of a double tap became a zoom drag.
+
+    private val scaling = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        private var focusX = 0f
+        private var focusY = 0f
+
+        override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+            stopMotion()
+            scaled = true
+            focusX = detector.focusX
+            focusY = detector.focusY
+            return true
+        }
+
+        override fun onScale(detector: ScaleGestureDetector): Boolean {
+            x += focusX - detector.focusX
+            y += focusY - detector.focusY
+            focusX = detector.focusX
+            focusY = detector.focusY
+            zoomTo(zoom * detector.scaleFactor, focusX, focusY)
+            return true
+        }
+
+        override fun onScaleEnd(detector: ScaleGestureDetector) = invalidate()
+    })
+
+    private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(event: MotionEvent): Boolean {
+            stopMotion()
+            scaled = false
+            return true
+        }
+
+        override fun onScroll(from: MotionEvent?, to: MotionEvent, dx: Float, dy: Float): Boolean {
+            if (scaling.isInProgress) return true
+            val wanted = y + dy
+            moveTo(x + dx, wanted)
+            if (wanted < 0 && maxY > 0) topEdge.onPull(-dy / height, to.x / width)
+            if (wanted > maxY && maxY > 0) bottomEdge.onPull(dy / height, 1 - to.x / width)
+            showPill()
+            return true
+        }
+
+        override fun onFling(from: MotionEvent?, to: MotionEvent, vx: Float, vy: Float): Boolean {
+            if (scaled || maxY <= 0 && maxX <= 0) return true
+            val bottom = maxY.coerceAtLeast(y).toInt()
+            scroller.fling(x.toInt(), y.toInt(), -vx.toInt(), -vy.toInt(), 0, maxX.toInt(), min(0, y.toInt()), bottom)
+            postInvalidateOnAnimation()
+            return true
+        }
+
+        override fun onDoubleTapEvent(event: MotionEvent): Boolean {
+            if (event.actionMasked == MotionEvent.ACTION_UP && !scaled) {
+                animateZoom(if (zoom > 1.05) 1.0 else TAP_ZOOM, event.x, event.y)
+            }
+            return true
+        }
+    })
+
+    private fun animateZoom(target: Double, focusX: Float, focusY: Float) {
+        val from = zoom
+        zoomAnimation = ValueAnimator.ofFloat(0f, 1f).setDuration(220).apply {
+            interpolator = DecelerateInterpolator(1.5f)
+            addUpdateListener {
+                val done = it.animatedFraction
+                zoomTo(if (done == 1f) target else from + (target - from) * done, focusX, focusY)
+            }
+            start()
+        }
+    }
+
+    private fun stopMotion() {
+        scroller.forceFinished(true)
+        zoomAnimation?.cancel()
+    }
+
+    override fun computeScroll() {
+        if (!scroller.computeScrollOffset()) return
+        moveTo(scroller.currX.toDouble(), scroller.currY.toDouble())
+        val hit = if (maxY <= 0) null else if (scroller.currY <= 0) topEdge else if (scroller.currY >= maxY.toInt()) bottomEdge else null
+        if (hit != null && scroller.finalY == scroller.currY && abs(scroller.finalY - scroller.startY) > 0) {
+            hit.onAbsorb(scroller.currVelocity.toInt())
+            scroller.forceFinished(true)
+        }
+        showPill()
+        postInvalidateOnAnimation()
+    }
+
+    @SuppressLint("ClickableViewAccessibility") // Taps do nothing here, so there is no click to report.
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (touchPill(event)) return true
+        scaling.onTouchEvent(event)
+        gestures.onTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            topEdge.onRelease()
+            bottomEdge.onRelease()
+            invalidate()
+        }
+        return true
+    }
+
+    // Keyboard and screen reader
+
+    private fun scrollScreens(screens: Double): Boolean {
+        stopMotion()
+        val before = y
+        moveTo(x, y + height * screens)
+        showPill()
+        return y != before
+    }
+
+    override fun onKeyDown(code: Int, event: KeyEvent) = when (code) {
+        KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_SPACE -> scrollScreens(0.9)
+        KeyEvent.KEYCODE_PAGE_UP -> scrollScreens(-0.9)
+        KeyEvent.KEYCODE_DPAD_DOWN -> scrollScreens(0.1)
+        KeyEvent.KEYCODE_DPAD_UP -> scrollScreens(-0.1)
+        else -> super.onKeyDown(code, event)
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.isScrollable = maxY > 0
+        if (y < maxY) info.addAction(AccessibilityAction.ACTION_SCROLL_FORWARD)
+        if (y > 0) info.addAction(AccessibilityAction.ACTION_SCROLL_BACKWARD)
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: Bundle?) = when (action) {
+        AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> scrollScreens(0.9)
+        AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> scrollScreens(-0.9)
+        else -> super.performAccessibilityAction(action, arguments)
+    }
+}

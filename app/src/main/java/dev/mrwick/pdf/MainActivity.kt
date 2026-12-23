@@ -2,29 +2,70 @@ package dev.mrwick.pdf
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
-import android.widget.AbsListView
-import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.ListView
-import android.widget.Toast
-import java.util.concurrent.Executors
-import kotlin.math.roundToInt
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 
+/** Shows the start screen, or a document if the intent has one. */
 class MainActivity : Activity() {
-    private val worker = Executors.newSingleThreadExecutor()
-    private var doc = 0L // Only the worker thread touches this.
+    private var pages: PagesView? = null
+    private var key = "" // The fingerprint of the document in [pages].
+    private val positions by lazy { getSharedPreferences("positions", MODE_PRIVATE) }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        val uri = intent.data
-        if (uri != null) return show(uri)
+        val uri = intent.data ?: return showStart()
+        val spinner = ProgressBar(this)
+        spinner.visibility = View.INVISIBLE
+        spinner.postDelayed({ spinner.visibility = View.VISIBLE }, 300) // No flash on a fast open.
+        setScreen(spinner, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        Pdfium.thread.execute { load(uri) }
+    }
+
+    private fun load(uri: Uri) {
+        var key = ""
+        val doc = try {
+            contentResolver.openFileDescriptor(uri, "r")?.let {
+                val file = seekable(it, cacheDir)
+                key = fingerprint(file)
+                Pdfium.open(file.detachFd())
+            } ?: 0L
+        } catch (e: Exception) { // The app that owns the file can throw anything.
+            0L
+        }
+        if (Pdfium.isError(doc)) return runOnUiThread { showStart(R.string.cannot_open) }
+        val sizes = Pdfium.pageSizes(doc)
+        val start = positions.getFloat(key, 0f)
+        runOnUiThread {
+            if (isDestroyed) return@runOnUiThread Pdfium.thread.execute { Pdfium.close(doc) }
+            val view = PagesView(this, doc, sizes, start)
+            pages = view
+            this.key = key
+            setScreen(view, FrameLayout.LayoutParams(-1, -1))
+            view.requestFocus()
+        }
+    }
+
+    private fun showStart(message: Int? = null) {
+        val column = LinearLayout(this)
+        column.orientation = LinearLayout.VERTICAL
+        column.gravity = Gravity.CENTER
+        val space = (24 * resources.displayMetrics.density).toInt()
+        column.setPadding(space, space, space, space)
+        if (message != null) {
+            val text = TextView(this)
+            text.setText(message)
+            text.textSize = 16f
+            text.gravity = Gravity.CENTER
+            text.setPadding(0, 0, 0, space)
+            column.addView(text)
+        }
         val button = Button(this)
         button.setText(R.string.open_pdf)
         button.setOnClickListener {
@@ -32,66 +73,30 @@ class MainActivity : Activity() {
                 Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf"), 0
             )
         }
+        column.addView(button, LinearLayout.LayoutParams(-2, -2))
+        setScreen(column, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private fun setScreen(view: View, params: FrameLayout.LayoutParams) {
         val root = FrameLayout(this)
         root.fitsSystemWindows = true
-        root.addView(button, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER))
+        root.addView(view, params)
         setContentView(root)
     }
 
+    /** A document gets its own screen, so Back returns to the start screen. */
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
-        data?.data?.let(::show)
+        val uri = data?.data ?: return
+        startActivity(Intent(this, javaClass).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
 
-    private fun show(uri: Uri) = worker.execute {
-        val opened = try {
-            contentResolver.openFileDescriptor(uri, "r")?.let { Pdfium.open(it.detachFd()) } ?: 0L
-        } catch (e: Exception) { // The app that owns the file can throw anything.
-            0L
-        }
-        if (Pdfium.isError(opened)) {
-            runOnUiThread { Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_LONG).show() }
-            return@execute
-        }
-        if (doc != 0L) Pdfium.close(doc)
-        doc = opened
-        val sizes = Pdfium.pageSizes(opened)
-        runOnUiThread {
-            val list = ListView(this)
-            list.fitsSystemWindows = true
-            list.adapter = Pages(sizes)
-            setContentView(list)
-        }
+    override fun onPause() {
+        super.onPause()
+        pages?.let { positions.edit().putFloat(key, it.position).apply() }
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        worker.execute { if (doc != 0L) Pdfium.close(doc) }
-        worker.shutdown()
-    }
-
-    private inner class Pages(val sizes: FloatArray) : BaseAdapter() {
-        override fun getCount() = sizes.size / 2
-        override fun getItem(index: Int) = index
-        override fun getItemId(index: Int) = index.toLong()
-
-        override fun getView(index: Int, old: View?, parent: ViewGroup): View {
-            val view = old as ImageView? ?: ImageView(this@MainActivity)
-            val width = parent.width - parent.paddingLeft - parent.paddingRight
-            val height = (width * sizes[index * 2 + 1] / sizes[index * 2]).roundToInt().coerceAtLeast(1)
-            view.layoutParams = AbsListView.LayoutParams(width, height)
-            view.setImageBitmap(null)
-            view.contentDescription = getString(R.string.page, index + 1, count)
-            view.tag = index
-            worker.execute {
-                if (view.tag != index) return@execute // Scrolled away before its turn.
-                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                Pdfium.render(doc, index, bitmap)
-                runOnUiThread {
-                    if (view.tag == index) view.setImageBitmap(bitmap)
-                    reportFullyDrawn() // Android logs the time to the first page once.
-                }
-            }
-            return view
-        }
+        pages?.close()
     }
 }
