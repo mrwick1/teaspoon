@@ -17,6 +17,7 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.math.min
 
 /** Something that you can put on a page, in its own units. */
@@ -126,6 +127,47 @@ class Signature(val bytes: ByteArray) : Thing() {
     }
 }
 
+/** Marker over some text. The [boxes] start at 0, 0, and one unit is a point. */
+class Highlight(val boxes: List<RectF>) : Thing() {
+    private val paint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY) } // The text stays black.
+    override val width = boxes.maxOf { it.right }
+    override val height = boxes.maxOf { it.bottom }
+
+    override fun onDraw(canvas: Canvas, color: Int) {
+        paint.color = color
+        boxes.forEach { canvas.drawRect(it, paint) }
+    }
+
+    companion object {
+        /** [boxes] are in points from the top left corner of the page. */
+        fun on(boxes: List<RectF>, color: Int): Mark {
+            val all = RectF(boxes[0]).apply { boxes.forEach(::union) }
+            val thing = Highlight(boxes.map { RectF(it).apply { offset(-all.left, -all.top) } })
+            return Mark(thing, all.centerX(), all.centerY(), 1f, 0, color)
+        }
+    }
+}
+
+/** Makes one box of the [words] that are next to each other on a line. */
+fun joined(words: List<RectF>): List<RectF> {
+    val lines = ArrayList<RectF>()
+    for (word in words) {
+        val last = lines.lastOrNull()
+        val high = min(last?.height() ?: 0f, word.height())
+        if (last != null && min(last.bottom, word.bottom) - max(last.top, word.top) > high / 2 && word.left - last.right < 2 * high && last.left - word.right < 2 * high) last.union(word)
+        else lines += RectF(word)
+    }
+    // Lines that touch would get a dark stripe between them, because the marker goes over it twice.
+    for ((above, below) in lines.zipWithNext()) {
+        val over = above.bottom - below.top
+        if (over > 0 && over < min(above.height(), below.height()) / 2 && above.left < below.right && below.left < above.right) {
+            above.bottom -= over / 2
+            below.top = above.bottom
+        }
+    }
+    return lines
+}
+
 /** Adds a line through the [points] without sharp corners. A tap is a dot. */
 fun Path.addLine(points: FloatArray) {
     moveTo(points[0], points[1])
@@ -164,14 +206,19 @@ fun marksToBytes(pages: List<Page>): ByteArray {
         writeInt(things.size)
         for (thing in things) when (thing) {
             is Words -> {
-                writeBoolean(true)
+                writeByte(0)
                 writeUTF(thing.text)
                 writeFloat(thing.wrap)
             }
             is Signature -> {
-                writeBoolean(false)
+                writeByte(1)
                 writeInt(thing.bytes.size)
                 write(thing.bytes)
+            }
+            is Highlight -> {
+                writeByte(2)
+                writeInt(thing.boxes.size)
+                for (box in thing.boxes) listOf(box.left, box.top, box.right, box.bottom).forEach(::writeFloat)
             }
         }
         for (page in pages) for (mark in page.marks) {
@@ -184,7 +231,13 @@ fun marksToBytes(pages: List<Page>): ByteArray {
 
 /** Puts the marks back on their pages. */
 fun marksFromBytes(bytes: ByteArray, pages: List<Page>): List<Page> = DataInputStream(ByteArrayInputStream(bytes)).run {
-    val things = List(readInt()) { if (readBoolean()) Words(readUTF(), readFloat()) else Signature(ByteArray(readInt()).also(::readFully)) }
+    val things = List(readInt()) {
+        when (readByte().toInt()) {
+            0 -> Words(readUTF(), readFloat())
+            1 -> Signature(ByteArray(readInt()).also(::readFully))
+            else -> Highlight(List(readInt()) { RectF(readFloat(), readFloat(), readFloat(), readFloat()) })
+        }
+    }
     val marks = HashMap<Int, List<Mark>>()
     while (available() > 0) {
         val id = readInt()

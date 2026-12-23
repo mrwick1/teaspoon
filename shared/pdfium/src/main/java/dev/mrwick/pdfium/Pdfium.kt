@@ -60,6 +60,12 @@ object Pdfium {
      */
     external fun text(doc: Long, index: Int): Array<Any>?
 
+    /**
+     * The words of page [index], in the order of the file, with 4 numbers for each: left, top, right and bottom from 0 to 1
+     * across the page. Returns null if the page has no text.
+     */
+    external fun words(doc: Long, index: Int): FloatArray?
+
     /** Writes the document to [fd] with no password. Does not close [fd]. */
     external fun saveUnlocked(doc: Long, fd: Int): Boolean
 
@@ -74,13 +80,16 @@ object Pdfium {
      * [marks] is a document with things to draw on top, or 0. Its page [marked]\[i] goes on page number i before
      * the turn, with the same top left corner. -1 means nothing.
      *
+     * [lights] are highlights, as other PDF apps make them. Each one is the page number i, red, green and blue from 0 to
+     * 255, the count of its boxes, and then left, top, right and bottom of each box from 0 to 1 across the page before the turn.
+     *
      * The answers from [fill] are in the new PDF. Without a [base] they are only a picture.
      *
      * [fd] must be open to read and write, and empty. It can hold half a PDF if this returns false.
      */
     external fun save(
         fd: Int, base: Int, docs: LongArray, sources: IntArray, pages: IntArray, turns: IntArray,
-        marks: Long = 0, marked: IntArray = IntArray(pages.size) { -1 },
+        marks: Long = 0, marked: IntArray = IntArray(pages.size) { -1 }, lights: FloatArray = FloatArray(0),
     ): Boolean
 
     /**

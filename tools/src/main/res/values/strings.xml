@@ -2,7 +2,7 @@
     <string name="app_name">Teaspoon PDF Tools</string>
     <string name="short_name">PDF Tools</string>
     <string name="choose">Choose files</string>
-    <string name="empty">Combine PDFs and photos, move and delete pages, fill in a form, or write and sign on a page. The PDFs you save show up here.</string>
+    <string name="empty">Combine PDFs and photos, move and delete pages, fill in a form, or write, sign and highlight on a page. The PDFs you save show up here.</string>
     <string name="saved_heading">Saved</string>
     <string name="clear_title">Clear this list?</string>
     <string name="clear_text">This empties the list. It does not delete the PDFs that you saved.</string>
@@ -51,7 +51,7 @@
     <string name="discard_text">Your changes are not in a file yet.</string>
     <string name="discard">Leave</string>
 
-    <string name="edit">Write or sign</string>
+    <string name="edit">Edit page</string>
     <string name="cannot_edit">You can\'t write on this page. It is damaged.</string>
     <string name="page_of">Page %1$d of %2$d</string>
     <string name="page_before">Page before</string>
@@ -73,6 +73,15 @@
     <string name="text_title">Write on the page</string>
     <string name="text_hint">Your text</string>
     <string name="put">Add</string>
+    <string name="highlight">Highlight</string>
+    <string name="highlighted">Highlighted</string>
+    <string name="highlight_help">Move your finger over the text. Two fingers move the page.</string>
+    <string name="highlight_scan">This page is a picture. Draw a box over the part to highlight.</string>
+    <string name="highlight_change">Choose another color, or delete the highlight.</string>
+    <string name="highlight_stop">Stop</string>
+    <string name="yellow">Yellow</string>
+    <string name="green">Green</string>
+    <string name="pink">Pink</string>
     <string name="change">Change</string>
     <string name="black">Black</string>
     <string name="blue">Blue</string>

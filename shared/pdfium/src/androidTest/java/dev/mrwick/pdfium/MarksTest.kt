@@ -58,10 +58,10 @@ class MarksTest {
         return open(file)
     }
 
-    private fun save(page: Long, marks: Long, base: Int, turns: Int = 0): Long {
+    private fun save(page: Long, marks: Long, base: Int, turns: Int = 0, lights: FloatArray = FloatArray(0)): Long {
         val out = File(folder, "out.pdf")
         ParcelFileDescriptor.open(out, MODE_CREATE or MODE_TRUNCATE or MODE_READ_WRITE).use {
-            assertTrue(Pdfium.save(it.fd, base, longArrayOf(page), intArrayOf(0), intArrayOf(0), intArrayOf(turns), marks, intArrayOf(0)))
+            assertTrue(Pdfium.save(it.fd, base, longArrayOf(page), intArrayOf(0), intArrayOf(0), intArrayOf(turns), marks, intArrayOf(if (marks == 0L) -1 else 0), lights))
         }
         return open(out)
     }
@@ -84,12 +84,13 @@ class MarksTest {
         assertTrue("$what $red", box.zip(red).all { (a, b) -> abs(a - b) <= 1 })
     }
 
+    private val kinds = listOf(
+        "/MediaBox[0 0 300 200]", "/MediaBox[-50 70 250 270]", "/MediaBox[0 0 900 900]/CropBox[100 100 400 300]",
+        "/MediaBox[0 0 200 300]/Rotate 90", "/MediaBox[0 0 300 200]/Rotate 180", "/MediaBox[0 0 900 900]/CropBox[50 60 250 360]/Rotate 270",
+    )
+
     @Test
     fun goesToTheSamePlaceOnEveryKindOfPage() {
-        val kinds = listOf(
-            "/MediaBox[0 0 300 200]", "/MediaBox[-50 70 250 270]", "/MediaBox[0 0 900 900]/CropBox[100 100 400 300]",
-            "/MediaBox[0 0 200 300]/Rotate 90", "/MediaBox[0 0 300 200]/Rotate 180", "/MediaBox[0 0 900 900]/CropBox[50 60 250 360]/Rotate 270",
-        )
         for (kind in kinds) for (base in listOf(0, -1)) {
             val page = page(kind)
             val marks = marks(300, 200)
@@ -126,5 +127,53 @@ class MarksTest {
             assertTrue("$word $size", size < 40_000)
             listOf(page, marks, out).forEach(Pdfium::close)
         }
+    }
+
+    /** Two boxes: 20 to 40 across and 10 to 30 down, and 60 to 100 across and 40 to 50 down. */
+    private val lights = floatArrayOf(0f, 255f, 0f, 0f, 2f, 20 / 300f, 10 / 200f, 40 / 300f, 30 / 200f, 60 / 300f, 40 / 200f, 100 / 300f, 50 / 200f)
+
+    @Test
+    fun highlightsTheSamePlaceOnEveryKindOfPage() {
+        for (kind in kinds) for (base in listOf(0, -1)) {
+            val page = page(kind)
+            val out = save(page, 0, base, lights = lights)
+            assertRed("$kind $base", listOf(20, 10, 100, 50), out)
+            listOf(page, out).forEach(Pdfium::close)
+        }
+        val page = page(kinds[0])
+        val out = save(page, 0, 0, turns = 1, lights = lights)
+        assertRed("turned", listOf(150, 20, 190, 100), out)
+        listOf(page, out).forEach(Pdfium::close)
+    }
+
+    /** Other apps can change it, and an app that only shows the picture of a highlight sees one too. */
+    @Test
+    fun aHighlightIsARealOneAndTheTextStaysBlack() {
+        val text = marks(300, 200, "MMMM")
+        val word = Pdfium.words(text, 0)!!
+        assertEquals(4, word.size)
+        val out = save(text, 0, 0, lights = floatArrayOf(0f, 255f, 0f, 0f, 1f) + word)
+        val file = File(folder, "out.pdf").readText(Charsets.ISO_8859_1)
+        for (part in listOf("/Highlight", "/QuadPoints", "/Multiply")) assertTrue(part, part in file)
+        val picture = Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888)
+        assertTrue(Pdfium.render(out, 0, picture, 0, 0, 300, 200))
+        var dark = 0
+        for (y in 45 until 65) for (x in 20 until 70) if (Color.red(picture.getPixel(x, y)) < 60) dark++
+        assertTrue("$dark", dark > 30)
+        listOf(text, out).forEach(Pdfium::close)
+    }
+
+    @Test
+    fun findsTheWords() {
+        val doc = marks(300, 200, "two words 你好")
+        val words = Pdfium.words(doc, 0)!!.asList().chunked(4)
+        assertEquals("$words", 4, words.size) // Chinese has no spaces, so each letter counts.
+        for ((a, b) in words.zipWithNext()) assertTrue("$words", a[2] <= b[0] + 0.001f)
+        assertEquals(20 / 300f, words[0][0], 0.01f)
+        for (word in words) assertTrue("$words", 60 / 200f in word[1]..word[3])
+        Pdfium.close(doc)
+        val empty = page("/MediaBox[0 0 300 200]")
+        assertEquals(null, Pdfium.words(empty, 0))
+        Pdfium.close(empty)
     }
 }

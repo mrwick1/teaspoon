@@ -512,6 +512,53 @@ done:
     return result;
 }
 
+// Scripts such as Chinese and Thai put no spaces between words, so each of their letters counts as a word.
+static int no_spaces(unsigned int c) {
+    return (c >= 0x0E00 && c < 0x0F00) || (c >= 0x1000 && c < 0x10A0) || (c >= 0x1780 && c < 0x1800) || (c >= 0x2E80 && c < 0xAC00) || (c >= 0xF900 && c < 0xFB00) ||
+           (c >= 0xFF00 && c < 0xFFF0) || (c >= 0x20000 && c < 0x40000);
+}
+
+JNIEXPORT jfloatArray JNICALL Java_dev_mrwick_pdfium_Pdfium_words(JNIEnv *env, jobject self, jlong doc, jint index) {
+    (void) self;
+    const int grid = 1000000;
+    jfloatArray result = NULL;
+    FPDF_PAGE page = fresh_page((Doc *) (intptr_t) doc, index);
+    FPDF_TEXTPAGE text = page ? FPDFText_LoadPage(page) : NULL;
+    int count = text ? FPDFText_CountChars(text) : 0, used = 0;
+    if (count < 0) count = 0;
+    jfloat *boxes = malloc(sizeof(jfloat) * ((size_t) count * 4 + 4));
+    FS_RECTF word = {0, 0, 0, 0};
+    for (int i = 0; boxes && i <= count; i++) {
+        unsigned int c = i < count ? FPDFText_GetUnicode(text, i) : ' ';
+        FS_RECTF box = {0, 0, 0, 0};
+        int space = c <= ' ' || c == 0xA0 || c == 0xFFFE;
+        if (!space && (FPDFText_IsGenerated(text, i) == 1 || !FPDFText_GetLooseCharBox(text, i, &box) || empty(box))) continue;
+        if ((space || no_spaces(c)) && !empty(word)) {
+            int x1, y1, x2, y2;
+            // This also applies the rotation and the crop of the page.
+            FPDF_PageToDevice(page, 0, 0, grid, grid, 0, word.left, word.top, &x1, &y1);
+            FPDF_PageToDevice(page, 0, 0, grid, grid, 0, word.right, word.bottom, &x2, &y2);
+            boxes[used++] = (jfloat) (x1 < x2 ? x1 : x2) / grid;
+            boxes[used++] = (jfloat) (y1 < y2 ? y1 : y2) / grid;
+            boxes[used++] = (jfloat) (x1 < x2 ? x2 : x1) / grid;
+            boxes[used++] = (jfloat) (y1 < y2 ? y2 : y1) / grid;
+            word = (FS_RECTF) {0, 0, 0, 0};
+        }
+        if (space) continue;
+        if (empty(word)) word = box;
+        if (box.left < word.left) word.left = box.left;
+        if (box.right > word.right) word.right = box.right;
+        if (box.top > word.top) word.top = box.top;
+        if (box.bottom < word.bottom) word.bottom = box.bottom;
+    }
+    if (used) result = (*env)->NewFloatArray(env, used);
+    if (result) (*env)->SetFloatArrayRegion(env, result, 0, used, boxes);
+    free(boxes);
+    if (text) FPDFText_ClosePage(text);
+    if (page) FPDF_ClosePage(page);
+    return result;
+}
+
 typedef struct {
     FPDF_FILEWRITE base;
     int fd;
@@ -558,6 +605,40 @@ static int stamp(FPDF_DOCUMENT out, FPDF_PAGE page, FPDF_DOCUMENT marks, int ind
     return ok;
 }
 
+// Adds a highlight as other PDF apps do, so that they can also change or remove it. [light] is as in Pdfium.kt.
+static int highlight(FPDF_PAGE page, const jfloat *light) {
+    const int grid = 1000000;
+    FPDF_ANNOTATION note = FPDFPage_CreateAnnot(page, FPDF_ANNOT_HIGHLIGHT);
+    FS_RECTF all = {0, 0, 0, 0};
+    int ok = note && FPDFAnnot_SetFlags(note, FPDF_ANNOT_FLAG_PRINT) &&
+             FPDFAnnot_SetColor(note, FPDFANNOT_COLORTYPE_Color, (unsigned) light[1], (unsigned) light[2], (unsigned) light[3], 255);
+    for (int i = 0; ok && i < (int) light[4]; i++) {
+        const jfloat *box = light + 5 + i * 4;
+        double x[4], y[4];
+        for (int c = 0; c < 4; c++) { // Top left, top right, bottom left and bottom right.
+            FPDF_DeviceToPage(page, 0, 0, grid, grid, 0, (int) lroundf(box[c % 2 * 2] * grid), (int) lroundf(box[c / 2 * 2 + 1] * grid), &x[c], &y[c]);
+            if ((!i && !c) || x[c] < all.left) all.left = (float) x[c];
+            if ((!i && !c) || x[c] > all.right) all.right = (float) x[c];
+            if ((!i && !c) || y[c] < all.bottom) all.bottom = (float) y[c];
+            if ((!i && !c) || y[c] > all.top) all.top = (float) y[c];
+        }
+        FS_QUADPOINTSF points = {(float) x[0], (float) y[0], (float) x[1], (float) y[1], (float) x[2], (float) y[2], (float) x[3], (float) y[3]};
+        ok = FPDFAnnot_AppendAttachmentPoints(note, &points);
+    }
+    ok = ok && FPDFAnnot_SetRect(note, &all);
+    if (note) FPDFPage_CloseAnnot(note);
+    return ok;
+}
+
+// Some readers show only highlights that have a picture. PDFium makes one when it draws the page, so draw it next to a tiny bitmap.
+static int add_pictures(FPDF_PAGE page) {
+    FPDF_BITMAP tiny = FPDFBitmap_Create(1, 1, 0);
+    if (!tiny) return 0;
+    FPDF_RenderPageBitmap(tiny, page, 2, 2, 1, 1, 0, FPDF_ANNOT);
+    FPDFBitmap_Destroy(tiny);
+    return 1;
+}
+
 // Makes the boxes of a form a part of the page. A copied page is no form, and many readers do not show loose boxes.
 static int flatten(FPDF_DOCUMENT out, int index) {
     FPDF_PAGE page = FPDF_LoadPage(out, index);
@@ -575,7 +656,7 @@ static int flatten(FPDF_DOCUMENT out, int index) {
 
 // Puts the pages into one document, in the order of the arrays. [place] has room for [count] numbers.
 static int build(FPDF_DOCUMENT out, Doc **docs, int doc_count, int base, const jint *sources, const jint *pages,
-                 const jint *turns, FPDF_DOCUMENT marks, const jint *marked, int count, int *place, int *wanted, int *moved, int *copied) {
+                 const jint *turns, FPDF_DOCUMENT marks, const jint *marked, const jfloat *lights, const jfloat *lights_end, int count, int *place, int *wanted, int *moved, int *copied) {
     int end = FPDF_GetPageCount(out);
     for (int i = 0; i < count; i++) if (sources[i] == base) place[i] = pages[i];
     // One import for each document. Page by page, each page would get its own copy of a shared font.
@@ -595,6 +676,16 @@ static int build(FPDF_DOCUMENT out, Doc **docs, int doc_count, int base, const j
     for (int i = 0; i < count; i++) *moved |= place[i] != i;
     if (*moved && !FPDF_MovePages(out, place, (unsigned long) count, 0)) return 0;
     for (int i = 0; i < count; i++) if (sources[i] != base && !flatten(out, i)) return 0;
+    // Before the turns, because the places are from before them.
+    for (const jfloat *at = lights; at < lights_end;) {
+        int i = (int) *at, ok = 1;
+        FPDF_PAGE page = FPDF_LoadPage(out, i);
+        if (!page) return 0;
+        for (; at < lights_end && (int) *at == i; at += 5 + (int) at[4] * 4) ok = ok && highlight(page, at);
+        ok = ok && add_pictures(page);
+        FPDF_ClosePage(page);
+        if (!ok) return 0;
+    }
     for (int i = 0; i < count; i++) if (turns[i] || marked[i] >= 0) {
         FPDF_PAGE page = FPDF_LoadPage(out, i);
         if (!page) return 0;
@@ -657,7 +748,7 @@ static int hide_xfa(int fd) {
 
 JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdfium_Pdfium_save(JNIEnv *env, jobject self, jint fd, jint base, jlongArray docs,
                                                                jintArray sources, jintArray pages, jintArray turns, jlong marks,
-                                                               jintArray marked) {
+                                                               jintArray marked, jfloatArray lights) {
     (void) self;
     int count = (*env)->GetArrayLength(env, pages), doc_count = (*env)->GetArrayLength(env, docs);
     jlong *handles = (*env)->GetLongArrayElements(env, docs, NULL);
@@ -665,11 +756,13 @@ JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdfium_Pdfium_save(JNIEnv *env, jobje
     jint *p = (*env)->GetIntArrayElements(env, pages, NULL);
     jint *t = (*env)->GetIntArrayElements(env, turns, NULL);
     jint *m = (*env)->GetIntArrayElements(env, marked, NULL);
+    jfloat *l = (*env)->GetFloatArrayElements(env, lights, NULL);
+    int light_size = (*env)->GetArrayLength(env, lights);
     FPDF_DOCUMENT over = marks ? ((Doc *) (intptr_t) marks)->pdf : NULL;
     Doc **all = calloc((size_t) doc_count + 1, sizeof(Doc *));
     int *place = calloc((size_t) count * 2 + 1, sizeof(int));
     int ok = 0;
-    if (!handles || !s || !p || !t || !m || !all || !place) goto done;
+    if (!handles || !s || !p || !t || !m || !l || !all || !place) goto done;
     for (int i = 0; i < doc_count; i++) all[i] = (Doc *) (intptr_t) handles[i];
     for (;;) {
         // Load the base again, because the screen still shows the one that is open.
@@ -683,7 +776,7 @@ JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdfium_Pdfium_save(JNIEnv *env, jobje
             fill(out, form, all[base]);
             if (form) FPDFDOC_ExitFormFillEnvironment(form);
         }
-        ok = out && build(out, all, doc_count, base, s, p, t, over, m, count, place, place + count, &moved, &copied) &&
+        ok = out && build(out, all, doc_count, base, s, p, t, over, m, l, l + light_size, count, place, place + count, &moved, &copied) &&
              FPDF_SaveAsCopy(out, &to.base, FPDF_REMOVE_SECURITY) && (!filled || hide_xfa(fd));
         if (out) FPDF_CloseDocument(out);
         if (base < 0 || (ok && keeps_groups(fd, moved, copied))) break;
@@ -697,6 +790,7 @@ JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdfium_Pdfium_save(JNIEnv *env, jobje
 done:
     free(place);
     free(all);
+    if (l) (*env)->ReleaseFloatArrayElements(env, lights, l, JNI_ABORT);
     if (m) (*env)->ReleaseIntArrayElements(env, marked, m, JNI_ABORT);
     if (t) (*env)->ReleaseIntArrayElements(env, turns, t, JNI_ABORT);
     if (p) (*env)->ReleaseIntArrayElements(env, pages, p, JNI_ABORT);
