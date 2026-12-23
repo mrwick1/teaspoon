@@ -1,4 +1,4 @@
-package dev.mrwick.pdfium
+package dev.mrwick.pdf
 
 /** A part of a page to read aloud. The numbers go from 0 to 1 across the page. */
 class Paragraph(var text: String, var left: Float, var top: Float, var right: Float, var bottom: Float)

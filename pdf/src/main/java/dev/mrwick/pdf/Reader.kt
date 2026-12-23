@@ -10,20 +10,17 @@ import android.os.ParcelFileDescriptor
 import android.print.PrintManager
 import android.text.Editable
 import android.text.TextWatcher
-import android.view.View
 import android.view.accessibility.AccessibilityManager
 import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.InputMethodManager
+import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
-import dev.mrwick.pdfium.Finder
-import dev.mrwick.pdfium.PagesView
-import dev.mrwick.pdfium.R as Pages
-import dev.mrwick.pdfium.Recents
-import dev.mrwick.pdfium.disk
+import dev.mrwick.files.disk
+import dev.mrwick.files.Recents
 import dev.mrwick.ui.R as Ui
 
 /** An open document: the pages, and the bar that you show and hide with a tap. */
@@ -169,7 +166,7 @@ class Reader(
 
     private fun showFound() {
         found.text = when {
-            finder.total > 0 -> resources.getString(Pages.string.page_short, finder.place, finder.total)
+            finder.total > 0 -> resources.getString(R.string.page_short, finder.place, finder.total)
             finder.running || query.text.isBlank() -> ""
             else -> resources.getString(R.string.no_match)
         }

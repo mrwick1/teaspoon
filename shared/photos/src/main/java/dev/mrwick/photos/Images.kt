@@ -1,4 +1,4 @@
-package dev.mrwick.pdfium
+package dev.mrwick.photos
 
 import android.app.Activity
 import android.graphics.Bitmap
@@ -8,8 +8,6 @@ import android.graphics.Color
 import android.graphics.ColorSpace
 import android.media.ExifInterface
 import android.net.Uri
-import android.os.ParcelFileDescriptor
-import android.os.ParcelFileDescriptor.MODE_READ_ONLY
 import android.webkit.MimeTypeMap
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -23,40 +21,6 @@ private const val MOST_BYTES = 24_000_000
 fun Activity.isImage(uri: Uri): Boolean {
     val type = contentResolver.getType(uri) ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(uri.path?.substringAfterLast('.')?.lowercase())
     return type?.startsWith("image/") == true
-}
-
-/** Makes a PDF of one page from an image and opens that, so an image works like any other page. Calls [done] as `openPdf` does. */
-fun Activity.openImage(uri: Uri, done: (Opened) -> Unit) = disk.execute {
-    val copy = File.createTempFile("image", ".pdf", cacheDir)
-    var result: Opened = Opened.Broken
-    try {
-        contentResolver.openInputStream(uri)!!.close() // Says if the file is there. The rest says if it is an image.
-        try {
-            imageToPdf(copy) { contentResolver.openInputStream(uri)!! }
-            val file = ParcelFileDescriptor.open(copy, MODE_READ_ONLY)
-            val name = nameOf(uri)
-            Pdfium.thread.execute {
-                val doc = Pdfium.open(file.dup().detachFd())
-                val sizes = if (Pdfium.isError(doc)) FloatArray(0) else Pdfium.pageSizes(doc)
-                runOnUiThread {
-                    if (sizes.isNotEmpty() && !isDestroyed) done(Opened.Pdf(uri, name, "", file, doc, sizes, false))
-                    else {
-                        if (!Pdfium.isError(doc)) Pdfium.thread.execute { Pdfium.close(doc) }
-                        file.close()
-                        if (!isDestroyed) done(Opened.Broken)
-                    }
-                }
-            }
-            return@execute
-        } catch (e: Exception) { // Not an image, or no space.
-        } catch (e: OutOfMemoryError) {
-        }
-    } catch (e: Exception) { // The app that owns the file can throw anything.
-        result = Opened.Missing
-    } finally {
-        copy.delete() // The open descriptor keeps the data until it closes.
-    }
-    runOnUiThread { if (!isDestroyed) done(result) }
 }
 
 /** [imagesToPdf] with one image. */

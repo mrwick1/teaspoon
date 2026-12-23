@@ -6,9 +6,9 @@ import android.media.ExifInterface
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import dev.mrwick.pdfium.Photo
-import dev.mrwick.pdfium.WHOLE
-import dev.mrwick.pdfium.blackAndWhite
+import dev.mrwick.photos.Photo
+import dev.mrwick.photos.WHOLE
+import dev.mrwick.photos.blackAndWhite
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

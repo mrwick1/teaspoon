@@ -1,4 +1,6 @@
 <resources>
     <color name="brand">#C8322B</color>
     <color name="brand_text">#B02A24</color>
+    <color name="mark">#66FFC400</color>
+    <color name="mark_selected">#99FF7A00</color>
 </resources>

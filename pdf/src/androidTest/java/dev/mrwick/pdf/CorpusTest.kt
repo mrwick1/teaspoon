@@ -1,4 +1,4 @@
-package dev.mrwick.pdfium
+package dev.mrwick.pdf
 
 import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
@@ -9,13 +9,14 @@ import android.os.ParcelFileDescriptor.MODE_TRUNCATE
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.mrwick.pdfium.Pdfium
 import java.io.File
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.system.measureTimeMillis
 import org.junit.Assume.assumeTrue
-import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.Test
 
 /**
  * Opens, draws, searches and saves every PDF in a folder on the phone, to find crashes and slow files.

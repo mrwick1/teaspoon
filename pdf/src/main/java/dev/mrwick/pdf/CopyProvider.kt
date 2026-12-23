@@ -7,7 +7,7 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
-import dev.mrwick.pdfium.Recents
+import dev.mrwick.files.Recents
 import java.io.File
 
 /** Lets another app read a copy from [Recents] after you share it. */

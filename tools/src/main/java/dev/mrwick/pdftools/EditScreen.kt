@@ -30,7 +30,7 @@ import dev.mrwick.pdfium.Field
 import dev.mrwick.pdfium.canWrite
 import dev.mrwick.pdfium.choose
 import dev.mrwick.pdfium.clear
-import dev.mrwick.pdfium.disk
+import dev.mrwick.files.disk
 import dev.mrwick.pdfium.tick
 import dev.mrwick.pdfium.write
 import dev.mrwick.ui.Ask

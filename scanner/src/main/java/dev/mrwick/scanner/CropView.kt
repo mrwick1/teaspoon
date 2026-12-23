@@ -14,9 +14,9 @@ import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
-import dev.mrwick.pdfium.WHOLE
-import dev.mrwick.pdfium.matrix
-import dev.mrwick.pdfium.turned
+import dev.mrwick.photos.WHOLE
+import dev.mrwick.photos.matrix
+import dev.mrwick.photos.turned
 import dev.mrwick.ui.R as Ui
 import kotlin.math.min
 import kotlin.math.roundToInt

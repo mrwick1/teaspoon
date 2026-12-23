@@ -1,7 +1,7 @@
 package dev.mrwick.scanner
 
 import android.graphics.Bitmap
-import dev.mrwick.pdfium.light
+import dev.mrwick.photos.light
 import kotlin.math.abs
 import kotlin.math.max
 

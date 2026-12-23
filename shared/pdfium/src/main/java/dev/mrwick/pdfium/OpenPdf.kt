@@ -3,10 +3,17 @@ package dev.mrwick.pdfium
 import android.app.Activity
 import android.net.Uri
 import android.os.ParcelFileDescriptor
-import android.provider.OpenableColumns
+import android.os.ParcelFileDescriptor.MODE_READ_ONLY
 import android.text.InputType
 import android.text.TextUtils
+import dev.mrwick.files.disk
+import dev.mrwick.files.fingerprint
+import dev.mrwick.files.nameOf
+import dev.mrwick.files.Recents
+import dev.mrwick.files.seekable
+import dev.mrwick.photos.imageToPdf
 import dev.mrwick.ui.Ask
+import java.io.File
 
 /** What [openPdf] found. */
 sealed interface Opened {
@@ -39,18 +46,38 @@ fun Activity.openPdf(uri: Uri, recents: Recents, done: (Opened) -> Unit) = disk.
     }
 }
 
-/** The name that a person knows for [uri]. */
-fun Activity.nameOf(uri: Uri): String {
-    val name = try {
-        contentResolver.query(uri, null, null, null, null)?.use {
-            fun text(column: String) = it.getColumnIndex(column).let { i -> if (i < 0) null else it.getString(i) }
-            // Older phones have no name for a PDF in their own file list, only its path.
-            if (it.moveToFirst()) text(OpenableColumns.DISPLAY_NAME) ?: text("_data")?.substringAfterLast('/') else null
+/** Makes a PDF of one page from an image and opens that, so an image works like any other page. Calls [done] as `openPdf` does. */
+fun Activity.openImage(uri: Uri, done: (Opened) -> Unit) = disk.execute {
+    val copy = File.createTempFile("image", ".pdf", cacheDir)
+    var result: Opened = Opened.Broken
+    try {
+        contentResolver.openInputStream(uri)!!.close() // Says if the file is there. The rest says if it is an image.
+        try {
+            imageToPdf(copy) { contentResolver.openInputStream(uri)!! }
+            val file = ParcelFileDescriptor.open(copy, MODE_READ_ONLY)
+            val name = nameOf(uri)
+            Pdfium.thread.execute {
+                val doc = Pdfium.open(file.dup().detachFd())
+                val sizes = if (Pdfium.isError(doc)) FloatArray(0) else Pdfium.pageSizes(doc)
+                runOnUiThread {
+                    if (sizes.isNotEmpty() && !isDestroyed) done(Opened.Pdf(uri, name, "", file, doc, sizes, false))
+                    else {
+                        if (!Pdfium.isError(doc)) Pdfium.thread.execute { Pdfium.close(doc) }
+                        file.close()
+                        if (!isDestroyed) done(Opened.Broken)
+                    }
+                }
+            }
+            return@execute
+        } catch (e: Exception) { // Not an image, or no space.
+        } catch (e: OutOfMemoryError) {
         }
-    } catch (e: Exception) { // As above. A name is not worth a failed open.
-        null
+    } catch (e: Exception) { // The app that owns the file can throw anything.
+        result = Opened.Missing
+    } finally {
+        copy.delete() // The open descriptor keeps the data until it closes.
     }
-    return name ?: uri.lastPathSegment ?: getString(applicationInfo.labelRes)
+    runOnUiThread { if (!isDestroyed) done(result) }
 }
 
 private class Opening(

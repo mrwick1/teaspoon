@@ -1,4 +1,4 @@
-package dev.mrwick.pdfium
+package dev.mrwick.files
 
 import android.os.ParcelFileDescriptor
 import android.os.ParcelFileDescriptor.AutoCloseInputStream

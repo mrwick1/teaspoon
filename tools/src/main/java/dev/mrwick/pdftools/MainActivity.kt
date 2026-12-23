@@ -6,9 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import dev.mrwick.pdfium.Recents
-import dev.mrwick.pdfium.byName
-import dev.mrwick.pdfium.chosen
+import dev.mrwick.files.Recents
+import dev.mrwick.files.byName
+import dev.mrwick.files.chosen
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.Row

@@ -20,4 +20,9 @@
     <string name="print">Print</string>
     <string name="dark_pages">Dark pages</string>
     <string name="cannot_share">No app can share this file.</string>
+
+    <string name="page_short">%1$d / %2$d</string>
+    <string name="page">Page %1$d of %2$d</string>
+    <!-- The first part is "page". A screen reader says this for a scan. -->
+    <string name="page_no_text">%s. There is no text to read on this page.</string>
 </resources>

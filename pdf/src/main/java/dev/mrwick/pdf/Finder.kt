@@ -1,7 +1,8 @@
-package dev.mrwick.pdfium
+package dev.mrwick.pdf
 
 import android.os.Handler
 import android.os.Looper
+import dev.mrwick.pdfium.Pdfium
 import java.util.TreeMap
 
 /** Searches the pages of [doc] one by one, so pages can still be drawn between two steps. */

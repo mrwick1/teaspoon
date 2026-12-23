@@ -1,4 +1,4 @@
-package dev.mrwick.pdfium
+package dev.mrwick.pdf
 
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
@@ -16,18 +16,19 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
-import android.view.GestureDetector
-import android.view.KeyEvent
-import android.view.MotionEvent
-import android.view.ScaleGestureDetector
-import android.view.View
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.view.accessibility.AccessibilityNodeProvider
 import android.view.animation.DecelerateInterpolator
+import android.view.GestureDetector
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.view.View
 import android.widget.EdgeEffect
 import android.widget.OverScroller
+import dev.mrwick.pdfium.Pdfium
 import dev.mrwick.ui.R as Ui
 import kotlin.math.abs
 import kotlin.math.min
