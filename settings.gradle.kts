@@ -1,5 +1,5 @@
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
 dependencyResolutionManagement { repositories { google(); mavenCentral() } }
 rootProject.name = "teaspoon"
-include(":pdf", ":tools")
+include(":pdf", ":tools", ":scanner")
 include(":shared:ui", ":shared:pdfium")

@@ -1,6 +1,7 @@
 package dev.mrwick.pdftools
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.mrwick.pdfium.sortKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
