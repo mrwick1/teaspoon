@@ -26,7 +26,9 @@ import dev.mrwick.pdfium.Pdfium
 import dev.mrwick.pdfium.Recents
 import dev.mrwick.pdfium.disk
 import dev.mrwick.pdfium.fingerprint
+import dev.mrwick.pdfium.isImage
 import dev.mrwick.pdfium.nameOf
+import dev.mrwick.pdfium.openImage
 import dev.mrwick.pdfium.openPdf
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
