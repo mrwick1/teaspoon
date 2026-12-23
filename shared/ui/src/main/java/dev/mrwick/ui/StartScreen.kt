@@ -95,6 +95,20 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
         findViewById<View>(R.id.brand).visibility = if (screen.screenHeightDp < 480) GONE else VISIBLE
     }
 
+    /** Large with the promise while the list is empty. With things in the list, one small line, so they get the space. */
+    private fun sizeBrand(small: Boolean) {
+        fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+        val side = resources.getDimensionPixelSize(R.dimen.side)
+        findViewById<View>(R.id.brand).setPaddingRelative(side, dp(if (small) 16 else 32), side, 0)
+        findViewById<LinearLayout>(R.id.name_line).orientation = if (small) HORIZONTAL else VERTICAL
+        val size = dp(if (small) 32 else 48)
+        findViewById<View>(R.id.icon).layoutParams = LayoutParams(size, size)
+        findViewById<View>(R.id.app_name).layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+            if (small) marginStart = dp(12) else topMargin = dp(12)
+        }
+        findViewById<View>(R.id.promise).visibility = if (small) GONE else VISIBLE
+    }
+
     fun showMessage(text: Int) = findViewById<TextView>(R.id.message).run {
         setText(text)
         visibility = VISIBLE
@@ -103,6 +117,7 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
     /** Shows [items], which has the newest one first. */
     fun show(items: List<Row>) {
         this.items = items
+        sizeBrand(small = items.isNotEmpty())
         val tiles = settings.getBoolean("tiles", false)
         findViewById<View>(R.id.header).visibility = if (items.isEmpty()) GONE else VISIBLE
         findViewById<View>(R.id.empty).visibility = if (items.isEmpty()) VISIBLE else GONE
