@@ -104,18 +104,20 @@ class PagesActivityTest {
         assertEquals(listOf(2, 1, 3, 4, 5, 6), order())
     }
 
+    private fun node(label: String): AccessibilityNodeInfo {
+        var found: AccessibilityNodeInfo? = null
+        waitFor("find $label") {
+            // A longer text can hold the label too.
+            found = phone.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(label)?.minByOrNull { it.text?.length ?: 0 }
+            found != null
+        }
+        return found!!
+    }
+
     /** Does what a screen reader does: finds things by their label, and never touches the screen. */
     @Test
     fun aScreenReaderCanSelectAndMoveAPage() {
         waitFor("open") { order().size == 6 && grid.childCount == 6 }
-        fun node(label: String): AccessibilityNodeInfo {
-            var found: AccessibilityNodeInfo? = null
-            waitFor("find $label") {
-                found = phone.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(label)?.firstOrNull()
-                found != null
-            }
-            return found!!
-        }
         val first = node("Page 1")
         assertTrue(first.isCheckable && !first.isChecked && first.isClickable)
         assertTrue(first.performAction(R.id.move_later))
@@ -125,6 +127,21 @@ class PagesActivityTest {
         waitFor("select") { node("Page 2").isChecked }
         assertTrue(node("Delete").performAction(AccessibilityNodeInfo.ACTION_CLICK))
         waitFor("delete ${order()}") { order() == listOf(2, 3, 4, 5, 6) }
+    }
+
+    @Test
+    fun asksBeforeYouLoseChanges() {
+        waitFor("open") { order().size == 6 && grid.childCount == 6 }
+        select(0)
+        click(R.id.delete)
+        phone.runOnMainSync { screen.onBackPressed() }
+        node("Leave without saving?")
+        assertTrue(node("Cancel").performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        waitFor("close") { phone.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText("Cancel")?.isEmpty() == true }
+        assertFalse(screen.isFinishing)
+        phone.runOnMainSync { screen.onBackPressed() }
+        assertTrue(node("Leave").performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        waitFor("leave") { screen.isFinishing }
     }
 
     /** Android can end the activity while the file picker is open. */

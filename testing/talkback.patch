@@ -1,0 +1,101 @@
+diff --git a/braille/brltty/build.gradle b/braille/brltty/build.gradle
+index e4a4865..5a36856 100644
+--- a/braille/brltty/build.gradle
++++ b/braille/brltty/build.gradle
+@@ -3,7 +3,7 @@ apply from: "../../shared.gradle"
+ 
+ android {
+     namespace "com.google.android.accessibility.braille.brltty"
+-    ndkVersion "21.4.7075529"
++    ndkVersion "27.1.12297006"
+     externalNativeBuild {
+         ndkBuild {
+             path file('src/phone/jni/Android.mk')
+diff --git a/braille/translate/build.gradle b/braille/translate/build.gradle
+index 0b32e6a..759e61a 100644
+--- a/braille/translate/build.gradle
++++ b/braille/translate/build.gradle
+@@ -3,7 +3,7 @@ apply from: "../../shared.gradle"
+ 
+ android {
+     namespace "com.google.android.accessibility.braille.translate"
+-    ndkVersion "21.4.7075529"
++    ndkVersion "27.1.12297006"
+     externalNativeBuild {
+         ndkBuild {
+             path file('src/phone/jni/Android.mk')
+diff --git a/shared.gradle b/shared.gradle
+index c783e53..1b38861 100644
+--- a/shared.gradle
++++ b/shared.gradle
+@@ -9,6 +9,7 @@ ext {
+ android {
+     compileSdkVersion 36
+     compileOptions {
++        coreLibraryDesugaringEnabled true
+         sourceCompatibility JavaVersion.VERSION_17
+         targetCompatibility JavaVersion.VERSION_17
+     }
+@@ -17,7 +18,7 @@ android {
+         multiDexEnabled true
+         minSdkVersion 26
+         ndk {
+-            abiFilters "armeabi-v7a", "arm64-v8a"
++            abiFilters "x86_64"
+         }
+         // We generate a build config field holding the application ID so that
+         // Java code can reference it.
+@@ -44,6 +45,7 @@ android {
+ }
+ 
+ dependencies {
++    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+ 
+     // Google common
+     implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'
+diff --git a/talkback/src/main/res/values/donottranslate.xml b/talkback/src/main/res/values/donottranslate.xml
+index 794e03b..775d56b 100644
+--- a/talkback/src/main/res/values/donottranslate.xml
++++ b/talkback/src/main/res/values/donottranslate.xml
+@@ -530,7 +530,7 @@
+ 
+ 
+   <!-- the shared preference key for log level configuration. -->
+-  <string name="pref_log_level_default" translatable="false">6</string>
++  <string name="pref_log_level_default" translatable="false">2</string>
+   <string name="pref_log_level_key" translatable="false">pref_log_level</string>
+     <!-- Array of gesture shortcut keys -->
+     <string-array name="pref_shortcut_keys" translatable="false">
+@@ -1243,7 +1243,7 @@
+     <string name="pref_time_feedback_format_default">pref_time_feedback_format_values_undefined</string>
+     <bool name="pref_speak_element_ids_default">false</bool>
+     <bool name="pref_diagnosis_mode_default">false</bool>
+-    <bool name="pref_tts_overlay_default">false</bool>
++    <bool name="pref_tts_overlay_default">true</bool>
+     <bool name="pref_multiple_gesture_set_default">false</bool>
+     <bool name="pref_echo_recognized_text_default">false</bool>
+     <bool name="pref_reduce_window_delay_default">true</bool>
+diff --git a/utils/src/main/java/com/google/android/accessibility/utils/output/SpeechControllerImpl.java b/utils/src/main/java/com/google/android/accessibility/utils/output/SpeechControllerImpl.java
+index 19d930a..d81b33c 100644
+--- a/utils/src/main/java/com/google/android/accessibility/utils/output/SpeechControllerImpl.java
++++ b/utils/src/main/java/com/google/android/accessibility/utils/output/SpeechControllerImpl.java
+@@ -2036,6 +2036,7 @@ public class SpeechControllerImpl implements SpeechController {
+     }
+ 
+     final String logText = (text == null) ? null : String.format("\"%s\"", text.toString());
++    android.util.Log.i("TalkBackSays", String.valueOf(text));
+     LogUtils.v(
+         TAG,
+         "Speaking fragment text=%s, utteranceId=%s, TtsSpan=%s, locale=%s, event=%s",
+diff --git a/utils/src/main/res/values/donottranslate.xml b/utils/src/main/res/values/donottranslate.xml
+index 40e539e..4966ffc 100644
+--- a/utils/src/main/res/values/donottranslate.xml
++++ b/utils/src/main/res/values/donottranslate.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+     <!-- the shared preference key for log level configuration. -->
+-    <string name="pref_log_level_default" translatable="false">6</string>
++    <string name="pref_log_level_default" translatable="false">2</string>
+     <string name="pref_log_level_key" translatable="false">pref_log_level</string>
+ </resources>
