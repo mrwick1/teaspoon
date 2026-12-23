@@ -46,8 +46,7 @@ private fun addPage(pdf: PdfFile, number: Int, open: () -> InputStream) {
     val photo = bounds.outMimeType == "image/jpeg"
     val pixels = bounds.outWidth.toLong() * bounds.outHeight
     val jpeg = if (photo && pixels <= MOST_PIXELS) open().use { read(it) }?.let(::cleanJpeg) else null
-    // Only a JPEG needs this. Android turns the other types itself.
-    val turn = if (photo) open().use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) } else 1
+    val turn = turnOf(bounds.outMimeType) { open().use { ExifInterface(it) } }
     val sideways = turn in 5..8
     val ratio = if (sideways) bounds.outWidth.toFloat() / bounds.outHeight else bounds.outHeight.toFloat() / bounds.outWidth
     // A long screenshot keeps the width of the paper. If not, nobody could read it.

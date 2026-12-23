@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.media.ExifInterface
+import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -15,6 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -80,6 +82,18 @@ class ShrinkTest {
             assertNull(exif.getAttribute(ExifInterface.TAG_GPS_LATITUDE))
             assertNull(exif.getAttribute("Model"))
         }
+    }
+
+    @Test
+    fun aHeicPhotoIsUprightAndKeepsItsDate() {
+        assumeTrue(Build.VERSION.SDK_INT >= 28) // Older phones cannot read it.
+        from.outputStream().use { InstrumentationRegistry.getInstrumentation().context.assets.open("turned.heic").copyTo(it) }
+        assertTrue(shrink(from, to, 50_000))
+        val exif = ExifInterface(to.path)
+        assertEquals("2024:05:01 10:11:12", exif.getAttribute("DateTimeOriginal"))
+        assertNull(exif.getAttribute(ExifInterface.TAG_GPS_LATITUDE))
+        val small = BitmapFactory.decodeFile(to.path)
+        assertTrue(small.height > small.width && isRed(small.getPixel(small.width * 3 / 4, small.height / 4)))
     }
 
     @Test
