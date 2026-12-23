@@ -16,8 +16,11 @@ object Pdfium {
 
     private external fun init()
 
+    /** The error from [open] when the password is missing or wrong. */
+    const val LOCKED = -4L
+
     /** Takes ownership of [fd]. Returns a document handle, or an error code if [isError]. */
-    external fun open(fd: Int): Long
+    external fun open(fd: Int, password: ByteArray? = null): Long
 
     external fun close(doc: Long)
 
@@ -29,6 +32,16 @@ object Pdfium {
      * at [left], [top]. The page can be larger than the bitmap. Only the overlap is drawn.
      */
     external fun render(doc: Long, index: Int, bitmap: Bitmap, left: Int, top: Int, width: Int, height: Int): Boolean
+
+    /**
+     * Finds [query] on page [index]. Returns null if the page has no text. If not, returns 5 numbers
+     * for each box to mark: the number of the match on the page, then left, top, right and bottom
+     * from 0 to 1 across the page.
+     */
+    external fun find(doc: Long, index: Int, query: String): FloatArray?
+
+    /** Writes the document to [fd] with no password. Does not close [fd]. */
+    external fun saveUnlocked(doc: Long, fd: Int): Boolean
 
     /** Android tags pointers in the top byte, so a valid handle can be negative. Errors are small. */
     fun isError(doc: Long) = doc in -100..0

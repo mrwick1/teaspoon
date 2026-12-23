@@ -2,5 +2,11 @@
     <style name="App" parent="@android:style/Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@color/behind_pages</item>
         <item name="android:statusBarColor">@color/behind_pages</item>
+        <item name="android:colorAccent">@color/brand_text</item>
+        <item name="android:alertDialogTheme">@style/Dialog</item>
+    </style>
+    <style name="Dialog" parent="@android:style/Theme.DeviceDefault.Dialog.Alert">
+        <item name="android:colorAccent">@color/brand_text</item>
+        <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
     </style>
 </resources>

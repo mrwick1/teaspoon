@@ -5,12 +5,19 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.os.ParcelFileDescriptor
+import android.os.ParcelFileDescriptor.MODE_CREATE
+import android.os.ParcelFileDescriptor.MODE_READ_ONLY
+import android.os.ParcelFileDescriptor.MODE_READ_WRITE
+import android.os.ParcelFileDescriptor.MODE_TRUNCATE
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,7 +26,8 @@ import org.junit.runner.RunWith
 class PdfiumTest {
     private val file = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "test.pdf")
 
-    private fun open() = Pdfium.open(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).detachFd())
+    private fun open(password: String? = null) =
+        Pdfium.open(ParcelFileDescriptor.open(file, MODE_READ_ONLY).detachFd(), password?.toByteArray())
 
     @Test
     fun drawsPageInTheRightColours() {
@@ -43,6 +51,76 @@ class PdfiumTest {
         assertEquals(Color.RED, bitmap.getPixel(98, 50))
         assertEquals(Color.WHITE, bitmap.getPixel(102, 50))
         Pdfium.close(doc)
+    }
+
+    /** Each page gets its own line of text, or none. */
+    private fun write(vararg pages: String) {
+        val pdf = PdfDocument()
+        pages.forEachIndexed { i, text ->
+            val page = pdf.startPage(PdfDocument.PageInfo.Builder(400, 200, i + 1).create())
+            if (text.isNotEmpty()) page.canvas.drawText(text, 40f, 100f, Paint().apply { textSize = 20f })
+            pdf.finishPage(page)
+        }
+        file.outputStream().use(pdf::writeTo)
+    }
+
+    @Test
+    fun findsTextAndItsPlace() {
+        write("Tea and more tea", "")
+        val doc = open()
+        val boxes = Pdfium.find(doc, 0, "tea")!!
+        assertEquals(10, boxes.size)
+        assertEquals(listOf(0f, 1f), listOf(boxes[0], boxes[5]))
+        assertEquals(0.1f, boxes[1], 0.02f) // 40 of 400.
+        assertTrue(boxes[2] in 0.4f..0.45f && boxes[4] in 0.49f..0.55f) // The baseline is at 100 of 200.
+        assertTrue(boxes[6] > boxes[3])
+        assertEquals(0, Pdfium.find(doc, 0, "coffee")!!.size)
+        assertNull(Pdfium.find(doc, 1, "tea"))
+        Pdfium.close(doc)
+    }
+
+    @Test
+    fun finderStartsAtThePageYouReadAndGoesAround() {
+        write("tea", "cup", "tea tea", "")
+        val doc = open()
+        val done = CountDownLatch(1)
+        lateinit var finder: Finder
+        val main = InstrumentationRegistry.getInstrumentation()
+        main.runOnMainSync {
+            finder = Finder(doc, 4) { if (!finder.running) done.countDown() }
+            finder.start("tea", 1)
+        }
+        assertTrue(done.await(10, TimeUnit.SECONDS))
+        main.runOnMainSync {
+            val places = List(4) { Triple(finder.page, finder.place, finder.total).also { finder.move(true) } }
+            assertEquals(listOf(Triple(2, 2, 3), Triple(2, 3, 3), Triple(0, 1, 3), Triple(2, 2, 3)), places)
+            finder.move(false)
+            finder.move(false)
+            assertEquals(0 to 1, finder.page to finder.place)
+            finder.stop()
+        }
+        Pdfium.close(doc)
+    }
+
+    @Test
+    fun opensALockedPdfOnlyWithThePassword() {
+        val assets = InstrumentationRegistry.getInstrumentation().context.assets // locked.pdf, password "spoon".
+        file.outputStream().use { assets.open("locked.pdf").copyTo(it) }
+        assertEquals(Pdfium.LOCKED, open())
+        assertEquals(Pdfium.LOCKED, open("fork"))
+        val doc = open("spoon")
+        assertFalse(Pdfium.isError(doc))
+
+        val copy = File(file.parentFile, "unlocked.pdf")
+        ParcelFileDescriptor.open(copy, MODE_CREATE or MODE_TRUNCATE or MODE_READ_WRITE).use {
+            assertTrue(Pdfium.saveUnlocked(doc, it.fd))
+        }
+        Pdfium.close(doc)
+        copy.renameTo(file)
+        val unlocked = open()
+        assertFalse(Pdfium.isError(unlocked))
+        assertEquals(5, Pdfium.find(unlocked, 0, "secret")!!.size)
+        Pdfium.close(unlocked)
     }
 
     @Test

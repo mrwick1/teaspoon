@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
@@ -31,6 +32,14 @@ private const val MAX_ZOOM = 8.0
 private const val TAP_ZOOM = 2.5
 private const val MAX_PAGE_PIXELS = 8_000_000.0 // 32 MB. A very long page would not fit in memory.
 
+// Turns the lightness around and leaves the hue. White becomes #1A1A1A and black becomes #E6E6E6.
+private val DARK = floatArrayOf(
+    0.46f, -1.14f, -0.12f, 0f, 230f,
+    -0.34f, -0.34f, -0.12f, 0f, 230f,
+    -0.34f, -1.14f, 0.68f, 0f, 230f,
+    0f, 0f, 0f, 1f, 0f,
+)
+
 /**
  * Shows the pages of [doc] in one column, fitted to the width at zoom 1. Owns [doc].
  *
@@ -38,10 +47,10 @@ private const val MAX_PAGE_PIXELS = 8_000_000.0 // 32 MB. A very long page would
  * size of the screen holds the sharp picture of what is visible.
  */
 @SuppressLint("ViewConstructor")
-class PagesView(context: Context, private val doc: Long, private val sizes: FloatArray, private var start: Float) :
+class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, private var start: Float) :
     View(context) {
 
-    private val count = sizes.size / 2
+    val count = sizes.size / 2
     private val density = resources.displayMetrics.density
     private val gap = 8 * density
 
@@ -58,13 +67,37 @@ class PagesView(context: Context, private val doc: Long, private val sizes: Floa
     private var sharp: Sharp? = null
     private var spare: Sharp? = null
     private var drawing = false // True while the PDFium thread works for this view.
-    private var closed = false
+    @Volatile
+    var closed = false
+        private set
+
+    /** Empty space above the first page, for the bar. */
+    private val topSpace = resources.getDimension(R.dimen.bar).toDouble()
+
+    /** Runs when you tap the page. */
+    var onTap = {}
+
+    /** Runs when you scroll down to read on. */
+    var onReadOn = {}
+
+    /** The matches to mark. */
+    var finder: Finder? = null
+
+    /** Shows white paper as black. The colors keep their hue. */
+    var dark = false
+        set(value) {
+            field = value
+            val filter = if (value) ColorMatrixColorFilter(DARK) else null
+            smooth.colorFilter = filter
+            white.colorFilter = filter
+            invalidate()
+        }
 
     private val white = Paint().apply { color = Color.WHITE }
     private val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
     private val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.pill_text)
+        color = context.getColor(android.R.color.white)
         textSize = 14 * density * resources.configuration.fontScale
         textAlign = Paint.Align.CENTER
         fontFeatureSettings = "tnum"
@@ -89,6 +122,7 @@ class PagesView(context: Context, private val doc: Long, private val sizes: Floa
     init {
         setBackgroundColor(context.getColor(R.color.behind_pages))
         isFocusable = true
+        isClickable = true
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
     }
 
@@ -101,7 +135,7 @@ class PagesView(context: Context, private val doc: Long, private val sizes: Floa
         }
         private set(value) {
             val page = value.toInt().coerceIn(0, count - 1)
-            y = (tops[page] + (value - page) * (tops[page + 1] - tops[page])) * zoom
+            y = if (value == 0f) -topSpace else (tops[page] + (value - page) * (tops[page + 1] - tops[page])) * zoom
         }
 
     fun close() {
@@ -138,7 +172,7 @@ class PagesView(context: Context, private val doc: Long, private val sizes: Floa
     private fun moveTo(newX: Double, newY: Double) {
         // Whole pixels keep the text sharp.
         x = round(newX.coerceIn(0.0, maxX))
-        y = round(if (maxY <= 0) maxY / 2 else newY.coerceIn(0.0, maxY))
+        y = round(if (maxY <= 0) maxY / 2 else newY.coerceIn(-topSpace, maxY))
         keptPosition = position
         val description = resources.getString(R.string.page, currentPage() + 1, count)
         if (description != contentDescription) contentDescription = description
@@ -157,7 +191,7 @@ class PagesView(context: Context, private val doc: Long, private val sizes: Floa
         return (if (found >= 0) found else -found - 2).coerceIn(0, count - 1)
     }
 
-    private fun currentPage() = pageAt(y + height / 2.0)
+    fun currentPage() = pageAt(y + height / 2.0)
 
     /** Where [page] goes for a screen at [x], [y], in whole pixels. */
     private fun place(page: Int, x: Double, y: Double, zoom: Double, out: Rect) {
@@ -184,6 +218,7 @@ class PagesView(context: Context, private val doc: Long, private val sizes: Floa
             sharpSpot.set(left, top, left + (it.bitmap.width * scale).toFloat(), top + (it.bitmap.height * scale).toFloat())
             canvas.drawBitmap(it.bitmap, null, sharpSpot, smooth)
         }
+        drawMarks(canvas)
         drawPill(canvas)
         drawEdges(canvas)
         drawNext()
@@ -288,15 +323,15 @@ class PagesView(context: Context, private val doc: Long, private val sizes: Floa
     }
 
     private val pillHeight get() = maxOf(40 * density, textPaint.textSize * 2)
-    private val pillTravel get() = height - pillHeight - 2 * gap
+    private val pillTravel get() = height - pillHeight - 2 * gap - topSpace.toFloat()
 
     private fun drawPill(canvas: Canvas) {
         if (pillAlpha > 0) {
             // Measured for the longest number, so the pill does not change width while it moves.
             val pillWidth = textPaint.measureText(resources.getString(R.string.page_short, count, count)) + 28 * density
-            val top = (gap + pillTravel * (y / maxY).coerceIn(0.0, 1.0)).toFloat()
+            val top = (topSpace + gap + pillTravel * (y / maxY).coerceIn(0.0, 1.0)).toFloat()
             pill.set(width - gap - pillWidth, top, width - gap, top + pillHeight)
-            pillPaint.color = context.getColor(R.color.pill)
+            pillPaint.color = context.getColor(R.color.brand)
             pillPaint.alpha = (pillPaint.alpha * pillAlpha).toInt()
             textPaint.alpha = (255 * pillAlpha).toInt()
             canvas.drawRoundRect(pill, pillHeight / 2, pillHeight / 2, pillPaint)
@@ -318,7 +353,7 @@ class PagesView(context: Context, private val doc: Long, private val sizes: Floa
                 stopMotion()
                 pillGrab = event.y - pill.top
             }
-            MotionEvent.ACTION_MOVE -> if (!pillGrab.isNaN()) moveTo(x, (event.y - pillGrab - gap) / pillTravel * maxY)
+            MotionEvent.ACTION_MOVE -> if (!pillGrab.isNaN()) moveTo(x, (event.y - pillGrab - gap - topSpace) / pillTravel * maxY)
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (!pillGrab.isNaN()) {
                 pillGrab = Float.NaN
                 showPill()
@@ -328,6 +363,40 @@ class PagesView(context: Context, private val doc: Long, private val sizes: Floa
         if (pillGrab.isNaN()) return false
         showPill()
         return true
+    }
+
+    // Search
+
+    private val markPaint = Paint()
+
+    private fun drawMarks(canvas: Canvas) {
+        val finder = finder ?: return
+        for (page in pageAt(y)..pageAt(y + height)) {
+            val boxes = finder.found[page] ?: continue
+            place(page, x, y, zoom, spot)
+            for (i in boxes.indices step 5) {
+                val selected = page == finder.page && boxes[i].toInt() == finder.match
+                markPaint.color = context.getColor(if (selected) R.color.mark_selected else R.color.mark)
+                canvas.drawRect(
+                    spot.left + boxes[i + 1] * spot.width(), spot.top + boxes[i + 2] * spot.height(),
+                    spot.left + boxes[i + 3] * spot.width(), spot.top + boxes[i + 4] * spot.height(), markPaint
+                )
+            }
+        }
+    }
+
+    /** Scrolls to the selected match, if it is not in the part that the bar and the keyboard leave free. */
+    fun showMatch() {
+        val finder = finder ?: return
+        val boxes = finder.found[finder.page] ?: return
+        val i = boxes.indices.step(5).first { boxes[it].toInt() == finder.match }
+        place(finder.page, x, y, zoom, spot)
+        val left = spot.left + boxes[i + 1] * spot.width()
+        val top = spot.top + boxes[i + 2] * spot.height()
+        val inX = left >= 0 && spot.left + boxes[i + 3] * spot.width() <= width
+        val inY = top >= topSpace && top < height * 0.45
+        stopMotion()
+        moveTo(if (inX) x else x + left - width / 3.0, if (inY) y else y + top - height * 0.25)
     }
 
     // Touch
@@ -369,16 +438,19 @@ class PagesView(context: Context, private val doc: Long, private val sizes: Floa
             if (scaling.isInProgress) return true
             val wanted = y + dy
             moveTo(x + dx, wanted)
-            if (wanted < 0 && maxY > 0) topEdge.onPull(-dy / height, to.x / width)
+            if (wanted < -topSpace && maxY > 0) topEdge.onPull(-dy / height, to.x / width)
             if (wanted > maxY && maxY > 0) bottomEdge.onPull(dy / height, 1 - to.x / width)
             showPill()
+            if (dy > 0) onReadOn()
             return true
         }
+
+        override fun onSingleTapConfirmed(event: MotionEvent) = performClick()
 
         override fun onFling(from: MotionEvent?, to: MotionEvent, vx: Float, vy: Float): Boolean {
             if (scaled || maxY <= 0 && maxX <= 0) return true
             val bottom = maxY.coerceAtLeast(y).toInt()
-            scroller.fling(x.toInt(), y.toInt(), -vx.toInt(), -vy.toInt(), 0, maxX.toInt(), min(0, y.toInt()), bottom)
+            scroller.fling(x.toInt(), y.toInt(), -vx.toInt(), -vy.toInt(), 0, maxX.toInt(), min(-topSpace.toInt(), y.toInt()), bottom)
             postInvalidateOnAnimation()
             return true
         }
@@ -411,7 +483,7 @@ class PagesView(context: Context, private val doc: Long, private val sizes: Floa
     override fun computeScroll() {
         if (!scroller.computeScrollOffset()) return
         moveTo(scroller.currX.toDouble(), scroller.currY.toDouble())
-        val hit = if (maxY <= 0) null else if (scroller.currY <= 0) topEdge else if (scroller.currY >= maxY.toInt()) bottomEdge else null
+        val hit = if (maxY <= 0) null else if (scroller.currY <= -topSpace.toInt()) topEdge else if (scroller.currY >= maxY.toInt()) bottomEdge else null
         if (hit != null && scroller.finalY == scroller.currY && abs(scroller.finalY - scroller.startY) > 0) {
             hit.onAbsorb(scroller.currVelocity.toInt())
             scroller.forceFinished(true)
@@ -420,7 +492,13 @@ class PagesView(context: Context, private val doc: Long, private val sizes: Floa
         postInvalidateOnAnimation()
     }
 
-    @SuppressLint("ClickableViewAccessibility") // Taps do nothing here, so there is no click to report.
+    override fun performClick(): Boolean {
+        super.performClick()
+        onTap()
+        return true
+    }
+
+    @SuppressLint("ClickableViewAccessibility") // The gesture detector finds the taps and calls performClick.
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (touchPill(event)) return true
         scaling.onTouchEvent(event)
@@ -455,7 +533,7 @@ class PagesView(context: Context, private val doc: Long, private val sizes: Floa
         super.onInitializeAccessibilityNodeInfo(info)
         info.isScrollable = maxY > 0
         if (y < maxY) info.addAction(AccessibilityAction.ACTION_SCROLL_FORWARD)
-        if (y > 0) info.addAction(AccessibilityAction.ACTION_SCROLL_BACKWARD)
+        if (y > -topSpace) info.addAction(AccessibilityAction.ACTION_SCROLL_BACKWARD)
     }
 
     override fun performAccessibilityAction(action: Int, arguments: Bundle?) = when (action) {

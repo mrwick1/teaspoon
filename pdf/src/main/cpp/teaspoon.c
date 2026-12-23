@@ -1,4 +1,6 @@
 #include <android/bitmap.h>
+#include <fpdf_save.h>
+#include <fpdf_text.h>
 #include <fpdfview.h>
 #include <jni.h>
 #include <stdlib.h>
@@ -36,8 +38,8 @@ JNIEXPORT void JNICALL Java_dev_mrwick_pdf_Pdfium_init(JNIEnv *env, jobject self
     FPDF_InitLibrary();
 }
 
-JNIEXPORT jlong JNICALL Java_dev_mrwick_pdf_Pdfium_open(JNIEnv *env, jobject self, jint fd) {
-    (void) env, (void) self;
+JNIEXPORT jlong JNICALL Java_dev_mrwick_pdf_Pdfium_open(JNIEnv *env, jobject self, jint fd, jbyteArray password) {
+    (void) self;
     struct stat64 st;
     Doc *doc = calloc(1, sizeof(Doc));
     if (!doc || fstat64(fd, &st) != 0) {
@@ -49,7 +51,14 @@ JNIEXPORT jlong JNICALL Java_dev_mrwick_pdf_Pdfium_open(JNIEnv *env, jobject sel
     doc->file.m_FileLen = (unsigned long) st.st_size;
     doc->file.m_GetBlock = read_block;
     doc->file.m_Param = doc;
-    doc->pdf = FPDF_LoadCustomDocument(&doc->file, NULL);
+    char *secret = NULL;
+    if (password) {
+        jsize length = (*env)->GetArrayLength(env, password);
+        secret = calloc((size_t) length + 1, 1);
+        if (secret) (*env)->GetByteArrayRegion(env, password, 0, length, (jbyte *) secret);
+    }
+    doc->pdf = FPDF_LoadCustomDocument(&doc->file, secret);
+    free(secret);
     if (!doc->pdf) {
         jlong error = -(jlong) FPDF_GetLastError();
         free_doc(doc);
@@ -100,4 +109,82 @@ JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdf_Pdfium_render(JNIEnv *env, jobjec
     }
     FPDF_ClosePage(page);
     return ok;
+}
+
+// Returns NULL if the page has no text. If not, returns 5 numbers for each box around a match: the
+// number of the match on this page, then left, top, right and bottom from 0 to 1 across the page.
+JNIEXPORT jfloatArray JNICALL Java_dev_mrwick_pdf_Pdfium_find(JNIEnv *env, jobject self, jlong doc, jint index, jstring query) {
+    (void) self;
+    const int grid = 1000000;
+    jfloatArray result = NULL;
+    jfloat *boxes = NULL;
+    int used = 0, room = 0;
+    FPDF_PAGE page = FPDF_LoadPage(((Doc *) (intptr_t) doc)->pdf, index);
+    FPDF_TEXTPAGE text = page ? FPDFText_LoadPage(page) : NULL;
+    jsize length = (*env)->GetStringLength(env, query);
+    jchar *words = calloc((size_t) length + 1, sizeof(jchar)); // PDFium needs the zero at the end.
+    if (!text || !words || FPDFText_CountChars(text) <= 0) goto done;
+    (*env)->GetStringRegion(env, query, 0, length, words);
+    FPDF_SCHHANDLE search = FPDFText_FindStart(text, words, 0, 0);
+    for (int match = 0; search && FPDFText_FindNext(search); match++) {
+        int count = FPDFText_CountRects(text, FPDFText_GetSchResultIndex(search), FPDFText_GetSchCount(search));
+        for (int i = 0; i < count; i++) {
+            double left, top, right, bottom, l, t, r, b;
+            int x1, y1, x2, y2;
+            if (!FPDFText_GetRect(text, i, &left, &top, &right, &bottom)) continue;
+            // Some PDFs place each letter alone. Join the letters of a line, so the mark has no seams.
+            while (i + 1 < count && FPDFText_GetRect(text, i + 1, &l, &t, &r, &b) && b < top && t > bottom
+                   && l - right < top - bottom && left - r < top - bottom) {
+                left = l < left ? l : left;
+                top = t > top ? t : top;
+                right = r > right ? r : right;
+                bottom = b < bottom ? b : bottom;
+                i++;
+            }
+            // This also applies the rotation and the crop of the page.
+            FPDF_PageToDevice(page, 0, 0, grid, grid, 0, left, top, &x1, &y1);
+            FPDF_PageToDevice(page, 0, 0, grid, grid, 0, right, bottom, &x2, &y2);
+            if (used + 5 > room) {
+                jfloat *more = realloc(boxes, sizeof(jfloat) * (size_t) (room = room * 2 + 100));
+                if (!more) break;
+                boxes = more;
+            }
+            boxes[used++] = (jfloat) match;
+            boxes[used++] = (jfloat) (x1 < x2 ? x1 : x2) / grid;
+            boxes[used++] = (jfloat) (y1 < y2 ? y1 : y2) / grid;
+            boxes[used++] = (jfloat) (x1 < x2 ? x2 : x1) / grid;
+            boxes[used++] = (jfloat) (y1 < y2 ? y2 : y1) / grid;
+        }
+    }
+    if (search) FPDFText_FindClose(search);
+    result = (*env)->NewFloatArray(env, used);
+    if (result && used) (*env)->SetFloatArrayRegion(env, result, 0, used, boxes);
+done:
+    free(words);
+    free(boxes);
+    if (text) FPDFText_ClosePage(text);
+    if (page) FPDF_ClosePage(page);
+    return result;
+}
+
+typedef struct {
+    FPDF_FILEWRITE base;
+    int fd;
+} Out;
+
+static int write_block(FPDF_FILEWRITE *self, const void *data, unsigned long size) {
+    const char *from = data;
+    while (size > 0) {
+        ssize_t n = write(((Out *) self)->fd, from, size);
+        if (n <= 0) return 0;
+        from += n;
+        size -= (unsigned long) n;
+    }
+    return 1;
+}
+
+JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdf_Pdfium_saveUnlocked(JNIEnv *env, jobject self, jlong doc, jint fd) {
+    (void) env, (void) self;
+    Out out = {{1, write_block}, fd};
+    return FPDF_SaveAsCopy(((Doc *) (intptr_t) doc)->pdf, &out.base, FPDF_REMOVE_SECURITY) ? JNI_TRUE : JNI_FALSE;
 }

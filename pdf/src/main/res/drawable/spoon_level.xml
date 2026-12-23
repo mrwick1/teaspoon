@@ -1,0 +1,7 @@
+<!-- A spoon that fills up. The level goes from 3900 (the bowl is empty) to 10000 (full). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/spoon_empty" />
+    <item>
+        <clip android:clipOrientation="vertical" android:drawable="@drawable/spoon_full" android:gravity="bottom" />
+    </item>
+</layer-list>

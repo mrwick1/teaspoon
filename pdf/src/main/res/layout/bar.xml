@@ -1,0 +1,71 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/bar"
+    android:background="@color/surface"
+    android:clickable="true"
+    android:elevation="3dp"
+    android:focusable="false">
+
+    <LinearLayout
+        android:id="@+id/title_row"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="4dp">
+
+        <ImageButton android:id="@+id/back" style="@style/BarButton" android:contentDescription="@string/back" android:src="@drawable/back" />
+
+        <TextView
+            android:id="@+id/title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="4dp"
+            android:layout_weight="1"
+            android:ellipsize="middle"
+            android:singleLine="true"
+            android:textColor="@color/text"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <ImageButton android:id="@+id/search" style="@style/BarButton" android:contentDescription="@string/search" android:src="@drawable/search" />
+        <ImageButton android:id="@+id/more" style="@style/BarButton" android:contentDescription="@string/more" android:src="@drawable/more" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/search_row"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="4dp"
+        android:visibility="gone">
+
+        <ImageButton android:id="@+id/search_close" style="@style/BarButton" android:contentDescription="@string/search_close" android:src="@drawable/close" />
+
+        <EditText
+            android:id="@+id/query"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginHorizontal="4dp"
+            android:layout_weight="1"
+            android:background="@null"
+            android:hint="@string/search_hint"
+            android:imeOptions="actionSearch|flagNoExtractUi"
+            android:importantForAutofill="no"
+            android:inputType="text|textNoSuggestions"
+            android:textColor="@color/text"
+            android:textColorHint="@color/text_quiet"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/found"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:fontFeatureSettings="tnum"
+            android:textColor="@color/text_quiet"
+            android:textSize="14sp" />
+
+        <ImageButton android:id="@+id/previous" style="@style/BarButton" android:contentDescription="@string/previous" android:src="@drawable/up" />
+        <ImageButton android:id="@+id/next" style="@style/BarButton" android:contentDescription="@string/next" android:src="@drawable/down" />
+    </LinearLayout>
+</FrameLayout>
