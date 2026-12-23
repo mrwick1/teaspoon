@@ -33,6 +33,17 @@ fun turned(turns: Int, width: Float, height: Float) = corners(List(4) { (it + tu
 /** Moves the four points of [from] to the points of [to]. */
 fun matrix(from: FloatArray, to: FloatArray) = Matrix().apply { setPolyToPoly(from, 0, to, 0, 4) }
 
+/** How you held the camera, from 1 to 8. Android does not turn a photo itself, of any type. */
+internal fun turnOf(type: String?, open: () -> ExifInterface): Int {
+    val turn = try {
+        open().getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)
+    } catch (e: Exception) { // Older phones cannot read this from each type of file.
+        if (type == "image/jpeg") throw e
+        1
+    }
+    return if (turn in 1..8) turn else 1
+}
+
 /** A photo on the disk. [width] and [height] are the way that you see it. Throws if the file is not a photo. */
 class Photo(private val file: File) {
     private val fileWidth: Int
@@ -47,9 +58,7 @@ class Photo(private val file: File) {
         check(bounds.outWidth > 0 && bounds.outHeight > 0)
         fileWidth = bounds.outWidth
         fileHeight = bounds.outHeight
-        // Only a JPEG needs this. Android turns the other types itself.
-        val exif = if (bounds.outMimeType == "image/jpeg") ExifInterface(file.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) else 1
-        turn = if (exif in 1..8) exif else 1
+        turn = turnOf(bounds.outMimeType) { ExifInterface(file.path) }
         width = if (turn > 4) fileHeight else fileWidth
         height = if (turn > 4) fileWidth else fileHeight
     }

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -80,6 +81,19 @@ class ImagesTest {
             val (size, picture) = page()
             assertEquals("orientation ${i + 1}", order, around(picture))
             assertEquals("orientation ${i + 1}", i < 4, size[0] > size[1])
+        }
+    }
+
+    @Test
+    fun turnsTheOtherTypesToo() {
+        // Older phones cannot read these types, or cannot read how you held the camera.
+        for ((name, since) in listOf("turned.heic" to 28, "turned.webp" to 30)) {
+            if (Build.VERSION.SDK_INT < since) continue
+            image.outputStream().use { phone.context.assets.open(name).copyTo(it) }
+            assertEquals("$name as a page", "KRGB", around(page().second))
+            val photo = Photo(image)
+            assertEquals(name, 320 to 640, photo.width to photo.height)
+            assertEquals("$name as a photo", "KRGB", around(photo.flat(WHOLE, 0)))
         }
     }
 
