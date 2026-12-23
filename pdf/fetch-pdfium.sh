@@ -1,17 +1,17 @@
 #!/bin/sh
-# Downloads the pinned PDFium build into app/pdfium. Run once before the first build.
+# Downloads the pinned PDFium build into pdf/pdfium. Run once before the first build.
 set -eu
 cd "$(dirname "$0")"
 release=8218
-rm -rf app/pdfium
-mkdir -p app/pdfium
+rm -rf pdfium
+mkdir -p pdfium
 
 fetch() { # <release arch> <android abi> <sha256>
-    tgz=app/pdfium/$1.tgz
+    tgz=pdfium/$1.tgz
     curl -sfL -o "$tgz" "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F$release/pdfium-android-$1.tgz"
     echo "$3  $tgz" | sha256sum -c -
-    mkdir "app/pdfium/$2"
-    tar xzf "$tgz" -C "app/pdfium/$2"
+    mkdir "pdfium/$2"
+    tar xzf "$tgz" -C "pdfium/$2"
     rm "$tgz"
 }
 
