@@ -9,7 +9,10 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.text.Editable
 import android.text.InputType
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.TextAppearanceSpan
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
@@ -74,7 +77,9 @@ class PhotosActivity : Activity() {
         title = resources.getQuantityString(R.plurals.photos, items.size, items.size)
         findViewById<TextView>(Ui.id.title).text = title
         findViewById<View>(Ui.id.back).setOnClickListener { finish() }
-        findViewById<GridView>(R.id.grid).adapter = adapter
+        val grid = findViewById<GridView>(R.id.grid)
+        grid.adapter = adapter
+        grid.setOnItemClickListener { _, _, place, _ -> items[place].saved?.let(::openPhoto) }
         choices = listOf(R.id.choices_1, R.id.choices_2).flatMap { id ->
             val row = findViewById<ViewGroup>(id)
             List(row.childCount) { row.getChildAt(it) as Button }
@@ -84,7 +89,8 @@ class PhotosActivity : Activity() {
             choices[i].setOnClickListener { choose(size) }
         }
         choices.last().setOnClickListener { askSize() }
-        findViewById<View>(R.id.save).setOnClickListener { if (allSaved) share() else if (needsFolder && folder == null) askFolder() else save() }
+        findViewById<View>(R.id.save).setOnClickListener { if (allSaved) finish() else if (needsFolder && folder == null) askFolder() else save() }
+        findViewById<View>(R.id.share).setOnClickListener { share() }
         load()
         val last = state?.getLong("limit") ?: 0
         if (last > 0) choose(last) else refresh()
@@ -121,31 +127,45 @@ class PhotosActivity : Activity() {
             button.isEnabled = !saving
         }
         choices.last().text = if (other) getString(R.string.other_size, sizeText(limit)) else getString(R.string.other)
+        for (id in listOf(R.id.choices_1, R.id.choices_2)) findViewById<View>(id).visibility = if (allSaved) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.share).visibility = if (allSaved) View.VISIBLE else View.GONE
         val message = message()
         findViewById<TextView>(R.id.message).run { // A screen reader says each new text.
-            if (text.toString() == message) return@run
+            if (text.toString() == message.toString()) return@run
             // The button also changes after a save. If both change at once, a screen reader says only the button.
             if (allSaved) postDelayed({ text = message() }, 300) else text = message
         }
         findViewById<Button>(R.id.save).run {
-            setText(if (saving) R.string.saving else if (allSaved) Ui.string.share else R.string.save)
+            setText(if (saving) R.string.saving else if (allSaved) Ui.string.done else R.string.save)
             isEnabled = finished && !saving && ready.isNotEmpty()
             alpha = if (isEnabled) 1f else 0.4f
         }
         adapter.notifyDataSetChanged()
     }
 
-    private fun message(): String {
-        if (allSaved) return getString(if (needsFolder) R.string.saved_in_folder else R.string.saved_in)
+    private fun message(): CharSequence {
+        if (allSaved) return savedMessage()
         val broken = items.count { it.broken }
         val problem = if (broken > 0) resources.getQuantityString(R.plurals.broken, broken, broken) + " " else ""
         if (limit == 0L) return problem + getString(R.string.question)
         if (!finished) return getString(R.string.working)
         val left = items.size - broken - ready.size
-        return problem + when {
-            left > 0 -> resources.getQuantityString(R.plurals.too_small, left, left, sizeText(limit))
-            broken > 0 -> ""
-            else -> resources.getQuantityString(R.plurals.all_done, items.size, items.size, sizeText(limit))
+        val tooSmall = if (left > 0) resources.getQuantityString(R.plurals.too_small, left, left, sizeText(limit)) + " " else ""
+        return problem + tooSmall + when (ready.size) {
+            0 -> ""
+            items.size -> resources.getQuantityString(R.plurals.ready, items.size, sizeText(limit))
+            else -> resources.getQuantityString(R.plurals.others_ready, ready.size, ready.size)
+        }
+    }
+
+    /** One text with a large first line, so that a screen reader says it as one. */
+    private fun savedMessage(): CharSequence {
+        val count = ready.size
+        val title = resources.getQuantityString(R.plurals.saved_title, count, count)
+        val place = savedIn?.let { getString(R.string.saved_in, it) } ?: getString(R.string.saved_in_folder)
+        return SpannableStringBuilder(title).apply {
+            setSpan(TextAppearanceSpan(this@PhotosActivity, Ui.style.Title), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            append("\n").append(place).append(" ").append(resources.getQuantityString(R.plurals.tap_to_open, count))
         }
     }
 
@@ -154,7 +174,7 @@ class PhotosActivity : Activity() {
         override fun getItem(place: Int) = items[place]
         override fun getItemId(place: Int) = place.toLong()
         override fun areAllItemsEnabled() = false
-        override fun isEnabled(place: Int) = false // Nothing happens when you tap a photo.
+        override fun isEnabled(place: Int) = allSaved && items[place].saved != null // Before that, there is nothing to open.
 
         override fun getView(place: Int, old: View?, parent: ViewGroup): View {
             val item = items[place]

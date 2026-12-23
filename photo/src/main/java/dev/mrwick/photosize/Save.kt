@@ -13,6 +13,9 @@ import dev.mrwick.files.delete
 import java.io.File
 import java.io.IOException
 
+/** The app of Android that has the files of the phone and the memory card. */
+private const val STORAGE = "com.android.externalstorage.documents"
+
 /** Before Android 10, an app needs a permission for the whole storage to use the Pictures folder. A folder that you choose needs none. */
 val needsFolder = Build.VERSION.SDK_INT < 29
 
@@ -21,10 +24,18 @@ var Activity.folder: Uri?
     get() = getSharedPreferences("settings", Context.MODE_PRIVATE).getString("folder", null)?.let(Uri::parse)
     set(value) = getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString("folder", value?.toString()).apply()
 
+/** Where the new photos are, such as Pictures/Teaspoon. Null if only the app of the folder knows its name. */
+val Activity.savedIn: String?
+    get() {
+        if (!needsFolder) return "$DIRECTORY_PICTURES/Teaspoon"
+        val chosen = folder?.takeIf { it.authority == STORAGE } ?: return null
+        return DocumentsContract.getTreeDocumentId(chosen).substringAfter(':').ifEmpty { null } // Such as primary:Pictures/Small.
+    }
+
 /** Opens the folder Pictures, so that you only have to agree. Without this, the first thing that you see is an empty list. */
 val chooseFolder: Intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).putExtra(
     DocumentsContract.EXTRA_INITIAL_URI,
-    DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:$DIRECTORY_PICTURES"),
+    DocumentsContract.buildDocumentUri(STORAGE, "primary:$DIRECTORY_PICTURES"),
 )
 
 /**

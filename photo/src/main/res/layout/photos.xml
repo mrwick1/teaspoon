@@ -22,7 +22,7 @@
             android:clipToPadding="false"
             android:columnWidth="104dp"
             android:horizontalSpacing="4dp"
-            android:listSelector="@android:color/transparent"
+            android:listSelector="?android:attr/selectableItemBackground"
             android:numColumns="auto_fit"
             android:padding="12dp"
             android:scrollbarStyle="outsideOverlay"
@@ -54,7 +54,11 @@
                 <Button android:id="@+id/other" style="@style/Choice" android:text="@string/other" />
             </LinearLayout>
 
-            <Button android:id="@+id/save" style="@style/MainButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="4dp" android:layout_marginTop="8dp" />
+            <!-- After you save, Save becomes Done, and Share is next to it. -->
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="4dp" android:layout_marginTop="8dp" android:baselineAligned="false">
+                <Button android:id="@+id/share" style="@style/QuietButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="12dp" android:layout_weight="1" android:text="@string/share" android:visibility="gone" />
+                <Button android:id="@+id/save" style="@style/MainButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
