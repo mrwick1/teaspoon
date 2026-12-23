@@ -2,5 +2,5 @@
 build/
 .cxx/
 local.properties
-/app/pdfium/
+/pdf/pdfium/
 THREAD.md

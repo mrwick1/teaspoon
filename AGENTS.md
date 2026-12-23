@@ -1,0 +1,10 @@
+# Teaspoon
+
+Read `docs/decisions.md` before you change how an app works.
+
+- Never add the internet permission, analytics or ads.
+- Add a library only if `docs/decisions.md` gets a new entry that says why.
+- The arm64 download must stay under 6 MB. Check it with `apkanalyzer apk download-size`.
+- Make every PDFium call on `Pdfium.thread`.
+- When you make a decision, add it to `docs/decisions.md` in the same PR. When you finish a build, add its measured numbers to `docs/log.md`.
+- These files are written to be public. Do not write private details in them.
