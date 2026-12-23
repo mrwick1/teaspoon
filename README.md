@@ -5,6 +5,7 @@ Small Android apps. Each one does one job.
 - No ads.
 - No tracking and no analytics.
 - No internet permission. Android shows this, so you can check it yourself.
+- A short [privacy policy](docs/privacy.md). It says what each app keeps on your phone, and how to delete it.
 - Small downloads that open fast, also on a cheap or old phone.
 - Made for everyone, also with a screen reader or large text. Each release must [pass a test](docs/decisions.md#20-the-rules-for-every-app) for this.
 
