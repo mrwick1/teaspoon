@@ -4,8 +4,11 @@ Read `docs/decisions.md` before you change how an app works.
 
 - Never add the internet permission, analytics or ads.
 - Add a library only if `docs/decisions.md` gets a new entry that says why.
-- The arm64 download must stay under 6 MB. Check it with `apkanalyzer apk download-size`.
-- Weak phones come first. Test on Android 8 with 1 GB of memory, 2 cores and a 720p screen before a release.
+- Keep each app lean. Each app has a size budget for the arm64 download, and for the PDF apps it is 6 MB. Check it with `apkanalyzer apk download-size`. To go over a budget, add an entry to `docs/decisions.md` that says why.
+- Never download a feature inside an app. If a part is big and most people do not need it, make it an add-on app. Ask before you start one.
+- Weak phones come first. Before a release, test on Android 8 with 1 GB of memory, 2 cores and a 720p screen, on a strong phone with a new Android, and on one real cheap phone. Measure memory and start time.
+- Everyone can use each app. Before a release, do the main job of the app with TalkBack and with the largest text size.
+- If an app keeps things that people make, they can export all of them to normal files.
 - Follow `docs/look.md` for anything on the screen. All apps share one look. Its code is in `shared/ui`.
 - Before you write a part for an app, look in `shared/`. If a second app needs a part, move it there. After a change in `shared/`, test each app that uses it.
 - Make every PDFium call on `Pdfium.thread`.
