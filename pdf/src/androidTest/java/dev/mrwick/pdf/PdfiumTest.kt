@@ -110,6 +110,7 @@ class PdfiumTest {
         assertEquals(Pdfium.LOCKED, open("fork"))
         val doc = open("spoon")
         assertFalse(Pdfium.isError(doc))
+        repeat(2) { assertEquals(5, Pdfium.find(doc, 0, "secret")!!.size) }
 
         val copy = File(file.parentFile, "unlocked.pdf")
         ParcelFileDescriptor.open(copy, MODE_CREATE or MODE_TRUNCATE or MODE_READ_WRITE).use {
@@ -121,6 +122,29 @@ class PdfiumTest {
         assertFalse(Pdfium.isError(unlocked))
         assertEquals(5, Pdfium.find(unlocked, 0, "secret")!!.size)
         Pdfium.close(unlocked)
+    }
+
+    @Test
+    fun drawsTheFieldsOfAForm() {
+        file.writeText(
+            """
+            %PDF-1.7
+            1 0 obj <</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[4 0 R]>>>> endobj
+            2 0 obj <</Type/Pages/Kids[3 0 R]/Count 1>> endobj
+            3 0 obj <</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Annots[4 0 R]>> endobj
+            4 0 obj <</Type/Annot/Subtype/Widget/FT/Tx/T(name)/V(Tea)/F 4/P 3 0 R/Rect[0 0 100 100]/AP<</N 5 0 R>>>> endobj
+            5 0 obj <</Type/XObject/Subtype/Form/BBox[0 0 100 100]/Length 25>> stream
+            1 0 0 rg 0 0 100 100 re f
+            endstream endobj
+            trailer <</Root 1 0 R>>
+            """.trimIndent()
+        )
+        val doc = open()
+        val bitmap = Bitmap.createBitmap(200, 100, Bitmap.Config.ARGB_8888)
+        assertTrue(Pdfium.render(doc, 0, bitmap, 0, 0, 200, 100))
+        assertEquals(Color.RED, bitmap.getPixel(50, 50))
+        assertEquals(Color.WHITE, bitmap.getPixel(150, 50))
+        Pdfium.close(doc)
     }
 
     @Test

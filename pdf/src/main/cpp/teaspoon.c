@@ -1,8 +1,11 @@
 #include <android/bitmap.h>
+#include <fpdf_formfill.h>
+#include <fpdf_progressive.h>
 #include <fpdf_save.h>
 #include <fpdf_text.h>
 #include <fpdfview.h>
 #include <jni.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -12,11 +15,18 @@
 typedef struct {
     FPDF_FILEACCESS file; // PDFium reads from this until the document closes.
     int fd;
+    char *password; // NULL if there is none. fresh_page needs it.
+    size_t read; // Bytes that PDFium read since it loaded the document.
+    size_t read_limit;
     FPDF_DOCUMENT pdf;
+    FPDF_FORMFILLINFO form_info; // PDFium reads from this until the form closes.
+    FPDF_FORMHANDLE form; // Draws the fields of a form. The page itself does not contain them.
+    atomic_bool stop;
 } Doc;
 
 static int read_block(void *param, unsigned long pos, unsigned char *buf, unsigned long size) {
     int fd = ((Doc *) param)->fd;
+    ((Doc *) param)->read += size;
     while (size > 0) {
         ssize_t n = pread64(fd, buf, size, (off64_t) pos);
         if (n <= 0) return 0;
@@ -28,9 +38,34 @@ static int read_block(void *param, unsigned long pos, unsigned char *buf, unsign
 }
 
 static void free_doc(Doc *doc) {
+    if (doc->form) FPDFDOC_ExitFormFillEnvironment(doc->form);
     if (doc->pdf) FPDF_CloseDocument(doc->pdf);
     close(doc->fd);
+    free(doc->password);
     free(doc);
+}
+
+static int load(Doc *doc) {
+    doc->read = 0;
+    FPDF_DOCUMENT pdf = FPDF_LoadCustomDocument(&doc->file, doc->password);
+    // A damaged file can need a full read to load, so the limit must be well above that.
+    doc->read_limit = doc->read * 4 + 8 * 1024 * 1024;
+    doc->read = 0;
+    if (!pdf) return 0;
+    if (doc->form) FPDFDOC_ExitFormFillEnvironment(doc->form);
+    if (doc->pdf) FPDF_CloseDocument(doc->pdf);
+    doc->pdf = pdf;
+    doc->form_info.version = 2;
+    doc->form = FPDFDOC_InitFormFillEnvironment(pdf, &doc->form_info);
+    if (doc->form) FPDF_SetFormFieldHighlightAlpha(doc->form, 0); // The app only reads, so do not color the fields.
+    return 1;
+}
+
+// PDFium keeps all that it reads until the document closes. A long scan would fill the memory of the
+// phone, so load the document again from time to time. If that fails, the old one still works.
+static FPDF_PAGE fresh_page(Doc *doc, int index) {
+    if (doc->read > doc->read_limit) load(doc);
+    return FPDF_LoadPage(doc->pdf, index);
 }
 
 JNIEXPORT void JNICALL Java_dev_mrwick_pdf_Pdfium_init(JNIEnv *env, jobject self) {
@@ -51,15 +86,12 @@ JNIEXPORT jlong JNICALL Java_dev_mrwick_pdf_Pdfium_open(JNIEnv *env, jobject sel
     doc->file.m_FileLen = (unsigned long) st.st_size;
     doc->file.m_GetBlock = read_block;
     doc->file.m_Param = doc;
-    char *secret = NULL;
     if (password) {
         jsize length = (*env)->GetArrayLength(env, password);
-        secret = calloc((size_t) length + 1, 1);
-        if (secret) (*env)->GetByteArrayRegion(env, password, 0, length, (jbyte *) secret);
+        doc->password = calloc((size_t) length + 1, 1);
+        if (doc->password) (*env)->GetByteArrayRegion(env, password, 0, length, (jbyte *) doc->password);
     }
-    doc->pdf = FPDF_LoadCustomDocument(&doc->file, secret);
-    free(secret);
-    if (!doc->pdf) {
+    if (!load(doc)) {
         jlong error = -(jlong) FPDF_GetLastError();
         free_doc(doc);
         return error;
@@ -87,13 +119,23 @@ JNIEXPORT jfloatArray JNICALL Java_dev_mrwick_pdf_Pdfium_pageSizes(JNIEnv *env, 
     return sizes;
 }
 
-JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdf_Pdfium_render(JNIEnv *env, jobject self, jlong doc, jint index, jobject bitmap,
+JNIEXPORT void JNICALL Java_dev_mrwick_pdf_Pdfium_stop(JNIEnv *env, jobject self, jlong doc, jboolean stop) {
+    (void) env, (void) self;
+    atomic_store(&((Doc *) (intptr_t) doc)->stop, stop);
+}
+
+static FPDF_BOOL must_stop(IFSDK_PAUSE *pause) {
+    return atomic_load(&((Doc *) pause->user)->stop);
+}
+
+JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdf_Pdfium_render(JNIEnv *env, jobject self, jlong handle, jint index, jobject bitmap,
                                                               jint left, jint top, jint width, jint height) {
     (void) self;
+    Doc *doc = (Doc *) (intptr_t) handle;
     AndroidBitmapInfo info;
     void *pixels;
     if (AndroidBitmap_getInfo(env, bitmap, &info) != 0 || info.format != ANDROID_BITMAP_FORMAT_RGBA_8888) return JNI_FALSE;
-    FPDF_PAGE page = FPDF_LoadPage(((Doc *) (intptr_t) doc)->pdf, index);
+    FPDF_PAGE page = fresh_page(doc, index);
     if (!page) return JNI_FALSE;
     jboolean ok = JNI_FALSE;
     if (AndroidBitmap_lockPixels(env, bitmap, &pixels) == 0) {
@@ -101,9 +143,16 @@ JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdf_Pdfium_render(JNIEnv *env, jobjec
         if (target) {
             FPDFBitmap_FillRect(target, left, top, width, height, 0xFFFFFFFF);
             // Android wants RGBA and PDFium writes BGRA, so swap the bytes.
-            FPDF_RenderPageBitmap(target, page, left, top, width, height, 0, FPDF_ANNOT | FPDF_REVERSE_BYTE_ORDER);
+            const int flags = FPDF_ANNOT | FPDF_REVERSE_BYTE_ORDER;
+            IFSDK_PAUSE pause = {1, must_stop, doc};
+            int state = FPDF_RenderPageBitmap_Start(target, page, left, top, width, height, 0, flags, &pause);
+            FPDF_RenderPage_Close(page);
+            ok = state != FPDF_RENDER_TOBECONTINUED;
+            if (ok && doc->form) {
+                FPDF_FFLDraw(doc->form, target, page, left, top, width, height, 0, flags);
+                FORM_OnBeforeClosePage(page, doc->form); // Drops what FPDF_FFLDraw keeps for the page.
+            }
             FPDFBitmap_Destroy(target);
-            ok = JNI_TRUE;
         }
         AndroidBitmap_unlockPixels(env, bitmap);
     }
@@ -119,7 +168,7 @@ JNIEXPORT jfloatArray JNICALL Java_dev_mrwick_pdf_Pdfium_find(JNIEnv *env, jobje
     jfloatArray result = NULL;
     jfloat *boxes = NULL;
     int used = 0, room = 0;
-    FPDF_PAGE page = FPDF_LoadPage(((Doc *) (intptr_t) doc)->pdf, index);
+    FPDF_PAGE page = fresh_page((Doc *) (intptr_t) doc, index);
     FPDF_TEXTPAGE text = page ? FPDFText_LoadPage(page) : NULL;
     jsize length = (*env)->GetStringLength(env, query);
     jchar *words = calloc((size_t) length + 1, sizeof(jchar)); // PDFium needs the zero at the end.

@@ -29,9 +29,13 @@ object Pdfium {
 
     /**
      * Draws page [index] into an ARGB_8888 [bitmap], scaled to [width] by [height] with its corner
-     * at [left], [top]. The page can be larger than the bitmap. Only the overlap is drawn.
+     * at [left], [top]. The page can be larger than the bitmap. Only the overlap is drawn. Returns
+     * false if the page is broken or if [stop] ended the drawing.
      */
     external fun render(doc: Long, index: Int, bitmap: Bitmap, left: Int, top: Int, width: Int, height: Int): Boolean
+
+    /** While [stop] is true, each [render] ends as soon as it can. The only call that is allowed on another thread. */
+    external fun stop(doc: Long, stop: Boolean)
 
     /**
      * Finds [query] on page [index]. Returns null if the page has no text. If not, returns 5 numbers

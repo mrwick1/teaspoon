@@ -3,11 +3,13 @@ package dev.mrwick.pdf
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.text.InputType
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -15,6 +17,7 @@ import android.view.WindowManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 
@@ -51,8 +54,11 @@ class MainActivity : Activity() {
 
     private fun nameOf(uri: Uri): String {
         val name = try {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            contentResolver.query(uri, null, null, null, null)?.use {
+                fun text(column: String) = it.getColumnIndex(column).let { i -> if (i < 0) null else it.getString(i) }
+                // Older phones have no name for a PDF in their own file list, only its path.
+                if (it.moveToFirst()) text(OpenableColumns.DISPLAY_NAME) ?: text("_data")?.substringAfterLast('/') else null
+            }
         } catch (e: Exception) { // As above. A name is not worth a failed open.
             null
         }
@@ -107,13 +113,22 @@ class MainActivity : Activity() {
         val field = EditText(this)
         field.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         field.setHint(R.string.password)
-        val box = FrameLayout(this)
-        val side = (20 * resources.displayMetrics.density).toInt()
-        box.setPadding(side, side / 2, side, 0)
+        field.typeface = Typeface.DEFAULT // Android gives a password field another font.
+        // The message part of the dialog is taller, and then the keyboard covers the buttons on a small screen.
+        val message = TextView(this)
+        message.setTextAppearance(android.R.style.TextAppearance_Material_Subhead)
+        message.setSingleLine()
+        message.ellipsize = TextUtils.TruncateAt.END
+        message.text = from.name
+        message.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        val side = (24 * resources.displayMetrics.density).toInt()
+        box.setPadding(side, 0, side, 0)
+        box.addView(message)
         box.addView(field)
         val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.password_title)
-            .setMessage(from.name)
             .setView(box)
             .setPositiveButton(R.string.unlock, null)
             .setNegativeButton(R.string.cancel) { it, _ -> it.cancel() }
@@ -124,7 +139,6 @@ class MainActivity : Activity() {
             .create()
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
         dialog.show()
-        dialog.findViewById<View>(android.R.id.message).accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         field.requestFocus()
         // Set here, because a listener in the builder closes the dialog on a wrong password.
         val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
@@ -132,7 +146,7 @@ class MainActivity : Activity() {
             button.isEnabled = false // One try at a time.
             open(from, field.text.toString(), onWrongPassword = {
                 button.isEnabled = true
-                dialog.setMessage(getString(R.string.password_wrong)) // An error on the field would cover the buttons.
+                message.setText(R.string.password_wrong) // An error on the field would cover the buttons.
                 field.selectAll()
             }, onOpen = dialog::dismiss)
         }
