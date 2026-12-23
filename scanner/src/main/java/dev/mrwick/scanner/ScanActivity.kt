@@ -47,6 +47,7 @@ class ScanActivity : Activity() {
     private var working = false
     private var instead: Int? = null // The page that the next photo replaces.
     private val adapter = Adapter()
+    private val waiting = mutableSetOf<Int>() // The pages that this screen waits for.
     private val pictures = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
@@ -102,7 +103,14 @@ class ScanActivity : Activity() {
         findViewById<View>(R.id.help).visibility = if (count == 0) View.INVISIBLE else View.VISIBLE
         findViewById<View>(R.id.delete_all).visibility = if (count == 0) View.INVISIBLE else View.VISIBLE
         findViewById<TextView>(R.id.save).setText(if (working) R.string.working else R.string.save)
-        for (id in listOf(R.id.save, R.id.share, R.id.delete_all)) enable(id, count > 0 && !working)
+        // A PDF must not get a page before its corners are set.
+        val searching = draft.pages.filter { !it.found }
+        for (page in searching) if (waiting.add(page.id)) draft.search(page.id) {
+            waiting.remove(page.id)
+            if (!isDestroyed) refresh()
+        }
+        for (id in listOf(R.id.save, R.id.share)) enable(id, count > 0 && !working && searching.isEmpty())
+        enable(R.id.delete_all, count > 0 && !working)
         for (id in listOf(R.id.take, R.id.choose, R.id.grid)) enable(id, !working)
         adapter.notifyDataSetChanged()
     }
@@ -129,7 +137,7 @@ class ScanActivity : Activity() {
             if (picture != null) view.setImageBitmap(picture)
             else {
                 view.setImageResource(Ui.drawable.page_empty)
-                draw(cell, page)
+                if (page.found) draw(cell, page) // Before that the finished page would be made twice.
             }
             return cell
         }

@@ -14,6 +14,7 @@ import dev.mrwick.pdfium.Pdfium
 import dev.mrwick.pdfium.imagesToPdf
 import java.io.File
 import java.util.concurrent.FutureTask
+import org.json.JSONArray
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -40,6 +41,7 @@ class ScanTest {
 
     private fun again() {
         waitForWorker()
+        phone.waitForIdleSync() // The end of a search runs on the main thread.
         Draft.forget()
         draft = Draft.of(app)
     }
@@ -48,6 +50,13 @@ class ScanTest {
         val photo = Bitmap.createBitmap(600, 800, Bitmap.Config.ARGB_8888)
         photo.eraseColor(color)
         return photo.saveTo(File(app.cacheDir, "new"))
+    }
+
+    private fun paperFile() = paperPhoto(width = 950).saveTo(File(app.cacheDir, "new"))
+
+    private fun searched() {
+        waitForWorker()
+        phone.waitForIdleSync()
     }
 
     @Before
@@ -68,6 +77,72 @@ class ScanTest {
         assertEquals(listOf(first.id, second.id), draft.pages.map { it.id })
         assertArrayEquals(PAPER, draft.pages[1].corners, 0f)
         assertEquals(3 to true, draft.pages[1].run { turns to blackAndWhite })
+    }
+
+    @Test
+    fun aNewPhotoGetsTheCornersOfThePaper() {
+        val page = main { draft.add(paperFile())!! }
+        assertFalse(page.found)
+        main { draft.search(page.id) }
+        searched()
+        assertTrue(draft.pages[0].found)
+        assertArrayEquals(PAPER, draft.pages[0].corners, 0.02f)
+        again()
+        assertTrue(draft.pages[0].found)
+        assertArrayEquals(PAPER, draft.pages[0].corners, 0.02f)
+    }
+
+    @Test
+    fun aChangeBeforeTheSearchEndsIsKept() {
+        val corners = floatArrayOf(.1f, .1f, .9f, .1f, .9f, .9f, .1f, .9f)
+        val first = main { draft.add(paperFile())!! }
+        val second = main { draft.add(paperFile())!! }
+        main {
+            draft.search(first.id)
+            draft.search(second.id)
+            draft.search(second.id) // Twice is the same as once.
+            draft.change(first.change(corners = corners))
+            draft.change(second.change(turns = 1))
+        }
+        searched()
+        assertArrayEquals(corners, draft.pages[0].corners, 0f)
+        assertArrayEquals(WHOLE, draft.pages[1].corners, 0f)
+        assertEquals(1, draft.pages[1].turns)
+    }
+
+    @Test
+    fun aPhotoWithoutPaperKeepsTheWholePhoto() {
+        val page = main { draft.add(photo())!! }
+        main { draft.search(page.id) }
+        searched()
+        assertTrue(draft.pages[0].found)
+        assertArrayEquals(WHOLE, draft.pages[0].corners, 0f)
+    }
+
+    @Test
+    fun aScanFromAnOldVersionKeepsItsCorners() {
+        val page = main { draft.add(photo())!! }
+        main { draft.change(page.change(corners = PAPER)) }
+        waitForWorker()
+        val file = File(app.filesDir, "scan/pages.json")
+        val old = JSONArray(file.readText()).also { for (i in 0 until it.length()) it.getJSONObject(i).remove("found") }
+        file.writeText(old.toString())
+        again()
+        assertTrue(draft.pages[0].found)
+        assertArrayEquals(PAPER, draft.pages[0].corners, 0f)
+    }
+
+    @Test
+    fun aPageThatWasNotSearchedIsSearchedWhenTheScreenOpens() {
+        main { draft.add(paperFile()) }
+        again() // As after Android ended the app before the search ended.
+        assertFalse(draft.pages[0].found)
+        val scan = open(ScanActivity::class.java, 0)
+        searched()
+        searched()
+        assertTrue(draft.pages[0].found)
+        assertArrayEquals(PAPER, draft.pages[0].corners, 0.02f)
+        scan.finish()
     }
 
     @Test

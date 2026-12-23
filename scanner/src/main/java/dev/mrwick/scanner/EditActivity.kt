@@ -16,6 +16,7 @@ class EditActivity : Activity() {
     private val draft by lazy { Draft.of(this) }
     private lateinit var page: ScanPage
     private lateinit var crop: CropView
+    private var warnings = listOf<String>()
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -79,13 +80,19 @@ class EditActivity : Activity() {
             runOnUiThread {
                 crop.photo = photo
                 warn(found)
+                draft.search(page.id, photo) { set ->
+                    if (isDestroyed) return@search
+                    page = draft.page(page.id) ?: return@search
+                    crop.show(page)
+                    if (set) say(true)
+                }
             }
         }
     }
 
     private fun warn(found: Findings) {
         val sides = found.cut.map { getString(listOf(R.string.side_left, R.string.side_top, R.string.side_right, R.string.side_bottom)[it.ordinal]) }
-        val warnings = listOfNotNull(
+        warnings = listOfNotNull(
             if (found.blurry) getString(R.string.blurry) else null,
             when (sides.size) {
                 0 -> null
@@ -93,7 +100,13 @@ class EditActivity : Activity() {
                 else -> getString(R.string.cut_off, sides.joinToString(", "))
             },
         )
-        if (warnings.isNotEmpty()) findViewById<TextView>(R.id.message).text = warnings.joinToString("\n")
+        say(false)
+    }
+
+    /** The warnings come first, and the corners after them. */
+    private fun say(set: Boolean) {
+        val lines = warnings + listOfNotNull(if (set) getString(R.string.corners_set) else null)
+        if (lines.isNotEmpty()) findViewById<TextView>(R.id.message).text = lines.joinToString("\n")
     }
 
     companion object {

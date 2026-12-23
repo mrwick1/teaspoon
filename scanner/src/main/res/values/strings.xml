@@ -40,6 +40,7 @@
     <string name="take_again">Take again</string>
     <string name="next_page">Next page</string>
     <string name="drag_corners">Drag the corners to the corners of the paper.</string>
+    <string name="corners_set">The corners are set. Check them.</string>
     <string name="corner_1">Top left corner</string>
     <string name="corner_2">Top right corner</string>
     <string name="corner_3">Bottom right corner</string>
