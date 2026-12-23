@@ -77,7 +77,7 @@ private enum class Size(val label: Int, val dpi: Int = 0, val quality: Int = 0) 
     FULL(R.string.size_full), SMALLER(R.string.size_smaller, 150, 75), SMALLEST(R.string.size_smallest, 100, 50)
 }
 
-/** Shows the pages of one or more PDFs and images. An image is a page. You move, turn and delete them, write and sign on them, and save the result as a new PDF. */
+/** Shows the pages of one or more PDFs and images. An image is a page. You move, turn and delete them, write, sign and highlight on them, and save the result as a new PDF. */
 class PagesActivity : Activity() {
     private val pages = Pages()
     private val sources = ArrayList<Opened.Pdf>()
@@ -106,7 +106,7 @@ class PagesActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         gridScreen = layoutInflater.inflate(R.layout.pages, null)
-        editor = EditScreen(this, pages, ::size, ::picture, ::fields, ::fill, { startActivityForResult(it, PHOTO) }, { startActivityForResult(it, EXPORT) }, ::closeEditor)
+        editor = EditScreen(this, pages, ::size, ::picture, ::fields, ::readText, ::fill, { startActivityForResult(it, PHOTO) }, { startActivityForResult(it, EXPORT) }, ::closeEditor)
         setScreen(FrameLayout(this).apply { addView(gridScreen); addView(editor.view) })
         title.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE // Says how many pages you selected.
         grid = findViewById(R.id.grid)
@@ -360,6 +360,19 @@ class PagesActivity : Activity() {
 
     private fun fields(page: Page) = if (isDestroyed || page.source in images) emptyList() else Pdfium.fields(sources[page.source].doc, page.index)
 
+    private fun readText(page: Page): PageText {
+        val size = size(page)
+        if (isDestroyed || size == null || page.source in images) return PageText(emptyList(), emptyList())
+        val doc = sources[page.source].doc
+        fun boxes(numbers: FloatArray) = List(numbers.size / 4) { i ->
+            RectF(numbers[i * 4] * size.width, numbers[i * 4 + 1] * size.height, numbers[i * 4 + 2] * size.width, numbers[i * 4 + 3] * size.height)
+        }
+        fun seen(box: RectF) = box.intersects(0f, 0f, size.width, size.height) // Some files have text next to the page.
+        val words = Pdfium.words(doc, page.index)?.let(::boxes).orEmpty().filter(::seen)
+        val lines = Pdfium.text(doc, page.index)?.let { (text, numbers) -> (text as String).split('\n').map(String::trim).zip(boxes(numbers as FloatArray)) }
+        return PageText(words, lines.orEmpty().filter { seen(it.second) })
+    }
+
     /** Puts the answers of [pages] into the open forms. What you draw or save after this has them. */
     private fun fill() {
         for (page in pages.all.distinctBy { it.source }) {
@@ -526,7 +539,7 @@ class PagesActivity : Activity() {
         // Not straight into the new file: you can choose a file to replace, and it can be one that we still read.
         val part = File.createTempFile("save", ".pdf", cacheDir)
         val over = File.createTempFile("marks", ".pdf", cacheDir)
-        val marked = list.filter { it.marks.isNotEmpty() }
+        val marked = list.filter { page -> page.marks.any { it.thing !is Highlight } }
         Pdfium.thread.execute {
             var picture: Bitmap? = null
             var marks = 0L
@@ -539,7 +552,7 @@ class PagesActivity : Activity() {
                 ParcelFileDescriptor.open(part, MODE_CREATE or MODE_TRUNCATE or MODE_READ_WRITE).use {
                     Pdfium.save(
                         it.fd, base, docs, IntArray(list.size) { i -> list[i].source }, IntArray(list.size) { i -> list[i].index },
-                        IntArray(list.size) { i -> list[i].turns }, marks, IntArray(list.size) { i -> marked.indexOf(list[i]) }
+                        IntArray(list.size) { i -> list[i].turns }, marks, IntArray(list.size) { i -> marked.indexOf(list[i]) }, lights(list)
                     )
                 } && check(part, list.size) { picture = it }
             } catch (e: Exception) { // No space.
@@ -605,14 +618,26 @@ class PagesActivity : Activity() {
         }
     }
 
-    /** Writes a PDF with only the marks. Android puts the letters that you used in it, so the text looks the same on each device. */
+    /** The highlights, as [Pdfium.save] wants them. */
+    private fun lights(list: List<Page>) = list.flatMapIndexed { i, page ->
+        page.marks.flatMap { mark ->
+            val boxes = (mark.thing as? Highlight)?.boxes ?: return@flatMap emptyList()
+            val size = size(page)!!
+            val all = mark.box
+            listOf(i, Color.red(mark.color), Color.green(mark.color), Color.blue(mark.color), boxes.size).map(Int::toFloat) + boxes.flatMap {
+                listOf((all.left + it.left) / size.width, (all.top + it.top) / size.height, (all.left + it.right) / size.width, (all.top + it.bottom) / size.height)
+            }
+        }
+    }.toFloatArray()
+
+    /** Writes a PDF with only the other marks. Android puts the letters that you used in it, so the text looks the same on each device. */
     private fun drawMarks(list: List<Page>, to: File) {
         val pdf = PdfDocument()
         try {
             for (page in list) {
                 val size = size(page)!!
                 val sheet = pdf.startPage(PdfDocument.PageInfo.Builder(ceil(size.width).toInt(), ceil(size.height).toInt(), 1).create())
-                page.marks.forEach { it.draw(sheet.canvas) }
+                page.marks.filter { it.thing !is Highlight }.forEach { it.draw(sheet.canvas) }
                 pdf.finishPage(sheet)
             }
             to.outputStream().use(pdf::writeTo)

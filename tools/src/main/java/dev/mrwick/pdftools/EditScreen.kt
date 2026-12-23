@@ -41,13 +41,18 @@ import kotlin.math.roundToInt
 
 private val inks = listOf(R.id.black to 0xFF000000.toInt(), R.id.blue to 0xFF1F3FBF.toInt(), R.id.red to 0xFFC62828.toInt())
 
-/** Shows one page over the page grid. You write and sign on it, and fill in its form. Each step goes to [pages], so Undo works as in the grid. */
+private val lights = listOf(R.id.black to 0xFFFFEE58.toInt(), R.id.blue to 0xFFA5E88F.toInt(), R.id.red to 0xFFFFB3D1.toInt())
+private val inkNames = listOf(R.string.black, R.string.blue, R.string.red)
+private val lightNames = listOf(R.string.yellow, R.string.green, R.string.pink)
+
+/** Shows one page over the page grid. You write, sign and highlight on it, and fill in its form. Each step goes to [pages], so Undo works as in the grid. */
 class EditScreen(
     private val activity: Activity,
     private val pages: Pages,
     private val size: (Page) -> SizeF?,
     private val picture: (Page, RectF, Float) -> Bitmap,
     private val fields: (Page) -> List<Field>,
+    private val readText: (Page) -> PageText,
     private val fill: () -> Unit,
     private val choosePhoto: (Intent) -> Unit,
     private val chooseFolder: (Intent) -> Unit,
@@ -63,6 +68,8 @@ class EditScreen(
     private var selected = -1
     private var stepsBefore = 0
     private var color = inks[0].second
+    private var marker = lights[0].second
+    private var lighting = false // You highlight now.
     private var textSize = 0f // The size of your last text, so that all answers on a form look the same.
     private var signBox: Field? = null // The box that you sign in, if you tapped one.
     private var waiting: Signature? = null // From a photo. The page may not be open again yet.
@@ -77,18 +84,26 @@ class EditScreen(
         click(R.id.page_after) { step(1) }
         click(R.id.add_text) { askText(null) }
         click(R.id.sign) { sign(null) }
+        click(R.id.highlight) { light(true) }
+        click(R.id.stop_highlight) { light(false) }
         click(R.id.change_mark) { askChange() }
         click(R.id.delete_mark) { act(selected, R.id.erase) }
-        for ((button, ink) in inks) {
-            view.findViewById<ColorDot>(button).color = ink
-            click(button) {
-                color = ink
-                change(selected, page!!.marks[selected].copy(color = ink))
-            }
+        for ((i, dot) in inks.withIndex()) click(dot.first) {
+            val mark = page?.marks?.getOrNull(selected)
+            val new = colors(mark)[i].second
+            if (mark == null || mark.thing is Highlight) marker = new else color = new
+            if (mark == null) show() else change(selected, mark.copy(color = new))
         }
     }
 
     private fun click(button: Int, action: () -> Unit) = view.findViewById<View>(button).setOnClickListener { action() }
+
+    private fun colors(mark: Mark?) = if (mark == null || mark.thing is Highlight) lights else inks
+
+    private fun light(on: Boolean) {
+        lighting = on
+        select(-1)
+    }
 
     private val page get() = pages.all.find { it.id == id }
 
@@ -107,19 +122,21 @@ class EditScreen(
 
     private fun close() {
         id = -1
+        lighting = false
+        sheet.marker = 0
         view.visibility = View.GONE
         closed()
     }
 
     fun back() {
-        if (selected < 0) return close()
-        select(-1)
+        if (selected >= 0) select(-1) else if (lighting) light(false) else close()
     }
 
     private fun show() {
         val page = page ?: return close()
         fill()
         sheet.show(page, size(page)!!, selected)
+        sheet.marker = if (lighting) marker else 0
         val place = pages.all.indexOf(page)
         val mark = page.marks.getOrNull(selected)
         view.findViewById<TextView>(Ui.id.title).run {
@@ -136,11 +153,27 @@ class EditScreen(
             isEnabled = on
             alpha = if (on) 1f else 0.4f
         }
-        show(R.id.for_page, mark == null)
-        show(R.id.for_mark, mark != null)
+        show(R.id.for_page, mark == null && !lighting)
+        show(R.id.for_mark, mark != null || lighting)
+        show(R.id.delete_mark, mark != null)
+        show(R.id.stop_highlight, mark == null)
         show(R.id.change_mark, mark?.thing is Words)
-        view.findViewById<TextView>(R.id.edit_help).setText(if (mark != null) R.string.mark_help else if (sheet.fields.isEmpty()) R.string.edit_help else R.string.form_help)
-        for ((button, ink) in inks) view.findViewById<View>(button).isSelected = mark?.color == ink
+        view.findViewById<TextView>(R.id.edit_help).setText(
+            when {
+                mark?.thing is Highlight -> R.string.highlight_change
+                mark != null -> R.string.mark_help
+                lighting -> if (sheet.text?.words?.isEmpty() == true) R.string.highlight_scan else R.string.highlight_help
+                sheet.fields.isEmpty() -> R.string.edit_help
+                else -> R.string.form_help
+            }
+        )
+        val names = if (colors(mark) == lights) lightNames else inkNames
+        for ((i, dot) in colors(mark).withIndex()) view.findViewById<ColorDot>(dot.first).run {
+            color = dot.second
+            contentDescription = activity.getString(names[i])
+            isSelected = (mark?.color ?: marker) == dot.second
+            invalidate()
+        }
     }
 
     private fun select(place: Int) {
@@ -179,10 +212,17 @@ class EditScreen(
 
     override fun showFields() = show()
 
+    override fun text(page: Page) = readText(page)
+
+    override fun light(boxes: List<RectF>) {
+        val page = page ?: return
+        change(page.marks + Highlight.on(boxes, marker))
+    }
+
     override fun tapPage(x: Float, y: Float) {
         val size = size(page ?: return)!!
         if (selected >= 0) select(-1)
-        else if (x in 0f..size.width && y in 0f..size.height) askText(x to y)
+        else if (!lighting && x in 0f..size.width && y in 0f..size.height) askText(x to y)
     }
 
     override fun tapMark(place: Int) {

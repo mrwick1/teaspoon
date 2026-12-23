@@ -1,5 +1,6 @@
 package dev.mrwick.pdftools
 
+import android.graphics.RectF
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.mrwick.files.sortKey
 import org.junit.Assert.assertEquals
@@ -57,5 +58,12 @@ class PagesTest {
         pages.toggle(1)
         pages.toggle(3)
         assertEquals(listOf(3, 1), pages.toSave.map { it.id })
+    }
+
+    @Test
+    fun joinsTheWordsOfALine() {
+        val words = listOf(RectF(10f, 10f, 40f, 22f), RectF(43f, 11f, 80f, 22f), RectF(10f, 20f, 30f, 32f), RectF(200f, 20f, 230f, 32f))
+        // The two lines meet at 21, and the word in the other column stays on its own.
+        assertEquals(listOf(RectF(10f, 10f, 80f, 21f), RectF(10f, 21f, 30f, 32f), RectF(200f, 20f, 230f, 32f)), joined(words))
     }
 }
