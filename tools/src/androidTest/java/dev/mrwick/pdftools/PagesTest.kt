@@ -19,6 +19,11 @@ class PagesTest {
     }
 
     @Test
+    fun sortsFilesAsAPersonDoes() {
+        assertEquals(listOf("Page 2.jpg", "page 10.jpg", "Scan.pdf"), listOf("page 10.jpg", "Scan.pdf", "Page 2.jpg").sortedBy(::sortKey))
+    }
+
+    @Test
     fun undoGoesBackOneStepAtATime() {
         pages.toggle(1)
         pages.turnSelected()

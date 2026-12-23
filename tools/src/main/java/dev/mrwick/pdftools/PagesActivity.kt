@@ -18,7 +18,6 @@ import android.util.LruCache
 import android.view.DragEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.BaseAdapter
 import android.widget.GridView
 import android.widget.TextView
@@ -28,7 +27,9 @@ import dev.mrwick.pdfium.Pdfium
 import dev.mrwick.pdfium.Recents
 import dev.mrwick.pdfium.disk
 import dev.mrwick.pdfium.fingerprint
+import dev.mrwick.pdfium.isImage
 import dev.mrwick.pdfium.nameOf
+import dev.mrwick.pdfium.openImage
 import dev.mrwick.pdfium.openPdf
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.setScreen
@@ -39,10 +40,11 @@ import kotlin.math.roundToInt
 private const val ADD = 0
 private const val SAVE = 1
 
-/** Shows the pages of one or more PDFs. You move, turn and delete them, and save the result as a new PDF. */
+/** Shows the pages of one or more PDFs and images. An image is a page. You move, turn and delete them, and save the result as a new PDF. */
 class PagesActivity : Activity() {
     private val pages = Pages()
     private val sources = ArrayList<Opened.Pdf>()
+    private val images = HashSet<Int>() // The places in [sources] of the images.
     private val saved by lazy { Recents(this) }
     private val waiting = ArrayDeque<Uri>() // Files to open, one after the other. Each can ask for a password.
     private var opening: Uri? = null
@@ -61,6 +63,7 @@ class PagesActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         setScreen(layoutInflater.inflate(R.layout.pages, null))
+        findViewById<View>(Ui.id.title).accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE // Says how many pages you selected.
         grid = findViewById(R.id.grid)
         grid.adapter = adapter
         grid.setOnItemClickListener { _, _, place, _ -> pages.toggle(pages.all[place].id); refresh() }
@@ -72,7 +75,7 @@ class PagesActivity : Activity() {
         click(R.id.unselect) { pages.unselect() }
         click(R.id.rotate) { pages.turnSelected() }
         click(R.id.delete) { pages.deleteSelected() }
-        findViewById<View>(R.id.add).setOnClickListener { startActivityForResult(choosePdfs, ADD) }
+        findViewById<View>(R.id.add).setOnClickListener { startActivityForResult(chooseFiles, ADD) }
         findViewById<View>(R.id.save).setOnClickListener { chooseName() }
         if (state == null) waiting += intent.chosen()
         else {
@@ -135,9 +138,11 @@ class PagesActivity : Activity() {
             saveTo = null
             return
         }
-        openPdf(uri, saved) {
+        val image = isImage(uri)
+        val done = { it: Opened ->
             when (it) {
                 is Opened.Pdf -> {
+                    if (image) images += sources.size
                     sources += it
                     if (restoring == null) pages.add(sources.size - 1, it.sizes.size / 2)
                     spinner.visibility = View.GONE
@@ -149,6 +154,7 @@ class PagesActivity : Activity() {
             refresh()
             openNext()
         }
+        if (image) openImage(uri, done) else openPdf(uri, saved, done)
     }
 
     private fun tell(text: String) = Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
@@ -196,7 +202,7 @@ class PagesActivity : Activity() {
         override fun hasStableIds() = true
 
         override fun getView(place: Int, old: View?, parent: ViewGroup): View {
-            val cell = old as? PageCell ?: PageCell(this@PagesActivity).apply { accessibilityDelegate = Moves() }
+            val cell = old as? PageCell ?: PageCell(this@PagesActivity, ::move)
             val page = order[place]
             cell.show(page, place, ratio(page), page.id in pages.selected)
             cell.alpha = if (page.id in dragged) 0.3f else 1f
@@ -218,7 +224,9 @@ class PagesActivity : Activity() {
         // The cell can show another page by now, after a fast scroll.
         if (isDestroyed || cell.page?.id != page.id) return@execute
         val key = page.source to page.index
-        val picture = pictures[key] ?: render(sources[page.source].doc, page.index, ratio(page), 120).also { pictures.put(key, it) }
+        val doc = sources[page.source].doc
+        val picture = pictures[key] ?: render(doc, page.index, ratio(page), 120).also { pictures.put(key, it) }
+        if (page.source in images) Pdfium.forget(doc) // A long list of photos would fill the memory.
         runOnUiThread { if (cell.page?.id == page.id) cell.picture = picture }
     }
 
@@ -295,28 +303,15 @@ class PagesActivity : Activity() {
         }
     }
 
-    /** A screen reader cannot drag, so it gets two actions. */
-    private inner class Moves : View.AccessibilityDelegate() {
-        override fun onInitializeAccessibilityNodeInfo(cell: View, info: AccessibilityNodeInfo) {
-            super.onInitializeAccessibilityNodeInfo(cell, info)
-            info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.move_earlier, getString(R.string.move_earlier)))
-            info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.move_later, getString(R.string.move_later)))
-        }
-
-        override fun performAccessibilityAction(cell: View, action: Int, extras: Bundle?): Boolean {
-            val step = when (action) {
-                R.id.move_earlier -> -1
-                R.id.move_later -> 1
-                else -> return super.performAccessibilityAction(cell, action, extras)
-            }
-            val id = (cell as PageCell).page?.id ?: return false
-            val place = pages.all.indexOfFirst { it.id == id }
-            if (place + step !in pages.all.indices) return false
-            pages.change(pages.moved(setOf(id), place + step))
-            refresh()
-            cell.announceForAccessibility(getString(R.string.page, place + step + 1))
-            return true
-        }
+    /** Moves the page of a cell by one place, for a screen reader. */
+    private fun move(cell: PageCell, step: Int): Boolean {
+        val id = cell.page?.id ?: return false
+        val place = pages.all.indexOfFirst { it.id == id }
+        if (place + step !in pages.all.indices) return false
+        pages.change(pages.moved(setOf(id), place + step))
+        refresh()
+        cell.announceForAccessibility(getString(R.string.page, place + step + 1))
+        return true
     }
 
     // Save
@@ -324,12 +319,13 @@ class PagesActivity : Activity() {
     private fun chooseName() {
         val chosen = pages.toSave
         val used = chosen.map { it.source }.distinct()
-        val name = sources[used[0]].name.removeSuffix(".pdf").removeSuffix(".PDF")
+        val name = sources[used[0]].name.run { if (used[0] in images) substringBeforeLast('.') else removeSuffix(".pdf").removeSuffix(".PDF") }
         startActivityForResult(
             Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf").putExtra(
                 Intent.EXTRA_TITLE,
                 when {
                     used.size > 1 -> getString(R.string.name_combined)
+                    used[0] in images -> name
                     chosen.size < pages.all.size -> getString(R.string.name_pages, name)
                     else -> getString(R.string.name_edited, name)
                 } + ".pdf"
@@ -339,10 +335,11 @@ class PagesActivity : Activity() {
 
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         if (request == ADD) {
-            waiting += data?.chosen().orEmpty()
-            if (opening == null && waiting.isNotEmpty()) openNext()
-            refresh()
-            return
+            return byName(data?.chosen().orEmpty()) {
+                waiting += it
+                if (opening == null && waiting.isNotEmpty()) openNext()
+                refresh()
+            }
         }
         val to = data?.data ?: return
         if (opening == null) save(pages.toSave, to) else saveTo = to
@@ -354,10 +351,11 @@ class PagesActivity : Activity() {
         tell(getString(why))
     }
 
-    /** A source that keeps all of its pages can keep its bookmarks and its form too. Takes the biggest, which saves the most memory. */
+    /** A source that keeps all of its pages can keep its bookmarks and its form too. Takes the biggest, which saves the most memory, but an image has nothing to keep. */
     private fun base(list: List<Page>): Int {
         val kept = list.groupingBy { it.source }.eachCount()
-        return sources.indices.filter { kept[it] == sources[it].sizes.size / 2 }.maxByOrNull { sources[it].file.statSize } ?: -1
+        return sources.indices.filter { kept[it] == sources[it].sizes.size / 2 }
+            .maxWithOrNull(compareBy({ it !in images }, { sources[it].file.statSize })) ?: -1
     }
 
     /** PDFium holds the pages that it copies between documents in memory. */

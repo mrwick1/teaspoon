@@ -1,18 +1,25 @@
 package dev.mrwick.pdftools
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.Bundle
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.AdapterView
 import dev.mrwick.ui.R as Ui
 import kotlin.math.min
 
-/** A small page with its number below. A selected page has a frame and a tick. */
-class PageCell(context: Context) : View(context) {
+/**
+ * A small page with its number below. A selected page has a frame and a tick. A screen reader cannot
+ * drag, so it gets two actions that call [move] with -1 or 1.
+ */
+@SuppressLint("ViewConstructor")
+class PageCell(context: Context, private val move: (PageCell, Int) -> Boolean) : View(context) {
     /** The page as it is in the file. This view turns it. */
     var picture: Bitmap? = null
         set(value) {
@@ -101,5 +108,17 @@ class PageCell(context: Context) : View(context) {
         super.onInitializeAccessibilityNodeInfo(info)
         info.isCheckable = true
         info.isChecked = chosen
+        info.isClickable = true
+        info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+        info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.move_earlier, resources.getString(R.string.move_earlier)))
+        info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.move_later, resources.getString(R.string.move_later)))
+    }
+
+    // The grid adds the click to its cells itself, but not to cells from before the screen reader started.
+    override fun performAccessibilityAction(action: Int, extras: Bundle?) = when (action) {
+        AccessibilityNodeInfo.ACTION_CLICK -> (parent as? AdapterView<*>)?.run { performItemClick(this@PageCell, getPositionForView(this@PageCell), 0) } ?: false
+        R.id.move_earlier -> move(this, -1)
+        R.id.move_later -> move(this, 1)
+        else -> super.performAccessibilityAction(action, extras)
     }
 }

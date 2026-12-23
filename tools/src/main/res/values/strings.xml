@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Teaspoon PDF Tools</string>
-    <string name="choose">Choose PDFs</string>
-    <string name="empty">Combine PDFs, or move, turn and delete pages. The PDFs you save show up here.</string>
+    <string name="choose">Choose files</string>
+    <string name="empty">Combine PDFs and photos into one PDF, or move, turn and delete pages. The PDFs you save show up here.</string>
     <string name="saved_heading">Saved</string>
     <string name="clear_title">Clear this list?</string>
     <string name="clear_text">This empties the list. It does not delete the PDFs that you saved.</string>
@@ -9,17 +9,17 @@
     <string name="cannot_find">Can\'t find this file. It was moved or deleted.</string>
 
     <string name="help">Tap a page to select it. Hold and drag to move it.</string>
-    <string name="add">Add PDF</string>
+    <string name="add">Add files</string>
     <string name="select_all">Select all</string>
     <string name="rotate">Turn</string>
     <string name="delete">Delete</string>
     <string name="unselect">Unselect</string>
     <string name="undo">Undo</string>
-    <string name="no_pages">No pages left. Tap Undo to get them back, or add a PDF.</string>
+    <string name="no_pages">No pages left. Tap Undo to get them back, or add a file.</string>
     <string name="move_earlier">Move one place earlier</string>
     <string name="move_later">Move one place later</string>
     <string name="page">Page %d</string>
-    <plurals name="files"><item quantity="one">%d PDF</item><item quantity="other">%d PDFs</item></plurals>
+    <plurals name="files"><item quantity="one">%d file</item><item quantity="other">%d files</item></plurals>
     <plurals name="pages"><item quantity="one">%d page</item><item quantity="other">%d pages</item></plurals>
     <plurals name="selected"><item quantity="one">%d page selected</item><item quantity="other">%d pages selected</item></plurals>
 
