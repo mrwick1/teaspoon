@@ -10,11 +10,12 @@ Small Android apps. Each one does one job.
 | App | Job | State |
 |---|---|---|
 | [Teaspoon PDF](pdf) | Read a PDF | In progress |
+| [Teaspoon PDF Tools](tools) | Combine PDFs, and move, turn or delete pages | In progress |
 
 The apps share two parts:
 
 - [shared/ui](shared/ui): the look. Every app uses it.
-- [shared/pdfium](shared/pdfium): the PDF engine and the view that shows the pages. Only an app that works with PDFs uses it.
+- [shared/pdfium](shared/pdfium): the PDF engine, the code that opens a PDF, and the view that shows the pages. Only an app that works with PDFs uses it.
 
 We build this in the open. [Decisions](docs/decisions.md) says what we chose and why. [Log](docs/log.md) says what we built and measured.
 
@@ -23,7 +24,7 @@ We build this in the open. [Decisions](docs/decisions.md) says what we chose and
 You need JDK 17, Android SDK 36, NDK 27.1.12297006 and CMake 3.22.1.
 
     shared/pdfium/fetch-pdfium.sh
-    ./gradlew :pdf:assembleRelease
+    ./gradlew :pdf:assembleRelease :tools:assembleRelease
 
 PDFium comes from [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries). The script pins the version and checks each download.
 

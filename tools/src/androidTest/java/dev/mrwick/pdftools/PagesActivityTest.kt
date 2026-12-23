@@ -1,0 +1,122 @@
+package dev.mrwick.pdftools
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
+import android.widget.GridView
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class PagesActivityTest {
+    private val phone = InstrumentationRegistry.getInstrumentation()
+    private var screen: Activity = start()
+
+    private fun start(): Activity {
+        val file = File(phone.targetContext.cacheDir, "six.pdf")
+        val pdf = PdfDocument()
+        for (i in 1..6) pdf.finishPage(pdf.startPage(PdfDocument.PageInfo.Builder(200, 300, i).create()))
+        file.outputStream().use(pdf::writeTo)
+        val intent = Intent(phone.targetContext, PagesActivity::class.java).setData(Uri.fromFile(file)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return phone.startActivitySync(intent)
+    }
+
+    @After
+    fun finish() = screen.finish()
+
+    private val grid get() = screen.findViewById<GridView>(R.id.grid)
+
+    /** The page numbers in the file, in the order on the screen. */
+    private fun order(): List<Int> {
+        var order = listOf<Int>()
+        phone.runOnMainSync { order = List(grid.count) { (grid.getItemAtPosition(it) as Page).index + 1 } }
+        return order
+    }
+
+    private fun waitFor(what: String, check: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + 10_000
+        while (!check()) {
+            assertTrue(what, SystemClock.uptimeMillis() < end)
+            SystemClock.sleep(50)
+        }
+    }
+
+    private fun click(id: Int) = phone.runOnMainSync { screen.findViewById<View>(id).performClick() }
+
+    private fun select(vararg places: Int) = phone.runOnMainSync { places.forEach { grid.performItemClick(grid.getChildAt(it), it, 0) } }
+
+    private fun middle(place: Int): Pair<Float, Float> {
+        var middle = 0f to 0f
+        phone.runOnMainSync {
+            val cell = grid.getChildAt(place)
+            val at = IntArray(2).also(cell::getLocationOnScreen)
+            middle = at[0] + cell.width / 2f to at[1] + cell.height / 2f
+        }
+        return middle
+    }
+
+    private fun drag(from: Int, to: Int) {
+        val (x, y) = middle(from)
+        val (toX, toY) = middle(to)
+        val down = SystemClock.uptimeMillis()
+        fun touch(action: Int, x: Float, y: Float) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            phone.uiAutomation.injectInputEvent(event, true)
+            event.recycle()
+        }
+        touch(MotionEvent.ACTION_DOWN, x, y)
+        SystemClock.sleep(1000)
+        for (i in 1..20) {
+            touch(MotionEvent.ACTION_MOVE, x + (toX - x) * i / 20, y + (toY - y) * i / 20)
+            SystemClock.sleep(30)
+        }
+        touch(MotionEvent.ACTION_UP, toX, toY)
+    }
+
+    @Test
+    fun aDragMovesAPage() {
+        waitFor("open") { order().size == 6 && grid.childCount == 6 }
+        drag(0, 4)
+        waitFor("forward ${order()}") { order() == listOf(2, 3, 4, 5, 1, 6) }
+        SystemClock.sleep(500)
+        drag(4, 1)
+        waitFor("back ${order()}") { order() == listOf(2, 1, 3, 4, 5, 6) }
+        SystemClock.sleep(500)
+        select(0, 5)
+        drag(5, 2)
+        waitFor("together ${order()}") { order() == listOf(1, 3, 2, 6, 4, 5) || order() == listOf(1, 2, 6, 3, 4, 5) }
+        click(R.id.undo)
+        assertEquals(listOf(2, 1, 3, 4, 5, 6), order())
+    }
+
+    /** Android can end the activity while the file picker is open. */
+    @Test
+    fun keepsYourChangesWhenTheActivityStartsAgain() {
+        waitFor("open") { order().size == 6 && grid.childCount == 6 }
+        select(1)
+        click(R.id.delete)
+        select(0)
+        click(R.id.rotate)
+        val monitor = Instrumentation.ActivityMonitor(PagesActivity::class.java.name, null, false)
+        phone.addMonitor(monitor)
+        phone.runOnMainSync { screen.recreate() }
+        screen = phone.waitForMonitorWithTimeout(monitor, 10_000)!!
+        phone.removeMonitor(monitor)
+        waitFor("again") { order() == listOf(1, 3, 4, 5, 6) }
+        phone.runOnMainSync { assertEquals(1, (grid.getItemAtPosition(0) as Page).turns) }
+        assertEquals("1 page selected", screen.findViewById<android.widget.TextView>(dev.mrwick.ui.R.id.title).text)
+    }
+}
