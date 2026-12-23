@@ -1,0 +1,48 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <!-- Gets smaller and scrolls if the text is large, so the buttons always stay on the screen. -->
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView android:id="@+id/ask_title" style="@style/Heading" android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+            <TextView
+                android:id="@+id/ask_text"
+                style="@style/Quiet"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:accessibilityLiveRegion="polite" />
+
+            <EditText
+                android:id="@+id/ask_field"
+                style="@style/Field"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:importantForAutofill="no"
+                android:visibility="gone" />
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:baselineAligned="false">
+
+        <Button android:id="@+id/ask_no" style="@style/QuietButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+        <Button android:id="@+id/ask_yes" style="@style/MainButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="12dp" android:layout_weight="1" android:minHeight="48dp" />
+    </LinearLayout>
+</LinearLayout>

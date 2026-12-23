@@ -1,19 +1,12 @@
 package dev.mrwick.pdfium
 
 import android.app.Activity
-import android.app.AlertDialog
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.text.InputType
 import android.text.TextUtils
-import android.view.View
-import android.view.WindowManager
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.TextView
-import dev.mrwick.ui.R as Ui
+import dev.mrwick.ui.Ask
 
 /** What [openPdf] found. */
 sealed interface Opened {
@@ -100,47 +93,24 @@ private class Opening(
     }
 
     private fun askPassword() {
-        val field = EditText(activity)
-        field.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        field.setHint(R.string.password)
-        field.typeface = Typeface.DEFAULT // Android gives a password field another font.
-        // The message part of the dialog is taller, and then the keyboard covers the buttons on a small screen.
-        val message = TextView(activity)
-        message.setTextAppearance(android.R.style.TextAppearance_Material_Subhead)
-        message.setSingleLine()
-        message.ellipsize = TextUtils.TruncateAt.END
-        message.text = name
-        message.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        val box = LinearLayout(activity)
-        box.orientation = LinearLayout.VERTICAL
-        val side = (24 * activity.resources.displayMetrics.density).toInt()
-        box.setPadding(side, 0, side, 0)
-        box.addView(message)
-        box.addView(field)
-        val dialog = AlertDialog.Builder(activity)
-            .setTitle(R.string.password_title)
-            .setView(box)
-            .setPositiveButton(R.string.unlock, null)
-            .setNegativeButton(Ui.string.cancel) { it, _ -> it.cancel() }
-            .setOnCancelListener {
-                cancelled = true
-                file.close()
-                done(Opened.Cancelled)
-            }
-            .create()
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
-        dialog.show()
-        field.requestFocus()
-        // Set here, because a listener in the builder closes the dialog on a wrong password.
-        val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-        button.setOnClickListener {
-            button.isEnabled = false // One try at a time.
-            open(field.text.toString(), onWrongPassword = {
-                button.isEnabled = true
-                message.setText(R.string.password_wrong) // An error on the field would cover the buttons.
-                field.selectAll()
-            }, onOpen = dialog::dismiss)
+        val ask = Ask(activity, R.string.password_title, name, yes = R.string.unlock) {}
+        // One line, so that the keyboard does not cover the buttons on a small screen.
+        ask.text.setSingleLine()
+        ask.text.ellipsize = TextUtils.TruncateAt.END
+        val field = ask.input(R.string.password, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        ask.setOnCancelListener {
+            cancelled = true
+            file.close()
+            done(Opened.Cancelled)
         }
-        field.setOnEditorActionListener { _, _, _ -> button.performClick() }
+        ask.yes.setOnClickListener { // The card stays open on a wrong password.
+            ask.yes.isEnabled = false // One try at a time.
+            open(field.text.toString(), onWrongPassword = {
+                ask.yes.isEnabled = true
+                ask.text.setText(R.string.password_wrong) // An error on the field would cover the buttons.
+                field.selectAll()
+            }, onOpen = ask::dismiss)
+        }
+        ask.show()
     }
 }
