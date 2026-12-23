@@ -1,15 +1,18 @@
 <!-- A small photo in the corner of the big one that it was. The spoon is a hole, as in the PDF app. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path
-        android:pathData="M31.5,37A6,6 0 0 1 37.5,31H71A6,6 0 0 1 77,37V71A6,6 0 0 1 71,77"
-        android:strokeAlpha="0.5"
-        android:strokeColor="@color/brand"
-        android:strokeLineCap="round"
-        android:strokeWidth="4.5" />
-    <group android:scaleX="0.98" android:scaleY="0.98" android:translateX="-5.96" android:translateY="3.18">
+    <!-- Smaller than the space, so that a round icon has room at the corners. -->
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.9" android:scaleY="0.9">
         <path
-            android:fillColor="@color/brand"
-            android:fillType="evenOdd"
-            android:pathData="M42.05,40.63H66.55A6.12,6.12 0 0 1 72.67,46.75V71.25A6.12,6.12 0 0 1 66.55,77.37H42.05A6.12,6.12 0 0 1 35.93,71.25V46.75A6.12,6.12 0 0 1 42.05,40.63ZM65.76,47.98C68.46,50.67 67.74,54.99 64.69,58.04C61.45,61.28 57.14,61.28 54.55,61.20C53.87,61.24 53.43,61.53 52.93,62.10L44.84,71.63A1.93,1.93 0 0 1 42.11,68.90L51.64,60.81C52.21,60.31 52.50,59.87 52.54,59.19C52.46,56.60 52.46,52.29 55.70,49.05C58.75,46.00 63.07,45.28 65.76,47.98Z" />
+            android:pathData="M31.5,37A6,6 0 0 1 37.5,31H71A6,6 0 0 1 77,37V71A6,6 0 0 1 71,77"
+            android:strokeAlpha="0.5"
+            android:strokeColor="@color/brand"
+            android:strokeLineCap="round"
+            android:strokeWidth="4.5" />
+        <group android:scaleX="0.98" android:scaleY="0.98" android:translateX="-5.96" android:translateY="3.18">
+            <path
+                android:fillColor="@color/brand"
+                android:fillType="evenOdd"
+                android:pathData="M42.05,40.63H66.55A6.12,6.12 0 0 1 72.67,46.75V71.25A6.12,6.12 0 0 1 66.55,77.37H42.05A6.12,6.12 0 0 1 35.93,71.25V46.75A6.12,6.12 0 0 1 42.05,40.63ZM65.76,47.98C68.46,50.67 67.74,54.99 64.69,58.04C61.45,61.28 57.14,61.28 54.55,61.20C53.87,61.24 53.43,61.53 52.93,62.10L44.84,71.63A1.93,1.93 0 0 1 42.11,68.90L51.64,60.81C52.21,60.31 52.50,59.87 52.54,59.19C52.46,56.60 52.46,52.29 55.70,49.05C58.75,46.00 63.07,45.28 65.76,47.98Z" />
+        </group>
     </group>
 </vector>

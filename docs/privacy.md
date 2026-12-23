@@ -30,7 +30,7 @@ An app reads only a file that you choose, or that you send to it from another ap
 An app keeps this in its own private storage. No other app can read it. We cannot read it.
 
 - **A list of recent files.** It holds the name, the address, the number of pages and the size of each file. Each app has its own list. The list holds at most 20 files.
-- **A small picture** of the first page or of the photo, for the list.
+- **A small picture** of a page or of the photo, for the list. In the PDF app, it shows the page where you stopped.
 - **The page where you stopped.** Only the PDF app keeps this.
 - **A copy of a file.** Only the PDF app does this, and only when another app lets it read the file once. The copies are at most 50 MB together.
 - **Your signatures.** Only PDF Tools keeps them.
@@ -50,7 +50,7 @@ The apps keep this data until you delete it.
 - **A file in the list:** press the remove button on its row. This also deletes its picture, its copy and the place where you stopped.
 - **The whole list:** press "Clear all".
 - **A signature:** in PDF Tools, open the list of signatures and press the remove button next to it.
-- **A scan that is not finished:** in Scanner, delete all the pages. Scanner also deletes the scan when it saves the PDF.
+- **A scan that is not finished:** in Scanner, press "Delete all pages". Scanner also deletes the scan when it saves the PDF.
 - **Everything:** clear the storage of the app in the settings of Android, or uninstall it.
 
 The list never deletes the files that you saved. Those are yours. Delete them in your own file or photo app.
@@ -80,7 +80,7 @@ The apps do not ask for any information, so they collect nothing from children e
 
 ## What Google Play gives us
 
-If you install an app from Google Play, Google tells us how many people installed or removed it, from which countries, the ratings, and crash reports. This comes from Google. It is not from our apps. It does not name you. Google has its own privacy policy for Google Play.
+If you install an app from Google Play, Google tells us how many people installed or removed it, from which countries, the ratings and reviews, and crash reports. This comes from Google. It is not from our apps. If you write a review, we see the name that Google Play shows with it. Google has its own privacy policy for Google Play.
 
 ## Changes to this policy
 
