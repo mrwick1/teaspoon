@@ -52,9 +52,10 @@ class Recents(private val context: Context, private val copyLimit: Long = 50_000
         save(keep.map { it.value })
     }
 
+    /** Forgets one document and your place in it. Your own file stays. */
     fun remove(uri: Uri) = synchronized(lock) {
         val (drop, keep) = all().partition { it.uri == uri }
-        drop.forEach(::forget)
+        drop.forEach { forget(it); positions.edit().remove(it.key).apply() }
         save(keep)
     }
 

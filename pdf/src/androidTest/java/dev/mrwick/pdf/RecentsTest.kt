@@ -47,6 +47,19 @@ class RecentsTest {
     }
 
     @Test
+    fun removeForgetsOneFileOnly() {
+        add("a")
+        add("b")
+        recents.setPosition("a", 1.5f)
+        recents.setPosition("b", 2.5f)
+        recents.remove(recents.all().first { it.key == "a" }.uri)
+        assertEquals(listOf("b"), keys())
+        assertEquals(0f, recents.position("a"), 0f)
+        assertEquals(2.5f, recents.position("b"), 0f)
+        assertEquals(listOf("b.pdf"), File(context.cacheDir, "recent").list()!!.toList())
+    }
+
+    @Test
     fun clearLeavesNothing() {
         add("a")
         recents.setPosition("a", 1.5f)
