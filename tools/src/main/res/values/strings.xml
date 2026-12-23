@@ -2,7 +2,7 @@
     <string name="app_name">Teaspoon PDF Tools</string>
     <string name="short_name">PDF Tools</string>
     <string name="choose">Choose files</string>
-    <string name="empty">Combine PDFs and photos into one PDF, or move, turn and delete pages. The PDFs you save show up here.</string>
+    <string name="empty">Combine PDFs and photos, move and delete pages, or write and sign on a page. The PDFs you save show up here.</string>
     <string name="saved_heading">Saved</string>
     <string name="clear_title">Clear this list?</string>
     <string name="clear_text">This empties the list. It does not delete the PDFs that you saved.</string>
@@ -41,4 +41,46 @@
     <string name="discard_title">Leave without saving?</string>
     <string name="discard_text">Your changes are not in a file yet.</string>
     <string name="discard">Leave</string>
+
+    <string name="edit">Write or sign</string>
+    <string name="cannot_edit">You can\'t write on this page. It is damaged.</string>
+    <string name="page_of">Page %1$d of %2$d</string>
+    <string name="page_before">Page before</string>
+    <string name="page_after">Page after</string>
+    <string name="edit_help">Tap the page where you want to write.</string>
+    <string name="mark_help">Drag to move it. Drag the dot to change the size.</string>
+    <string name="text">Text</string>
+    <string name="sign">Sign</string>
+    <string name="text_title">Write on the page</string>
+    <string name="text_hint">Your text</string>
+    <string name="put">Add</string>
+    <string name="change">Change</string>
+    <string name="black">Black</string>
+    <string name="blue">Blue</string>
+    <string name="red">Red</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="move_left">Move left</string>
+    <string name="move_right">Move right</string>
+    <string name="bigger">Bigger</string>
+    <string name="smaller">Smaller</string>
+    <string name="place">%1$d percent from the left, %2$d percent from the top</string>
+
+    <string name="signature">Signature</string>
+    <string name="signature_number">Signature %d</string>
+    <string name="signature_file">Signature %d.png</string>
+    <string name="remove_signature">Remove signature %d</string>
+    <string name="sign_first">Draw your signature, or use a photo of it. It stays on this phone.</string>
+    <string name="sign_again">Tap a signature to use it. They stay on this phone.</string>
+    <string name="from_photo">Use a photo</string>
+    <string name="export">Save all as pictures</string>
+    <string name="exported">Your signatures are saved as pictures.</string>
+    <string name="cannot_export">Can\'t save the pictures. Choose another folder.</string>
+    <string name="draw">Draw</string>
+    <string name="draw_title">Draw your signature</string>
+    <string name="pad">Place to draw</string>
+    <string name="pad_clear">Clear</string>
+    <string name="use">Use</string>
+    <string name="no_signature">Can\'t find a signature in this photo. Use dark ink on white paper, with nothing else in the photo.</string>
+    <string name="cannot_keep">Can\'t keep the signature. The phone may be out of space.</string>
 </resources>

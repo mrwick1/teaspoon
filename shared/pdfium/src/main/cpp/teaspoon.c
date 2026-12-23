@@ -248,9 +248,33 @@ JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdfium_Pdfium_saveUnlocked(JNIEnv *en
     return FPDF_SaveAsCopy(((Doc *) (intptr_t) doc)->pdf, &out.base, FPDF_REMOVE_SECURITY) ? JNI_TRUE : JNI_FALSE;
 }
 
+// Puts page [index] of [marks] on top of [page], with the same top left corner and in the same size.
+static int stamp(FPDF_DOCUMENT out, FPDF_PAGE page, FPDF_DOCUMENT marks, int index) {
+    const int grid = 1000000;
+    float width = FPDF_GetPageWidthF(page), height = FPDF_GetPageHeightF(page);
+    double x, y, right_x, right_y, down_x, down_y;
+    FS_SIZEF size;
+    // These three corners also know the turn and the crop of the page.
+    if (width <= 0 || height <= 0 || !FPDF_GetPageSizeByIndexF(marks, index, &size) ||
+        !FPDF_DeviceToPage(page, 0, 0, grid, grid, 0, 0, 0, &x, &y) ||
+        !FPDF_DeviceToPage(page, 0, 0, grid, grid, 0, grid, 0, &right_x, &right_y) ||
+        !FPDF_DeviceToPage(page, 0, 0, grid, grid, 0, 0, grid, &down_x, &down_y)) return 0;
+    double a = (right_x - x) / width, b = (right_y - y) / width, c = (x - down_x) / height, d = (y - down_y) / height;
+    // The marks start at their bottom left corner.
+    FS_MATRIX matrix = {(float) a, (float) b, (float) c, (float) d, (float) (x - c * size.height), (float) (y - d * size.height)};
+    FPDF_XOBJECT form = FPDF_NewXObjectFromPage(out, marks, index);
+    FPDF_PAGEOBJECT object = form ? FPDF_NewFormObjectFromXObject(form) : NULL;
+    int ok = object && FPDFPageObj_SetMatrix(object, &matrix);
+    if (ok) ok = FPDFPage_InsertObject(page, object); // Frees the object if it fails.
+    else if (object) FPDFPageObj_Destroy(object);
+    ok = ok && FPDFPage_GenerateContent(page);
+    if (form) FPDF_CloseXObject(form);
+    return ok;
+}
+
 // Puts the pages into one document, in the order of the arrays. [place] has room for [count] numbers.
 static int build(FPDF_DOCUMENT out, Doc **docs, int doc_count, int base, const jint *sources, const jint *pages,
-                 const jint *turns, int count, int *place, int *wanted, int *moved, int *copied) {
+                 const jint *turns, FPDF_DOCUMENT marks, const jint *marked, int count, int *place, int *wanted, int *moved, int *copied) {
     int end = FPDF_GetPageCount(out);
     for (int i = 0; i < count; i++) if (sources[i] == base) place[i] = pages[i];
     // One import for each document. Page by page, each page would get its own copy of a shared font.
@@ -269,9 +293,13 @@ static int build(FPDF_DOCUMENT out, Doc **docs, int doc_count, int base, const j
     if (end != count) return 0;
     for (int i = 0; i < count; i++) *moved |= place[i] != i;
     if (*moved && !FPDF_MovePages(out, place, (unsigned long) count, 0)) return 0;
-    for (int i = 0; i < count; i++) if (turns[i]) {
+    for (int i = 0; i < count; i++) if (turns[i] || marked[i] >= 0) {
         FPDF_PAGE page = FPDF_LoadPage(out, i);
         if (!page) return 0;
+        if (marked[i] >= 0 && !stamp(out, page, marks, marked[i])) {
+            FPDF_ClosePage(page);
+            return 0;
+        }
         FPDFPage_SetRotation(page, (FPDFPage_GetRotation(page) + turns[i]) % 4);
         FPDF_ClosePage(page);
     }
@@ -307,24 +335,27 @@ static int keeps_groups(int fd, int moved, int copied) {
 }
 
 JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdfium_Pdfium_save(JNIEnv *env, jobject self, jint fd, jint base, jlongArray docs,
-                                                               jintArray sources, jintArray pages, jintArray turns) {
+                                                               jintArray sources, jintArray pages, jintArray turns, jlong marks,
+                                                               jintArray marked) {
     (void) self;
     int count = (*env)->GetArrayLength(env, pages), doc_count = (*env)->GetArrayLength(env, docs);
     jlong *handles = (*env)->GetLongArrayElements(env, docs, NULL);
     jint *s = (*env)->GetIntArrayElements(env, sources, NULL);
     jint *p = (*env)->GetIntArrayElements(env, pages, NULL);
     jint *t = (*env)->GetIntArrayElements(env, turns, NULL);
+    jint *m = (*env)->GetIntArrayElements(env, marked, NULL);
+    FPDF_DOCUMENT over = marks ? ((Doc *) (intptr_t) marks)->pdf : NULL;
     Doc **all = calloc((size_t) doc_count + 1, sizeof(Doc *));
     int *place = calloc((size_t) count * 2 + 1, sizeof(int));
     int ok = 0;
-    if (!handles || !s || !p || !t || !all || !place) goto done;
+    if (!handles || !s || !p || !t || !m || !all || !place) goto done;
     for (int i = 0; i < doc_count; i++) all[i] = (Doc *) (intptr_t) handles[i];
     for (;;) {
         // Load the base again, because the screen still shows the one that is open.
         FPDF_DOCUMENT out = base < 0 ? FPDF_CreateNewDocument() : FPDF_LoadCustomDocument(&all[base]->file, all[base]->password);
         int moved = 0, copied = 0;
         Out to = {{1, write_block}, fd};
-        ok = out && build(out, all, doc_count, base, s, p, t, count, place, place + count, &moved, &copied) &&
+        ok = out && build(out, all, doc_count, base, s, p, t, over, m, count, place, place + count, &moved, &copied) &&
              FPDF_SaveAsCopy(out, &to.base, FPDF_REMOVE_SECURITY);
         if (out) FPDF_CloseDocument(out);
         if (base < 0 || (ok && keeps_groups(fd, moved, copied))) break;
@@ -338,6 +369,7 @@ JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdfium_Pdfium_save(JNIEnv *env, jobje
 done:
     free(place);
     free(all);
+    if (m) (*env)->ReleaseIntArrayElements(env, marked, m, JNI_ABORT);
     if (t) (*env)->ReleaseIntArrayElements(env, turns, t, JNI_ABORT);
     if (p) (*env)->ReleaseIntArrayElements(env, pages, p, JNI_ABORT);
     if (s) (*env)->ReleaseIntArrayElements(env, sources, s, JNI_ABORT);

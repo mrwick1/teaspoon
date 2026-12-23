@@ -1,7 +1,7 @@
 package dev.mrwick.pdftools
 
-/** One page of the new PDF: page [index] of the file [source], with [turns] quarter turns to the right. */
-data class Page(val id: Int, val source: Int, val index: Int, val turns: Int = 0)
+/** One page of the new PDF: page [index] of the file [source], with [turns] quarter turns to the right. [marks] are the things you put on it. */
+data class Page(val id: Int, val source: Int, val index: Int, val turns: Int = 0, val marks: List<Mark> = emptyList())
 
 /** The pages of the new PDF in order, the selected ones, and each state before. */
 class Pages {
@@ -12,7 +12,9 @@ class Pages {
     private val before = ArrayDeque<List<Page>>()
     private var nextId = 0
 
-    val canUndo get() = before.isNotEmpty()
+    /** How many times you can undo. */
+    val steps get() = before.size
+    val canUndo get() = steps > 0
 
     /** The pages to save: the selected ones, or all if none is selected. */
     val toSave get() = if (selected.isEmpty()) all else all.filter { it.id in selected }

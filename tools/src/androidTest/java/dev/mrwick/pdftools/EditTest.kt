@@ -1,0 +1,401 @@
+package dev.mrwick.pdftools
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.EditText
+import android.widget.GridView
+import android.widget.TextView
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.mrwick.pdfium.Pdfium
+import dev.mrwick.ui.R as Ui
+import java.io.File
+import java.util.concurrent.FutureTask
+import kotlin.math.abs
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Writing and signing on a page, from a tap to the saved file. */
+@RunWith(AndroidJUnit4::class)
+class EditTest {
+    private val phone = InstrumentationRegistry.getInstrumentation()
+    private val context = phone.targetContext
+    private lateinit var screen: Activity
+
+    @Before
+    fun start() {
+        File(context.filesDir, "signatures").deleteRecursively()
+        val file = File(context.cacheDir, "form.pdf")
+        val pdf = PdfDocument()
+        for (i in 1..2) pdf.finishPage(pdf.startPage(PdfDocument.PageInfo.Builder(400, 600, i).create()))
+        file.outputStream().use(pdf::writeTo)
+        screen = phone.startActivitySync(Intent(context, PagesActivity::class.java).setData(Uri.fromFile(file)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        waitFor("open") { grid.count == 2 }
+    }
+
+    @After
+    fun finish() = screen.finish()
+
+    private val grid get() = screen.findViewById<GridView>(R.id.grid)
+    private val sheet get() = screen.findViewById<View>(R.id.edit_page)
+
+    private fun page(place: Int = 0): Page {
+        var page: Page? = null
+        phone.runOnMainSync { page = grid.adapter.getItem(place) as Page }
+        return page!!
+    }
+
+    /** The grid gets the marks when you close the editor. */
+    private fun marksAfterDone(place: Int = 0): List<Mark> {
+        click(R.id.edit_done)
+        return page(place).marks
+    }
+
+    private fun waitFor(what: String, check: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + 10_000
+        while (true) {
+            var done = false
+            phone.runOnMainSync { done = check() }
+            if (done) return
+            assertTrue(what, SystemClock.uptimeMillis() < end)
+            SystemClock.sleep(50)
+        }
+    }
+
+    private fun click(id: Int) = phone.runOnMainSync { assertTrue(screen.findViewById<View>(id).performClick()) }
+
+    private fun nodes(label: String) = phone.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(label).orEmpty()
+
+    private fun press(label: String) {
+        val end = SystemClock.uptimeMillis() + 10_000
+        while (true) {
+            val node = nodes(label).firstOrNull { it.isClickable && (it.text ?: it.contentDescription)?.toString() == label }
+            if (node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
+            assertTrue("find $label", SystemClock.uptimeMillis() < end)
+            SystemClock.sleep(50)
+        }
+    }
+
+    private fun write(text: String, button: String = "Add") {
+        val end = SystemClock.uptimeMillis() + 10_000
+        while (true) {
+            val field = phone.uiAutomation.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            if (field?.className == EditText::class.java.name) {
+                val what = android.os.Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
+                if (field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, what)) break
+            }
+            assertTrue("find the input box", SystemClock.uptimeMillis() < end)
+            SystemClock.sleep(50)
+        }
+        press(button)
+        waitForScreen()
+    }
+
+    /** Waits until the card is gone, or a touch would hit it. */
+    private fun waitForScreen() {
+        waitFor("card closes") { screen.hasWindowFocus() }
+        SystemClock.sleep(400) // While the card moves out, it still takes the touches.
+        phone.waitForIdleSync()
+    }
+
+    /** Taps an empty place, so that nothing is selected. */
+    private fun unselect(x: Float, y: Float) {
+        touch(at(x, y))
+        waitFor("unselect") { screen.findViewById<View>(R.id.for_page).visibility == View.VISIBLE }
+    }
+
+    /** From points on the page to the screen. The page fits in the view with an edge of 16 dp. */
+    private fun at(x: Float, y: Float, wide: Float = 400f, high: Float = 600f): Pair<Float, Float> {
+        val corner = IntArray(2)
+        phone.runOnMainSync { sheet.getLocationOnScreen(corner) }
+        val edge = 32 * sheet.resources.displayMetrics.density
+        val scale = minOf((sheet.width - edge) / wide, (sheet.height - edge) / high)
+        return corner[0] + sheet.width / 2f + (x - wide / 2) * scale to corner[1] + sheet.height / 2f + (y - high / 2) * scale
+    }
+
+    private fun touch(from: Pair<Float, Float>, to: Pair<Float, Float> = from) {
+        val down = SystemClock.uptimeMillis()
+        fun send(action: Int, part: Float) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, from.first + (to.first - from.first) * part, from.second + (to.second - from.second) * part, 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            phone.uiAutomation.injectInputEvent(event, true)
+            event.recycle()
+        }
+        send(MotionEvent.ACTION_DOWN, 0f)
+        if (from != to) for (i in 1..13) {
+            // Slows down like a finger. Android guesses the next point, and a sudden stop would be wrong by some dots.
+            send(MotionEvent.ACTION_MOVE, minOf(i, 10) / 10f)
+            SystemClock.sleep(16)
+        }
+        send(MotionEvent.ACTION_UP, 1f)
+        phone.waitForIdleSync()
+    }
+
+    /** Answers the file picker of Android with [file]. */
+    private fun answer(action: String, file: File) = phone.addMonitor(
+        IntentFilter(action).apply { addCategory(Intent.CATEGORY_OPENABLE); addDataType(if (action == Intent.ACTION_CREATE_DOCUMENT) "application/pdf" else "image/*") },
+        Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(Uri.fromFile(file))), true
+    )
+
+    private fun near(what: String, expected: Float, real: Float, most: Float = 2f) = assertTrue("$what: $expected and not $real", abs(expected - real) <= most)
+
+    @Test
+    fun writesWhereYouTap() {
+        click(R.id.edit_first)
+        touch(at(100f, 200f))
+        write("Arjuna")
+        unselect(300f, 500f)
+        touch(at(100f, 400f))
+        write("Second\nline")
+        val (first, second) = marksAfterDone()
+        near("left", 100f, first.box.left)
+        near("middle", 200f, first.box.centerY())
+        near("left", 100f, second.box.left)
+        assertEquals("Second\nline", (second.thing as Words).text)
+        assertTrue(second.box.height() > 1.8f * first.box.height())
+    }
+
+    @Test
+    fun movesResizesAndChangesAText() {
+        click(R.id.edit_first)
+        touch(at(100f, 200f))
+        write("Hello")
+        touch(at(110f, 200f), at(210f, 300f))
+        click(R.id.blue)
+        touch(at(210f, 300f)) // A tap on the selected text.
+        write("Hello you", "Change")
+        click(R.id.edit_done)
+        val moved = page().marks.single()
+        near("left", 200f, moved.box.left, 3f)
+        near("middle", 300f, moved.box.centerY(), 3f)
+        assertEquals(0xFF1F3FBF.toInt(), moved.color)
+
+        click(R.id.edit_first)
+        touch(at(moved.x, moved.y))
+        val dp = sheet.resources.displayMetrics.density
+        val corner = at(moved.box.right, moved.box.bottom).let { it.first + 8 * dp to it.second + 8 * dp }
+        val start = at(moved.box.left, moved.box.top)
+        touch(corner, start.first + (corner.first - start.first) * 2 to start.second + (corner.second - start.second) * 2)
+        val bigger = marksAfterDone().single()
+        near("size", 2f, bigger.scale / moved.scale, 0.1f)
+        near("left stays", moved.box.left, bigger.box.left)
+        near("top stays", moved.box.top, bigger.box.top)
+    }
+
+    /** Two fingers that move apart from the middle, until they are [times] as far from each other. */
+    private fun pinch(times: Float) {
+        val (x, y) = at(200f, 300f)
+        val down = SystemClock.uptimeMillis()
+        val fingers = Array(2) { i -> MotionEvent.PointerProperties().apply { id = i; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+        fun send(action: Int, count: Int, away: Float) {
+            val places = Array(2) { i -> MotionEvent.PointerCoords().apply { this.x = x + if (i == 0) -away else away; this.y = y; pressure = 1f; size = 1f } }
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, count, fingers, places, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+            phone.uiAutomation.injectInputEvent(event, true)
+            event.recycle()
+        }
+        val start = 120f
+        send(MotionEvent.ACTION_DOWN, 1, start)
+        send(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2, start)
+        for (i in 0..20) {
+            send(MotionEvent.ACTION_MOVE, 2, start * (1 + (times - 1) * i / 20))
+            SystemClock.sleep(16)
+        }
+        send(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2, start * times)
+        send(MotionEvent.ACTION_UP, 1, start * times)
+        phone.waitForIdleSync()
+    }
+
+    @Test
+    fun writesWhereYouTapAfterAZoom() {
+        click(R.id.edit_first)
+        pinch(2.9f)
+        val (middleX, middleY) = at(200f, 300f)
+        val (x, y) = at(260f, 390f)
+        touch(middleX to middleY)
+        write("a")
+        phone.runOnMainSync { screen.onBackPressed() }
+        touch(x to y)
+        write("b")
+        val (a, b) = marksAfterDone()
+        near("middle", 200f, a.box.left)
+        near("middle", 300f, a.box.centerY())
+        val zoom = 60 / (b.box.left - a.box.left)
+        assertTrue("zoom $zoom", zoom in 1.3f..2.9f) // Android starts to zoom when the fingers are 27 mm apart.
+        near("same zoom down", 90 / zoom, b.box.centerY() - a.box.centerY())
+    }
+
+    @Test
+    fun undoStopsWhereYouStarted() {
+        phone.runOnMainSync { grid.performItemClick(grid.getChildAt(0), 0, 0) }
+        click(R.id.rotate)
+        click(R.id.edit_selected)
+        touch(at(100f, 200f, 600f, 400f))
+        write("On its side")
+        click(R.id.page_after)
+        phone.runOnMainSync { assertEquals("Page 2 of 2", (sheet.parent as View).findViewById<TextView>(Ui.id.title).text) }
+        val undo = screen.findViewById<View>(R.id.undo_mark)
+        assertEquals(View.VISIBLE, undo.visibility)
+        click(R.id.edit_done)
+        val mark = page().marks.single()
+        assertEquals(3, mark.turns) // The text is straight on the turned page.
+        near("across", 200f, mark.x) // 200 down on the screen is 200 from the left of the file.
+        near("start", 500f, mark.box.bottom)
+        click(R.id.undo)
+        assertEquals(0, page().marks.size)
+        assertEquals(1, page().turns)
+        click(R.id.edit_selected)
+        assertEquals(View.INVISIBLE, undo.visibility)
+    }
+
+    @Test
+    fun savesTextAndASignature() {
+        click(R.id.edit_first)
+        touch(at(50f, 100f))
+        write("Привет teaspoon")
+        unselect(300f, 500f)
+        click(R.id.sign)
+        press("Draw")
+        val box = Rect()
+        val last = Rect()
+        val end = SystemClock.uptimeMillis() + 10_000
+        while (box.isEmpty || box != last) { // The card moves in.
+            last.set(box)
+            SystemClock.sleep(300)
+            nodes("Place to draw").firstOrNull()?.getBoundsInScreen(box)
+            assertTrue("find the pad", SystemClock.uptimeMillis() < end)
+        }
+        touch(box.left + 40f to box.top + 40f, box.right - 40f to box.bottom - 40f)
+        press("Use")
+        waitForScreen()
+        waitFor("signature") { screen.findViewById<View>(R.id.for_mark).visibility == View.VISIBLE }
+        click(R.id.red)
+        click(R.id.edit_done)
+        assertEquals(2, page().marks.size)
+        assertEquals(1, Signatures(context).all().size)
+
+        val out = File(context.cacheDir, "out.pdf").apply { delete() }
+        val monitor = answer(Intent.ACTION_CREATE_DOCUMENT, out.apply { createNewFile() })
+        click(R.id.save)
+        waitFor("save") { out.length() > 0 && !screen.hasWindowFocus() }
+        phone.removeMonitor(monitor)
+        assertTrue("${out.length()}", out.length() < 60_000)
+        var red = 0
+        val check = FutureTask {
+            val doc = Pdfium.open(ParcelFileDescriptor.open(out, ParcelFileDescriptor.MODE_READ_ONLY).detachFd())
+            assertEquals(listOf(400f, 600f, 400f, 600f), Pdfium.pageSizes(doc).asList())
+            assertEquals(5, Pdfium.find(doc, 0, "Привет")!!.size)
+            val picture = Bitmap.createBitmap(400, 600, Bitmap.Config.ARGB_8888)
+            Pdfium.render(doc, 0, picture, 0, 0, 400, 600)
+            for (x in 0 until 400) for (y in 0 until 600) picture.getPixel(x, y).let { if (Color.red(it) > 150 && Color.green(it) < 120) red++ }
+            Pdfium.close(doc)
+        }
+        Pdfium.thread.execute(check)
+        check.get()
+        assertTrue("red dots: $red", red > 60)
+    }
+
+    private fun photo(draw: (Canvas, Paint) -> Unit): File {
+        val picture = Bitmap.createBitmap(1200, 900, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(picture)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        // Gray paper that gets darker to the right.
+        for (x in 0 until 1200) canvas.drawRect(x.toFloat(), 0f, x + 1f, 900f, paint.apply { color = Color.rgb(220 - x / 12, 215 - x / 12, 200 - x / 12) })
+        paint.color = 0xFF20307A.toInt()
+        paint.strokeWidth = 9f
+        draw(canvas, paint)
+        return File(context.cacheDir, "photo.png").also { file -> file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+    }
+
+    @Test
+    fun takesTheInkFromAPhoto() {
+        val file = photo { canvas, paint ->
+            canvas.drawLine(400f, 500f, 900f, 350f, paint)
+            canvas.drawLine(400f, 350f, 900f, 500f, paint)
+            canvas.drawCircle(60f, 60f, 3f, paint) // Dirt.
+        }
+        click(R.id.edit_first)
+        val monitor = answer(Intent.ACTION_OPEN_DOCUMENT, file)
+        click(R.id.sign)
+        press("Use a photo")
+        waitFor("signature") { screen.findViewById<View>(R.id.for_mark).visibility == View.VISIBLE }
+        phone.removeMonitor(monitor)
+        val mark = marksAfterDone().single()
+        near("form", 500f / 150, mark.thing.width / mark.thing.height, 0.3f)
+        val picture = Bitmap.createBitmap(400, 600, Bitmap.Config.ARGB_8888)
+        mark.draw(Canvas(picture))
+        near("middle has ink", 255f, Color.alpha(picture.getPixel(200, 300)).toFloat(), 60f)
+        assertEquals("paper is clear", 0, Color.alpha(picture.getPixel(200, mark.box.top.toInt() + 4)))
+    }
+
+    @Test
+    fun saysNoToAPhotoWithoutInk() {
+        val file = photo { _, _ -> }
+        assertNull(Signatures(context).fromPhoto(Uri.fromFile(file)))
+        assertNotNull(Signatures(context).run { add(Signature.of(listOf(floatArrayOf(1f, 1f)))) })
+    }
+
+    @Test
+    fun keepsTheMarksWhenTheActivityStartsAgain() {
+        click(R.id.edit_first)
+        click(R.id.page_after)
+        click(R.id.add_text)
+        write("Still here")
+        val monitor = Instrumentation.ActivityMonitor(PagesActivity::class.java.name, null, false)
+        phone.addMonitor(monitor)
+        phone.runOnMainSync { screen.recreate() }
+        screen = phone.waitForMonitorWithTimeout(monitor, 10_000)!!
+        phone.removeMonitor(monitor)
+        waitFor("again") { sheet.isShown }
+        val mark = marksAfterDone(1).single()
+        assertEquals("Still here", (mark.thing as Words).text)
+        near("middle", 200f, mark.x)
+        near("middle", 300f, mark.y)
+    }
+
+    /** Never touches the screen. */
+    @Test
+    fun aScreenReaderCanWriteAndMove() {
+        click(R.id.edit_first)
+        press("Text")
+        write("Spoken")
+        val before = box()
+        val node = nodes("Spoken").first { it.isClickable }
+        assertTrue(node.performAction(R.id.move_left))
+        assertTrue(node.performAction(R.id.move_up))
+        assertTrue(node.performAction(R.id.bigger))
+        val after = marksAfterDone().single()
+        near("left", before.centerX() - 12, after.x)
+        near("up", before.centerY() - 12, after.y)
+        assertTrue(after.box.width() > before.width() * 1.05f)
+        click(R.id.edit_first)
+        assertTrue(nodes("Spoken").first { it.isClickable }.performAction(R.id.erase))
+        assertEquals(0, marksAfterDone().size)
+    }
+
+    private fun box(): RectF {
+        click(R.id.edit_done)
+        return page().marks.single().box.also { click(R.id.edit_first) }
+    }
+}

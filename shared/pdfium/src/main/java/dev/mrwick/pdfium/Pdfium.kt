@@ -58,9 +58,15 @@ object Pdfium {
      * must be in the new PDF. With -1, the new PDF gets nothing but the pages. This also happens for a base
      * that PDFium cannot change without damage to the pages.
      *
+     * [marks] is a document with things to draw on top, or 0. Its page [marked]\[i] goes on page number i before
+     * the turn, with the same top left corner. -1 means nothing.
+     *
      * [fd] must be open to read and write, and empty. It can hold half a PDF if this returns false.
      */
-    external fun save(fd: Int, base: Int, docs: LongArray, sources: IntArray, pages: IntArray, turns: IntArray): Boolean
+    external fun save(
+        fd: Int, base: Int, docs: LongArray, sources: IntArray, pages: IntArray, turns: IntArray,
+        marks: Long = 0, marked: IntArray = IntArray(pages.size) { -1 },
+    ): Boolean
 
     /** Android tags pointers in the top byte, so a valid handle can be negative. Errors are small. */
     fun isError(doc: Long) = doc in -100..0

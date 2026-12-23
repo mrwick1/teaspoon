@@ -30,6 +30,7 @@ class PageCell(context: Context, private val move: (PageCell, Int) -> Boolean) :
         private set
     private var number = ""
     private var ratio = 1f // Height by width, before the turns.
+    private var points = 0f // The width before the turns, as in the file.
     private var chosen = false
 
     private val density = resources.displayMetrics.density
@@ -48,9 +49,10 @@ class PageCell(context: Context, private val move: (PageCell, Int) -> Boolean) :
     }
     private val box = RectF()
 
-    fun show(page: Page, place: Int, ratio: Float, chosen: Boolean) {
+    fun show(page: Page, place: Int, ratio: Float, points: Float, chosen: Boolean) {
         this.page = page
         this.ratio = ratio
+        this.points = points
         this.chosen = chosen
         number = "%d".format(place + 1)
         contentDescription = resources.getString(R.string.page, place + 1)
@@ -86,6 +88,14 @@ class PageCell(context: Context, private val move: (PageCell, Int) -> Boolean) :
         canvas.rotate(90f * turns)
         canvas.drawRect(box, paper)
         picture?.let { canvas.drawBitmap(it, null, box, smooth) }
+        page?.marks?.takeIf { it.isNotEmpty() }?.let {
+            canvas.save()
+            canvas.clipRect(box)
+            canvas.translate(box.left, box.top)
+            canvas.scale(w / points, w / points)
+            it.forEach { mark -> mark.draw(canvas) }
+            canvas.restore()
+        }
         if (chosen) {
             brand.style = Paint.Style.STROKE
             canvas.drawRect(box, brand)
