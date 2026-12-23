@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Teaspoon Scanner</string>
+    <string name="short_name">Scanner</string>
     <string name="scan">Scan</string>
     <plurals name="go_on"><item quantity="one">Go on with your scan (%d page)</item><item quantity="other">Go on with your scan (%d pages)</item></plurals>
     <string name="empty">Take photos of your papers and make one PDF. The PDFs you save show up here.</string>

@@ -2,7 +2,6 @@ package dev.mrwick.pdf
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
@@ -88,11 +87,12 @@ class MainActivity : Activity() {
         start?.show(recents.all().map { item ->
             val page = recents.page(item.key) + 1
             Row(
-                item.name, getString(Pages.string.page, page, item.pages),
-                if (item.locked) null else BitmapFactory.decodeFile(recents.preview(item.key).path), item.locked,
+                item.name, item.withSize(this, getString(Pages.string.page, page, item.pages)),
+                recents.preview(item.key), item.locked,
                 page.toFloat() / item.pages,
                 open = { openScreen(item.uri) },
                 remove = { recents.remove(item.uri); showRecents() },
+                short = item.withSize(this, getString(Pages.string.page_short, page, item.pages)),
             )
         })
     }
@@ -122,7 +122,7 @@ class MainActivity : Activity() {
 
     private fun savePreview(pages: PagesView, moved: Boolean) {
         val picture = pages.preview(
-            resources.getDimensionPixelSize(Ui.dimen.preview_width), resources.getDimensionPixelSize(Ui.dimen.preview_height)
+            resources.getDimensionPixelSize(Ui.dimen.picture_width), resources.getDimensionPixelSize(Ui.dimen.picture_height)
         )
         if (picture == null && !moved) return // You left before the page was drawn. The old picture is still right.
         try {

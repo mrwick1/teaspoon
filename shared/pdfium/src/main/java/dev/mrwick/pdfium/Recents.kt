@@ -5,13 +5,17 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.text.format.Formatter
 import java.io.File
 import java.io.FileInputStream
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A document in the list. [key] is its fingerprint. [locked] means that it needs a password. */
-class Recent(val key: String, val name: String, val uri: Uri, val pages: Int, val locked: Boolean)
+/** A document in the list. [key] is its fingerprint. [locked] means that it needs a password. [size] is 0 if we do not know it. */
+class Recent(val key: String, val name: String, val uri: Uri, val pages: Int, val locked: Boolean, val size: Long) {
+    /** Adds the size to [text], such as "3 pages · 2.4 MB". */
+    fun withSize(context: Context, text: String) = if (size > 0) "$text · ${Formatter.formatShortFileSize(context, size)}" else text
+}
 
 /**
  * The documents that you opened last, and the place where you stopped in each one.
@@ -50,7 +54,7 @@ class Recents(private val context: Context, private val copyLimit: Long = 50_000
             .map {
                 Recent(
                     it.getString("key"), it.getString("name"), Uri.parse(it.getString("uri")), it.getInt("pages"),
-                    it.optBoolean("locked"), // Lists from before 0.6 do not have it.
+                    it.optBoolean("locked"), it.optLong("size"), // Old lists do not have them.
                 )
             }
             .filter { it.copy?.exists() != false } // Android can empty the cache.
@@ -60,7 +64,7 @@ class Recents(private val context: Context, private val copyLimit: Long = 50_000
     fun add(key: String, name: String, uri: Uri, pages: Int, locked: Boolean, file: ParcelFileDescriptor) = synchronized(lock) {
         val old = all()
         val same = old.find { it.key == key }
-        val item = Recent(key, same?.name ?: name, same?.uri ?: lasting(key, uri, file) ?: return, pages, locked)
+        val item = Recent(key, same?.name ?: name, same?.uri ?: lasting(key, uri, file) ?: return, pages, locked, file.statSize)
         var space = copyLimit
         val (keep, drop) = (listOf(item) + old.filter { it.key != key }).withIndex().partition { (i, it) ->
             space -= it.copy?.length() ?: 0
@@ -119,7 +123,7 @@ class Recents(private val context: Context, private val copyLimit: Long = 50_000
         for (it in items) {
             saved.put(
                 JSONObject().put("key", it.key).put("name", it.name).put("uri", it.uri.toString()).put("pages", it.pages)
-                    .put("locked", it.locked)
+                    .put("locked", it.locked).put("size", it.size)
             )
         }
         list.edit().putString("list", saved.toString()).apply()

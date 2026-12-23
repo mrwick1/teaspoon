@@ -42,6 +42,7 @@ class RecentsTest {
         assertEquals(listOf("a", "b"), keys())
         add("c")
         assertEquals(listOf("c", "a"), keys())
+        assertEquals(listOf(100L, 100L), recents.all().map { it.size })
         add("d", size = 300) // Too big for a copy.
         assertEquals(listOf("c", "a"), keys())
         val copy = Uri.parse("content://dev.mrwick.pdf.copies/a/a.pdf")

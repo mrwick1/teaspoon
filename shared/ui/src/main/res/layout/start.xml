@@ -1,86 +1,93 @@
 <!-- See StartScreen. It sets the texts. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
-    <ScrollView
-        android:id="@+id/scroll"
+    <LinearLayout
+        android:id="@+id/brand"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/side"
+        android:paddingTop="32dp">
+
+        <ImageView
+            android:id="@+id/icon"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:importantForAccessibility="no" />
+
+        <TextView
+            android:id="@+id/app_name"
+            style="@style/Title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:accessibilityHeading="true" />
+
+        <TextView
+            style="@style/Quiet"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/promise" />
+    </LinearLayout>
+
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:fillViewport="true">
+        android:gravity="bottom"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/side">
 
         <LinearLayout
+            android:id="@+id/header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingHorizontal="@dimen/side"
-            android:paddingTop="32dp">
-
-            <ImageView
-                android:id="@+id/icon"
-                android:layout_width="56dp"
-                android:layout_height="56dp"
-                android:importantForAccessibility="no" />
+            android:layout_marginTop="32dp"
+            android:gravity="center_vertical">
 
             <TextView
-                android:id="@+id/app_name"
-                style="@style/Title"
-                android:layout_width="match_parent"
+                android:id="@+id/heading"
+                style="@style/Heading"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_weight="1"
                 android:accessibilityHeading="true" />
 
-            <TextView
-                style="@style/Quiet"
-                android:layout_width="match_parent"
+            <ImageButton
+                android:id="@+id/view"
+                style="@style/BarButton" />
+
+            <Button
+                android:id="@+id/clear"
+                style="@style/TextButton"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/promise" />
+                android:layout_marginEnd="-12dp"
+                android:text="@string/clear" />
+        </LinearLayout>
 
-            <Space
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
+        <TextView
+            android:id="@+id/empty"
+            style="@style/Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="32dp"
+            android:textColor="@color/text_quiet" />
 
-            <LinearLayout
-                android:id="@+id/header"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="32dp"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:id="@+id/heading"
-                    style="@style/Heading"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:accessibilityHeading="true" />
-
-                <TextView
-                    android:id="@+id/clear"
-                    style="@style/TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="-12dp"
-                    android:text="@string/clear" />
-            </LinearLayout>
+        <ScrollView
+            android:id="@+id/scroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="-12dp"
+            android:layout_marginEnd="-12dp">
 
             <LinearLayout
                 android:id="@+id/rows"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="-12dp"
-                android:layout_marginEnd="-12dp"
                 android:orientation="vertical" />
-
-            <TextView
-                android:id="@+id/empty"
-                style="@style/Body"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="32dp"
-                android:textColor="@color/text_quiet" />
-        </LinearLayout>
-    </ScrollView>
+        </ScrollView>
+    </LinearLayout>
 
     <TextView
         android:id="@+id/message"

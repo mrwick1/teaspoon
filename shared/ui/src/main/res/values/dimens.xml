@@ -1,1 +1,1 @@
-<resources><dimen name="bar">56dp</dimen><dimen name="side">24dp</dimen><dimen name="preview_width">40dp</dimen><dimen name="preview_height">56dp</dimen></resources>
+<resources><dimen name="bar">56dp</dimen><dimen name="side">24dp</dimen><dimen name="picture_width">72dp</dimen><dimen name="picture_height">100dp</dimen></resources>

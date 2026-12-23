@@ -2,7 +2,6 @@ package dev.mrwick.scanner
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -30,8 +29,8 @@ class MainActivity : Activity() {
 
     private fun showSaved(): Unit = start.show(saved.all().map { item ->
         Row(
-            item.name, resources.getQuantityString(R.plurals.pages, item.pages, item.pages),
-            BitmapFactory.decodeFile(saved.preview(item.key).path), locked = false, progress = 1f,
+            item.name, item.withSize(this, resources.getQuantityString(R.plurals.pages, item.pages, item.pages)),
+            saved.preview(item.key), locked = false, progress = null,
             open = { openPdf(item.uri) },
             remove = { saved.remove(item.uri); showSaved() },
         )
