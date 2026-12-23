@@ -14,12 +14,18 @@ import android.os.ParcelFileDescriptor.MODE_CREATE
 import android.os.ParcelFileDescriptor.MODE_READ_ONLY
 import android.os.ParcelFileDescriptor.MODE_READ_WRITE
 import android.os.ParcelFileDescriptor.MODE_TRUNCATE
+import android.text.Editable
+import android.text.InputFilter
+import android.text.InputType
+import android.text.TextWatcher
 import android.text.format.Formatter
 import android.util.LruCache
 import android.util.SizeF
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
+import android.widget.CheckBox
+import android.widget.CompoundButton
 import android.widget.FrameLayout
 import android.widget.GridView
 import android.widget.ImageButton
@@ -40,6 +46,9 @@ import dev.mrwick.pdfium.Opened
 import dev.mrwick.pdfium.Pdfium
 import dev.mrwick.pdfium.fields
 import dev.mrwick.pdfium.fill
+import dev.mrwick.pdfium.forgetPassword
+import dev.mrwick.pdfium.lock
+import dev.mrwick.pdfium.normal
 import dev.mrwick.pdfium.openImage
 import dev.mrwick.pdfium.openPdf
 import dev.mrwick.pdfium.shrink
@@ -81,6 +90,7 @@ class PagesActivity : Activity() {
     private var saving = false
     private var progress: String? = null // Of a save that takes long.
     private var size = Size.FULL // What you chose for the new PDF.
+    private var password: String? = null // For the new PDF.
     private var saveTo: Uri? = null // The file picker can answer before the PDFs are open again.
     private var lastSaved: List<Page>? = null
     private val filled = HashMap<Int, List<Answer>>() // What the open forms show now.
@@ -128,7 +138,7 @@ class PagesActivity : Activity() {
         }
         click(R.id.delete) { pages.deleteSelected() }
         findViewById<View>(R.id.add).setOnClickListener { startActivityForResult(chooseFiles, ADD) }
-        findViewById<View>(R.id.save).setOnClickListener { chooseSize() }
+        findViewById<View>(R.id.save).setOnClickListener { chooseKind() }
         findViewById<View>(R.id.edit_first).setOnClickListener { edit(pages.all.firstOrNull()) }
         findViewById<View>(R.id.edit_selected).setOnClickListener { edit(pages.toSave.firstOrNull()) }
         if (state == null) waiting += intent.chosen()
@@ -140,6 +150,7 @@ class PagesActivity : Activity() {
             restoring = Restoring(files.size, marksFromBytes(state.getByteArray("marks")!!, list), state.getIntArray("selected")!!.toSet(), state.getInt("editing"))
             restored = state.getBoolean("changed")
             size = Size.entries[state.getInt("size")]
+            password = state.getString("password")
             waiting += files + state.uris("waiting")
         }
         openNext()
@@ -174,6 +185,7 @@ class PagesActivity : Activity() {
         out.putIntArray("selected", (old?.selected ?: pages.selected).toIntArray())
         out.putBoolean("changed", changed)
         out.putInt("size", size.ordinal)
+        out.putString("password", password) // Without it, a save after a new start would not lock the PDF. Android keeps this in memory only.
     }
 
     /** Runs when each old file was tried. Without all of them, the old order means nothing. */
@@ -393,25 +405,55 @@ class PagesActivity : Activity() {
         sources[source].file.statSize.toDouble() * count / (sources[source].sizes.size / 2)
     }
 
-    private fun chooseSize() {
+    /** Asks how big the new PDF can be and if it gets a password. */
+    private fun chooseKind() {
         size = Size.FULL
-        if (bytes(pages.toSave) < SMALL_FILE) return chooseName()
-        val list = RadioGroup(this)
-        val choices = Size.entries.map { size ->
-            RadioButton(this).apply {
-                setText(size.label)
-                setTextAppearance(Ui.style.Body)
-                minHeight = (48 * resources.displayMetrics.density).toInt()
-                id = View.generateViewId()
-                list.addView(this, -1, -2)
-            }
+        password = null
+        fun choice(button: CompoundButton, label: Int) = button.apply {
+            setText(label)
+            setTextAppearance(Ui.style.Body)
+            minHeight = (48 * resources.displayMetrics.density).toInt()
+            id = View.generateViewId()
         }
-        choices[0].isChecked = true
-        Ask(this, R.string.size_title, getString(R.string.size_text), yes = R.string.size_save) {
-            size = Size.entries[choices.indexOfFirst { it.isChecked }]
-            chooseName()
-        }.apply { add(list) }.show()
+        val list = RadioGroup(this)
+        val big = bytes(pages.toSave) >= SMALL_FILE
+        val sizes = if (big) Size.entries.map { choice(RadioButton(this), it.label).also { list.addView(it, -1, -2) } } else emptyList()
+        sizes.firstOrNull()?.isChecked = true
+        val lock = choice(CheckBox(this), R.string.lock)
+        val text = listOfNotNull(if (big) getString(R.string.size_text) else null, if (unlocked(pages.toSave)) getString(R.string.lock_gone) else null)
+        Ask(this, R.string.save, text.joinToString("\n\n"), yes = R.string.size_save) {
+            size = Size.entries[sizes.indexOfFirst { it.isChecked }.coerceAtLeast(0)]
+            if (lock.isChecked) choosePassword() else chooseName()
+        }.apply {
+            add(list)
+            add(lock)
+        }.show()
     }
+
+    private fun choosePassword() {
+        val ask = Ask(this, R.string.lock_title, getString(R.string.lock_text), yes = R.string.size_save) {}
+        // You see what you type. With a hidden mistake, nobody could ever open the PDF.
+        val field = ask.input(R.string.lock_hint, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+        field.filters = arrayOf(InputFilter.LengthFilter(40)) // Far below 127 bytes in every language. Readers do not agree on more.
+        ask.yes.setOnClickListener {
+            ask.dismiss()
+            password = field.text.toString()
+            chooseName()
+        }
+        fun update() {
+            ask.yes.isEnabled = field.length() > 0
+            ask.yes.alpha = if (ask.yes.isEnabled) 1f else 0.4f
+        }
+        update()
+        field.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(text: CharSequence, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(text: CharSequence, start: Int, before: Int, count: Int) = update()
+            override fun afterTextChanged(text: Editable) = Unit
+        })
+        ask.show()
+    }
+
+    private fun unlocked(list: List<Page>) = list.any { sources[it.source].locked }
 
     private fun chooseName() {
         val chosen = pages.toSave
@@ -424,7 +466,10 @@ class PagesActivity : Activity() {
                     used.size > 1 -> getString(R.string.name_combined)
                     used[0] in images -> name
                     chosen.size < pages.all.size -> getString(R.string.name_pages, name)
-                    size != Size.FULL && !changed -> getString(R.string.name_smaller, name)
+                    changed -> getString(R.string.name_edited, name)
+                    password != null -> getString(R.string.name_locked, name)
+                    unlocked(chosen) -> getString(R.string.name_unlocked, name.removeSuffix(getString(R.string.name_locked, "")))
+                    size != Size.FULL -> getString(R.string.name_smaller, name)
                     else -> getString(R.string.name_edited, name)
                 } + ".pdf"
             ), SAVE
@@ -476,7 +521,8 @@ class PagesActivity : Activity() {
         refresh()
         val docs = LongArray(sources.size) { sources[it].doc }
         val size = size
-        val unlocked = list.any { sources[it.source].locked }
+        val password = password
+        val unlocked = unlocked(list)
         // Not straight into the new file: you can choose a file to replace, and it can be one that we still read.
         val part = File.createTempFile("save", ".pdf", cacheDir)
         val over = File.createTempFile("marks", ".pdf", cacheDir)
@@ -502,18 +548,40 @@ class PagesActivity : Activity() {
             }
             if (marks != 0L) Pdfium.close(marks)
             over.delete()
-            if (written && size != Size.FULL) {
-                // A file that you know has the size that you know. PDFium can make it a little bigger.
-                val alone = sources.singleOrNull()?.takeIf { base == 0 && 0 !in images }
-                val old = alone?.file?.statSize ?: part.length()
-                // Not on the thread of PDFium, or the screen could not draw pages for a long time.
-                thread { makeSmaller(part, size, list.size, old) { smallest, note -> disk.execute { finishSave(list, smallest, to, true, picture, unlocked, note) } } }
-            } else disk.execute { finishSave(list, part, to, written, picture, unlocked) }
+            // A file that you know has the size that you know. PDFium can make it a little bigger.
+            val alone = sources.singleOrNull()?.takeIf { base == 0 && 0 !in images }
+            val old = alone?.file?.statSize ?: part.length()
+            // Not on the thread of PDFium, or the screen could not draw pages for a long time.
+            thread {
+                if (!written) part.delete()
+                val (smallest, note) = if (written && size != Size.FULL) makeSmaller(part, size, list.size, old) else part to null
+                val ready = when {
+                    !written -> null
+                    password != null -> rewrite(smallest, list.size, password) { from, to -> lock(from, to, password) }
+                    unlocked -> rewrite(smallest, list.size, null, ::forgetPassword)
+                    else -> smallest
+                }
+                disk.execute { finishSave(list, ready, to, picture, unlocked, password != null, note) }
+            }
         }
     }
 
-    /** Calls [done] with the PDF to save, which is [full] if it cannot get smaller, and with a text about its size. */
-    private fun makeSmaller(full: File, size: Size, count: Int, old: Long, done: (File, String) -> Unit) {
+    /** Changes the lock of [old] with [work], and deletes [old]. Returns null if it did not work, because an open PDF must never look like a locked one. */
+    private fun rewrite(old: File, count: Int, password: String?, work: (File, File) -> Unit): File? {
+        val new = File.createTempFile("lock", ".pdf", cacheDir)
+        val worked = try {
+            work(old, new)
+            FutureTask { check(new, count, password) {} }.also(Pdfium.thread::execute).get()
+        } catch (e: Exception) { // No space, or a file that we do not understand.
+            false
+        }
+        old.delete()
+        if (!worked) new.delete()
+        return new.takeIf { worked }
+    }
+
+    /** Returns the PDF to save, which is [full] if it cannot get smaller, and a text about its size. */
+    private fun makeSmaller(full: File, size: Size, count: Int, old: Long): Pair<File, String> {
         val small = File.createTempFile("small", ".pdf", cacheDir)
         val worked = try {
             val smaller = shrink(full, small, size.dpi, size.quality, freeMemory()) { ready, all ->
@@ -530,13 +598,11 @@ class PagesActivity : Activity() {
         val (keep, drop) = if (worked == true) small to full else full to small
         drop.delete()
         val new = Formatter.formatShortFileSize(this, keep.length())
-        done(
-            keep, when {
-                worked == null -> getString(R.string.size_failed, new)
-                keep.length() > old * 0.95 -> getString(R.string.size_same, new)
-                else -> getString(R.string.size_changed, new, Formatter.formatShortFileSize(this, old))
-            }
-        )
+        return keep to when {
+            worked == null -> getString(R.string.size_failed, new)
+            keep.length() > old * 0.95 -> getString(R.string.size_same, new)
+            else -> getString(R.string.size_changed, new, Formatter.formatShortFileSize(this, old))
+        }
     }
 
     /** Writes a PDF with only the marks. Android puts the letters that you used in it, so the text looks the same on each device. */
@@ -556,8 +622,8 @@ class PagesActivity : Activity() {
     }
 
     /** Opens the new file, so that a broken one never counts as saved. Also makes its picture for the list. */
-    private fun check(part: File, count: Int, picture: (Bitmap) -> Unit): Boolean {
-        val doc = Pdfium.open(ParcelFileDescriptor.open(part, MODE_READ_ONLY).detachFd())
+    private fun check(part: File, count: Int, password: String? = null, picture: (Bitmap) -> Unit): Boolean {
+        val doc = Pdfium.open(ParcelFileDescriptor.open(part, MODE_READ_ONLY).detachFd(), password?.let(::normal)?.toByteArray())
         if (Pdfium.isError(doc)) return false
         val sizes = Pdfium.pageSizes(doc)
         if (sizes.size / 2 == count) picture(render(doc, 0, ratio(sizes, 0), 56))
@@ -565,12 +631,13 @@ class PagesActivity : Activity() {
         return sizes.size / 2 == count
     }
 
-    private fun finishSave(list: List<Page>, part: File, to: Uri, written: Boolean, picture: Bitmap?, unlocked: Boolean, note: String? = null) {
+    /** [part] is null if something went wrong. */
+    private fun finishSave(list: List<Page>, part: File?, to: Uri, picture: Bitmap?, unlocked: Boolean, locked: Boolean, note: String?) {
         // The owner of a locked file did not want it to be readable in a list.
-        val done = written && deliver(part, to, list.size, saved, if (unlocked) null else picture)
-        if (!written) delete(to)
+        val done = part != null && deliver(part, to, list.size, saved, if (unlocked || locked) null else picture, locked)
+        if (part == null) delete(to)
         val name = nameOf(to)
-        part.delete()
+        part?.delete()
         runOnUiThread {
             saving = false
             progress = null
@@ -579,7 +646,7 @@ class PagesActivity : Activity() {
                 !done -> tell(getString(R.string.cannot_save))
                 isFinishing || isDestroyed -> tell(getString(Ui.string.saved))
                 else -> Ask(
-                    this, Ui.string.saved, listOfNotNull(name, note, if (unlocked) getString(R.string.saved_unlocked) else null).joinToString("\n\n"),
+                    this, Ui.string.saved, listOfNotNull(name, note, if (locked) getString(R.string.saved_locked) else if (unlocked) getString(R.string.saved_unlocked) else null).joinToString("\n\n"),
                     yes = Ui.string.share, no = Ui.string.done,
                 ) { share(to) }.show()
             }

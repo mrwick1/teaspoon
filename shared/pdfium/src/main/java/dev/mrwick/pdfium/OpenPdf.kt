@@ -92,9 +92,13 @@ private class Opening(
 
     /** [onWrongPassword] is null on the first try. */
     fun open(password: String?, onWrongPassword: (() -> Unit)? = null, onOpen: () -> Unit = {}) {
-        val fd = file.dup().detachFd() // Here, because Cancel can close the file before the thread runs.
+        val other = password?.let(::normal)?.takeIf { it != password }
+        // Here, because Cancel can close the file before the thread runs.
+        val fd = file.dup().detachFd()
+        val again = if (other == null) null else file.dup()
         Pdfium.thread.execute {
-            val doc = Pdfium.open(fd, password?.toByteArray())
+            var doc = Pdfium.open(fd, password?.toByteArray())
+            if (doc == Pdfium.LOCKED && again != null) doc = Pdfium.open(again.detachFd(), other!!.toByteArray()) else again?.close()
             val sizes = if (Pdfium.isError(doc)) FloatArray(0) else Pdfium.pageSizes(doc)
             activity.runOnUiThread {
                 when {

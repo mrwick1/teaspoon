@@ -9,6 +9,7 @@ import android.graphics.Rect
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -18,7 +19,10 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.GridView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.mrwick.files.Recents
+import dev.mrwick.pdfium.Pdfium
 import java.io.File
+import java.util.concurrent.FutureTask
 import kotlin.random.Random
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -196,15 +200,22 @@ class PagesActivityTest {
     }
 
     /** Saves with the [choice] on the card, and returns the new file. */
-    private fun save(choice: String): File {
+    private fun save(choice: String, password: String? = null): File {
         val file = File(phone.targetContext.cacheDir, "new.pdf").apply { delete() }
         val picker = IntentFilter(Intent.ACTION_CREATE_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); addDataType("application/pdf") }
         val monitor = phone.addMonitor(picker, Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(Uri.fromFile(file))), true)
         click(R.id.save)
         assertTrue(node(choice).performAction(AccessibilityNodeInfo.ACTION_CLICK))
         waitFor("choose") { node(choice).isChecked }
-        val yes = phone.uiAutomation.rootInActiveWindow.findAccessibilityNodeInfosByViewId("com.teaspoonapps.pdftools:id/ask_yes").single()
-        assertTrue(yes.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        fun part(id: String) = phone.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByViewId("com.teaspoonapps.pdftools:id/$id")?.singleOrNull()
+        assertTrue(part("ask_yes")!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        if (password != null) {
+            node("Choose a password")
+            assertFalse(part("ask_yes")!!.isEnabled)
+            part("ask_field")!!.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, password) })
+            waitFor("password") { part("ask_yes")?.isEnabled == true }
+            assertTrue(part("ask_yes")!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        }
         node("Share")
         phone.removeMonitor(monitor)
         return file
@@ -224,5 +235,21 @@ class PagesActivityTest {
         val small = save("Smallest").length()
         assertTrue("$small", small in 1..full / 10)
         node("It was ")
+    }
+
+    @Test
+    fun savesALockedPdf() {
+        waitFor("open") { order().size == 6 && grid.childCount == 6 }
+        val file = save("Lock it with a password", "tea pot")
+        node("It is locked with your password.")
+        fun open(password: String?): Long {
+            val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).detachFd()
+            return FutureTask { Pdfium.open(fd, password?.toByteArray()).also { if (!Pdfium.isError(it)) Pdfium.close(it) } }.also(Pdfium.thread::execute).get()
+        }
+        assertEquals(Pdfium.LOCKED, open(null))
+        assertFalse(Pdfium.isError(open("tea pot")))
+        val item = Recents(phone.targetContext).all().first()
+        assertTrue(item.locked)
+        assertFalse(Recents(phone.targetContext).preview(item.key).exists())
     }
 }

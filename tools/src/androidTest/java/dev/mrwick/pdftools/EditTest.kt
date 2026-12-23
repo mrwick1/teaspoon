@@ -1,5 +1,6 @@
 package dev.mrwick.pdftools
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
@@ -18,6 +19,7 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.EditText
 import android.widget.GridView
 import android.widget.TextView
@@ -48,6 +50,7 @@ class EditTest {
 
     @Before
     fun start() {
+        phone.uiAutomation.serviceInfo = phone.uiAutomation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
         File(context.filesDir, "signatures").deleteRecursively()
         val file = File(context.cacheDir, "form.pdf")
         val pdf = PdfDocument()
@@ -127,6 +130,7 @@ class EditTest {
     private fun waitForScreen() {
         waitFor("card closes") { screen.hasWindowFocus() }
         SystemClock.sleep(400) // While the card moves out, it still takes the touches.
+        waitFor("keyboard closes") { phone.uiAutomation.windows.none { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } }
         phone.waitForIdleSync()
     }
 
@@ -326,6 +330,7 @@ class EditTest {
         val out = File(context.cacheDir, "out.pdf").apply { delete() }
         val monitor = answer(Intent.ACTION_CREATE_DOCUMENT, out.apply { createNewFile() })
         click(R.id.save)
+        press("Save") // On the card.
         waitFor("save") { out.length() > 0 && !screen.hasWindowFocus() }
         phone.removeMonitor(monitor)
         return out
