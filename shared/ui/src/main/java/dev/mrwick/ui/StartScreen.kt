@@ -6,8 +6,10 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -128,6 +130,13 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
         val view = activity.layoutInflater.inflate(layout, parent, false)
         view.findViewById<TextView>(R.id.name).text = item.name
         view.tooltipText = item.name // A long press shows a name that is too long.
+        // Without this, a screen reader says the name twice.
+        view.accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                if (Build.VERSION.SDK_INT >= 28) info.tooltipText = null
+            }
+        }
         view.findViewById<TextView>(R.id.detail).run {
             text = if (layout == R.layout.tile) item.short else item.detail
             contentDescription = item.detail
