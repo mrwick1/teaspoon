@@ -7,6 +7,8 @@ talkback.py <port> <steps...>
   next, prev       swipe right or left
   up, down         swipe up or down
   tap              double tap: press the thing that has the focus
+  touch:<x>,<y>    put a finger there, to hear what is below it
+  menu             swipe down and right: the menu of TalkBack
   until:<text>     swipe right until TalkBack says the text
   back             the Back button
   shot:<file>      save a picture of the screen
@@ -34,6 +36,13 @@ def do(step):
     elif step=='down': swipe(w*.5,h*.35,w*.5,h*.65)
     elif step=='up': swipe(w*.5,h*.65,w*.5,h*.35)
     elif step=='tap': double()
+    elif step=='menu':
+        for x,y in [(.3,.3+i*.05) for i in range(8)]+[(.3+i*.07,.65) for i in range(9)]: touch(w*x,h*y,1)
+        touch(w*.86,h*.65,0)
+    elif step.startswith('touch:'):
+        x,y=map(int,step[6:].split(','))
+        for i in range(8): touch(x+i%2,y,1); time.sleep(.08)
+        touch(x,y,0)
     elif step=='back': sh('input keyevent 4')
     elif step.startswith('start:'): sh(f'monkey -p {step[6:]} -c android.intent.category.LAUNCHER 1')
     elif step=='on': sh(f'settings put secure enabled_accessibility_services {SERVICE}; settings put secure accessibility_enabled 1')

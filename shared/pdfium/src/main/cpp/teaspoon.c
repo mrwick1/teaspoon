@@ -1,5 +1,6 @@
 #define _GNU_SOURCE // For memmem.
 #include <android/bitmap.h>
+#include <ctype.h>
 #include <fpdf_annot.h>
 #include <fpdf_edit.h>
 #include <fpdf_flatten.h>
@@ -441,7 +442,7 @@ JNIEXPORT jobjectArray JNICALL Java_dev_mrwick_pdfium_Pdfium_text(JNIEnv *env, j
     // Each character needs at most two places in the string, and its line can end with a space and a new line.
     jchar *words = malloc(sizeof(jchar) * ((size_t) count * 4 + 4));
     jfloat *boxes = malloc(sizeof(jfloat) * ((size_t) count * 4 + 4));
-    int used = 0, lines = 0, start = 0, visible = 0;
+    int used = 0, lines = 0, start = 0, visible = 0, letters = 0;
     FS_RECTF line = {0, 0, 0, 0};
     if (!words || !boxes) goto done;
     for (int i = 0; i <= count; i++) {
@@ -463,7 +464,7 @@ JNIEXPORT jobjectArray JNICALL Java_dev_mrwick_pdfium_Pdfium_text(JNIEnv *env, j
                 start = used;
             }
             used = start;
-            visible = 0;
+            visible = letters = 0;
             line = (FS_RECTF) {0, 0, 0, 0};
             continue;
         }
@@ -481,10 +482,15 @@ JNIEXPORT jobjectArray JNICALL Java_dev_mrwick_pdfium_Pdfium_text(JNIEnv *env, j
         FS_RECTF box;
         // The loose box has the height of the font, so all lines of a paragraph have the same height.
         if (FPDFText_IsGenerated(text, i) == 1 || !FPDFText_GetLooseCharBox(text, i, &box) || empty(box)) continue;
+        // A symbol often comes from a font with another height. Only letters and numbers say how high the line is.
+        int letter = c < 0x80 ? isalnum((int) c) : c >= 0xC0 && c != 0xD7 && c != 0xF7 && (c < 0x2000 || c > 0x2BFF);
         if (empty(line)) line = box;
+        if (letter && !letters) line.top = box.top, line.bottom = box.bottom;
+        letters |= letter;
         if (box.left < line.left) line.left = box.left;
-        if (box.top > line.top) line.top = box.top;
         if (box.right > line.right) line.right = box.right;
+        if (letters && !letter) continue;
+        if (box.top > line.top) line.top = box.top;
         if (box.bottom < line.bottom) line.bottom = box.bottom;
     }
     if (!lines) goto done;

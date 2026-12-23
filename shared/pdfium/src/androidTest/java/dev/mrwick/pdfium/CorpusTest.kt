@@ -56,8 +56,9 @@ class CorpusTest {
             bitmap.recycle()
         }
         val find = measureTimeMillis { for (page in 0 until min(pages, 5)) Pdfium.find(doc, page, "the") }
+        val text = measureTimeMillis { for (page in 0 until min(pages, 5)) paragraphs(Pdfium.text(doc, page)) }
         val saved = ParcelFileDescriptor.open(out, MODE_CREATE or MODE_TRUNCATE or MODE_READ_WRITE).use { Pdfium.saveUnlocked(doc, it.fd) }
         Pdfium.close(doc)
-        return "ok pages=$pages open=$open draw=$slowest find=$find failed=$failed blank=$blank saved=$saved"
+        return "ok pages=$pages open=$open draw=$slowest find=$find text=$text failed=$failed blank=$blank saved=$saved"
     }
 }

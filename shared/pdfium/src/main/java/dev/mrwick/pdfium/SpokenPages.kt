@@ -14,7 +14,7 @@ import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.view.accessibility.AccessibilityNodeProvider
 
 /** Room for the parts of one page in the numbers of the parts. */
-private const val PARTS = 1000
+private const val PARTS = 10_000
 
 /**
  * Gives a screen reader the pages of [view] as parts to step through: for each page its number, then each paragraph.
@@ -159,9 +159,10 @@ class SpokenPages(private val view: PagesView) : AccessibilityNodeProvider() {
 
     private fun partAt(x: Int, y: Int): Int {
         for (page in view.visiblePages) {
-            for (part in (texts[page]?.size ?: 0) downTo 0) {
+            for (part in 1..(texts[page]?.size ?: 0)) {
                 if (spot(page * PARTS + part).contains(x, y)) return page * PARTS + part
             }
+            if (view.spot(page, 0f, 0f, 1f, 1f).contains(x, y)) return page * PARTS // An empty place says the page.
         }
         return -1
     }
