@@ -1,13 +1,13 @@
 package dev.mrwick.scanner
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import dev.mrwick.pdfium.Recents
+import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.Row
 import dev.mrwick.ui.StartScreen
@@ -23,10 +23,7 @@ class MainActivity : Activity() {
         start = StartScreen(this, heading = R.string.saved_heading, empty = R.string.empty, button = R.string.scan)
         start.button.setOnClickListener { startActivity(Intent(this, ScanActivity::class.java)) }
         start.clear.setOnClickListener {
-            AlertDialog.Builder(this).setTitle(R.string.clear_title).setMessage(R.string.clear_text)
-                .setNegativeButton(Ui.string.cancel, null)
-                .setPositiveButton(Ui.string.clear) { _, _ -> saved.clear(); showSaved() }
-                .show()
+            Ask(this, R.string.clear_title, getString(R.string.clear_text), Ui.string.clear) { saved.clear(); showSaved() }.show()
         }
         setScreen(start)
     }

@@ -1,7 +1,6 @@
 package dev.mrwick.scanner
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
@@ -29,6 +28,7 @@ import dev.mrwick.pdfium.disk
 import dev.mrwick.pdfium.imagesToPdf
 import dev.mrwick.pdfium.nameOf
 import dev.mrwick.pdfium.sharePdf
+import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.setScreen
 import java.io.File
@@ -62,10 +62,7 @@ class ScanActivity : Activity() {
         click(R.id.share) { share() }
         click(R.id.save) { chooseName() }
         click(R.id.delete_all) {
-            AlertDialog.Builder(this).setTitle(R.string.delete_all_title).setMessage(R.string.delete_all_text)
-                .setNegativeButton(Ui.string.cancel, null)
-                .setPositiveButton(R.string.delete) { _, _ -> draft.clear(); finish() }
-                .show()
+            Ask(this, R.string.delete_all_title, getString(R.string.delete_all_text), R.string.delete) { draft.clear(); finish() }.show()
         }
         instead = state?.getInt("instead", 0)?.takeIf { it != 0 }
         if (state == null) {
@@ -268,11 +265,8 @@ class ScanActivity : Activity() {
                     when {
                         !done -> tell(getString(R.string.cannot_save))
                         isFinishing || isDestroyed -> tell(getString(R.string.saved))
-                        else -> AlertDialog.Builder(this).setTitle(R.string.saved).setMessage(name)
-                            .setPositiveButton(R.string.open) { _, _ -> openPdf(to) }
-                            .setNegativeButton(R.string.done, null)
-                            .setOnDismissListener { finish() }
-                            .show()
+                        else -> Ask(this, R.string.saved, name, R.string.open, R.string.done) { openPdf(to) }
+                            .also { it.setOnDismissListener { finish() } }.show()
                     }
                 }
             }

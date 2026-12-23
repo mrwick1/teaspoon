@@ -1,12 +1,12 @@
 package dev.mrwick.scanner
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.CheckBox
 import android.widget.TextView
+import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.setScreen
 
@@ -41,10 +41,7 @@ class EditActivity : Activity() {
         click(R.id.next) { leave(NEXT) }
         click(R.id.again) { leave(AGAIN) }
         click(R.id.delete) {
-            AlertDialog.Builder(this).setTitle(R.string.delete_title).setMessage(R.string.delete_text)
-                .setNegativeButton(Ui.string.cancel, null)
-                .setPositiveButton(R.string.delete) { _, _ -> draft.delete(page.id); finish() }
-                .show()
+            Ask(this, R.string.delete_title, getString(R.string.delete_text), R.string.delete) { draft.delete(page.id); finish() }.show()
         }
         load()
     }

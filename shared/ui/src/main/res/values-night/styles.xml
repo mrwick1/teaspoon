@@ -3,10 +3,10 @@
         <item name="android:windowBackground">@color/background</item>
         <item name="android:statusBarColor">@color/background</item>
         <item name="android:colorAccent">@color/brand_text</item>
-        <item name="android:alertDialogTheme">@style/Dialog</item>
     </style>
-    <style name="Dialog" parent="@android:style/Theme.DeviceDefault.Dialog.Alert">
+    <style name="Ask" parent="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
         <item name="android:colorAccent">@color/brand_text</item>
-        <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
+        <item name="android:windowAnimationStyle">@style/AskMotion</item>
+        <item name="android:windowBackground">@drawable/card</item>
     </style>
 </resources>
