@@ -31,7 +31,7 @@ class EditActivity : Activity() {
         crop = findViewById(R.id.crop)
         val corner = findViewById<TextView>(R.id.corner)
         crop.onSelect = { corner.setText(it) }
-        crop.onMove = { change(page.change(corners = it)) }
+        crop.onMove = { change { page -> page.change(corners = it) } }
         crop.show(page)
 
         click(Ui.id.back) { finish() }
@@ -41,12 +41,12 @@ class EditActivity : Activity() {
         click(R.id.up) { crop.nudge(0, -1) }
         click(R.id.down) { crop.nudge(0, 1) }
         click(R.id.turn) {
-            change(page.change(turns = (page.turns + 1) % 4))
+            change { it.change(turns = (it.turns + 1) % 4) }
             crop.announceForAccessibility(getString(Ui.string.turned))
         }
         findViewById<CheckBox>(R.id.black_white).run {
             isChecked = page.blackAndWhite
-            setOnCheckedChangeListener { _, on -> change(page.change(blackAndWhite = on)) }
+            setOnCheckedChangeListener { _, on -> change { it.change(blackAndWhite = on) } }
         }
         click(R.id.next) { leave(NEXT) }
         click(R.id.again) { leave(AGAIN) }
@@ -63,10 +63,11 @@ class EditActivity : Activity() {
 
     private fun click(button: Int, action: () -> Unit) = findViewById<View>(button).setOnClickListener { action() }
 
-    private fun change(new: ScanPage) {
-        page = new
-        draft.change(new)
-        crop.show(new)
+    /** Changes the page as it is now. A search that began before this screen opened can put corners on it at any time. */
+    private fun change(edit: (ScanPage) -> ScanPage) {
+        page = edit(draft.page(page.id) ?: return)
+        draft.change(page)
+        crop.show(page)
     }
 
     private fun leave(result: Int) {
@@ -81,8 +82,12 @@ class EditActivity : Activity() {
             val photo = Photo(file).flat(WHOLE, 0, most = 1_200_000)
             val found = look(photo)
             runOnUiThread {
+                val old = page
+                page = draft.page(old.id) ?: return@runOnUiThread
+                crop.show(page)
                 crop.photo = photo
                 warn(found)
+                if (!old.found && !page.corners.contentEquals(WHOLE)) say(true)
                 draft.search(page.id, photo) { set ->
                     if (isDestroyed) return@search
                     page = draft.page(page.id) ?: return@search

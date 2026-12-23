@@ -13,11 +13,13 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.GridView
+import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.mrwick.photos.WHOLE
 import dev.mrwick.photos.imagesToPdf
 import java.io.File
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import org.json.JSONArray
 import org.junit.After
@@ -118,6 +120,22 @@ class ScanTest {
         assertArrayEquals(corners, draft.pages[0].corners, 0f)
         assertArrayEquals(WHOLE, draft.pages[1].corners, 0f)
         assertEquals(1, draft.pages[1].turns)
+    }
+
+    @Test
+    fun theEditorGetsTheCornersOfASearchThatEndsLater() {
+        val hold = CountDownLatch(1)
+        Draft.worker.execute { hold.await() }
+        val page = main { draft.add(paperFile())!!.also { draft.search(it.id) } }
+        val edit = open(EditActivity::class.java, page.id).also { screen = it }
+        hold.countDown()
+        searched()
+        val corner = edit.findViewById<CropView>(R.id.crop).getChildAt(0)
+        assertFalse(corner.contentDescription.toString() == app.getString(R.string.corner_place, app.getString(R.string.corner_1), 0, 0))
+        assertEquals(app.getString(R.string.corners_set), edit.findViewById<TextView>(R.id.message).text.toString())
+        main { edit.findViewById<View>(R.id.turn).performClick() }
+        assertEquals(1, draft.pages[0].turns)
+        assertArrayEquals(PAPER, draft.pages[0].corners, 0.02f)
     }
 
     @Test
