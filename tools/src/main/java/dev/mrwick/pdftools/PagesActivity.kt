@@ -16,7 +16,6 @@ import android.os.ParcelFileDescriptor.MODE_READ_WRITE
 import android.os.ParcelFileDescriptor.MODE_TRUNCATE
 import android.util.LruCache
 import android.util.SizeF
-import android.view.DragEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
@@ -42,6 +41,7 @@ import dev.mrwick.pdfium.openImage
 import dev.mrwick.pdfium.openPdf
 import dev.mrwick.files.sharePdf
 import dev.mrwick.ui.Ask
+import dev.mrwick.ui.GridDrag
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.setScreen
 import java.io.File
@@ -86,8 +86,22 @@ class PagesActivity : Activity() {
         grid = findViewById(R.id.grid)
         grid.adapter = adapter
         grid.setOnItemClickListener { _, _, place, _ -> pages.toggle(pages.all[place].id); refresh() }
-        grid.setOnItemLongClickListener { _, cell, place, _ -> startDrag(cell, pages.all[place].id) }
-        grid.setOnDragListener(Dragging())
+        val drag = GridDrag(
+            grid,
+            show = { order, dragged ->
+                adapter.dragged = dragged
+                adapter.show(pages.inOrder(order))
+            },
+            end = { order ->
+                adapter.dragged = emptySet()
+                if (order != null) pages.change(pages.inOrder(order))
+                refresh()
+            },
+        )
+        grid.setOnItemLongClickListener { _, cell, place, _ ->
+            val id = pages.all[place].id
+            drag.start(cell, pages.all.map { it.id }, if (id in pages.selected) pages.selected else setOf(id))
+        }
         gridScreen.findViewById<View>(Ui.id.back).setOnClickListener { if (pages.selected.isEmpty()) leave() else unselect() }
         click(R.id.undo) { pages.undo() }
         click(R.id.select_all) { pages.selectAll() }
@@ -342,66 +356,6 @@ class PagesActivity : Activity() {
     }
 
     // Move pages
-
-    private fun startDrag(cell: View, id: Int): Boolean {
-        val moving = if (id in pages.selected) pages.selected else setOf(id)
-        if (!cell.startDragAndDrop(null, View.DragShadowBuilder(cell), moving, 0)) return false
-        adapter.dragged = moving
-        adapter.notifyDataSetChanged()
-        return true
-    }
-
-    /** The other pages make space while you drag, so you see the new order before you let go. */
-    private inner class Dragging : View.OnDragListener {
-        private var x = 0f
-        private var y = 0f
-        private var dropped = false
-        private val scroll = object : Runnable {
-            override fun run() {
-                val edge = 56 * resources.displayMetrics.density
-                val step = when {
-                    y < edge -> y - edge
-                    y > grid.height - edge -> y - grid.height + edge
-                    else -> return
-                }
-                grid.scrollListBy((step / 4).roundToInt())
-                move()
-                grid.postOnAnimation(this)
-            }
-        }
-
-        private fun move() {
-            val place = grid.pointToPosition(x.toInt(), y.toInt())
-            if (place < 0 || adapter.order[place].id in adapter.dragged) return
-            // Count the places without the dragged pages, or a move to the right would stop one place early.
-            val first = adapter.order.indexOfFirst { it.id in adapter.dragged }
-            val before = adapter.order.take(place).count { it.id !in adapter.dragged }
-            adapter.show(pages.moved(adapter.dragged, if (place > first) before + 1 else before))
-        }
-
-        override fun onDrag(view: View, event: DragEvent): Boolean {
-            if (event.localState !is Set<*>) return false // Something from another app.
-            when (event.action) {
-                DragEvent.ACTION_DRAG_STARTED -> dropped = false
-                DragEvent.ACTION_DRAG_LOCATION -> {
-                    x = event.x
-                    y = event.y
-                    move()
-                    grid.removeCallbacks(scroll)
-                    grid.postOnAnimation(scroll)
-                }
-                DragEvent.ACTION_DRAG_EXITED -> grid.removeCallbacks(scroll)
-                DragEvent.ACTION_DROP -> dropped = true
-                DragEvent.ACTION_DRAG_ENDED -> {
-                    grid.removeCallbacks(scroll)
-                    adapter.dragged = emptySet()
-                    if (dropped) pages.change(adapter.order)
-                    refresh()
-                }
-            }
-            return true
-        }
-    }
 
     /** Moves the page of a cell by one place, for a screen reader. */
     private fun move(cell: PageCell, step: Int): Boolean {

@@ -1,6 +1,7 @@
 package dev.mrwick.pdftools
 
 import dev.mrwick.pdfium.Answer
+import dev.mrwick.ui.GridDrag
 
 /**
  * One page of the new PDF: page [index] of the file [source], with [turns] quarter turns to the right. [marks] are the things
@@ -61,10 +62,12 @@ class Pages {
     }
 
     /** The order after you move the pages [ids] together to the place [to]. */
-    fun moved(ids: Set<Int>, to: Int): List<Page> {
-        val (moving, rest) = all.partition { it.id in ids }
-        val at = to.coerceIn(0, rest.size)
-        return rest.take(at) + moving + rest.drop(at)
+    fun moved(ids: Set<Int>, to: Int) = inOrder(GridDrag.moved(all.map { it.id }, ids, to))
+
+    /** The pages in the order of [ids]. */
+    fun inOrder(ids: List<Int>): List<Page> {
+        val known = all.associateBy { it.id }
+        return ids.mapNotNull(known::get)
     }
 
     fun change(new: List<Page>) {
