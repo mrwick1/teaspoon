@@ -24,6 +24,7 @@
     <plurals name="others_ready"><item quantity="one">The other photo is ready to save.</item><item quantity="other">The other %1$d photos are ready to save.</item></plurals>
     <plurals name="too_small"><item quantity="one">%1$d photo can\'t get smaller than %2$s.</item><item quantity="other">%1$d photos can\'t get smaller than %2$s.</item></plurals>
     <plurals name="broken"><item quantity="one">Can\'t open %d photo. It may be damaged.</item><item quantity="other">Can\'t open %d photos. They may be damaged.</item></plurals>
+    <string name="full">Your phone is full. Make some space, then choose the photos again.</string>
     <string name="before_after">%1$s → %2$s</string>
     <string name="spoken">%1$s, %2$s</string>
     <string name="spoken_after">%1$s, was %2$s, now %3$s</string>

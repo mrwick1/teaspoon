@@ -12,6 +12,9 @@ import android.provider.MediaStore
 import dev.mrwick.files.delete
 import java.io.File
 import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** The app of Android that has the files of the phone and the memory card. */
 private const val STORAGE = "com.android.externalstorage.documents"
@@ -42,7 +45,13 @@ val chooseFolder: Intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).putExtra(
  * Saves a copy of [photo] as [name] where the gallery finds it. Android changes the name if it is taken.
  * Throws if it did not work, and then there is no new file. Slow.
  */
-fun Activity.savePhoto(photo: File, name: String): Uri {
+fun Activity.savePhoto(photo: File, name: String): Uri = try {
+    saveAs(photo, name)
+} catch (e: Exception) { // Android adds a number to a name that is taken, but it stops after about 30. The time makes a new name.
+    saveAs(photo, name.removeSuffix(".jpg") + SimpleDateFormat(" yyyy-MM-dd HH.mm.ss.SSS", Locale.US).format(Date()) + ".jpg")
+}
+
+private fun Activity.saveAs(photo: File, name: String): Uri {
     val to = (if (needsFolder) newInFolder(name) else newInPictures(name)) ?: throw IOException()
     try {
         contentResolver.openOutputStream(to)!!.use { out -> photo.inputStream().use { it.copyTo(out) } }
