@@ -60,11 +60,12 @@ class Recents(private val context: Context, private val copyLimit: Long = 50_000
             .filter { it.copy?.exists() != false } // Android can empty the cache.
     }
 
-    /** Puts a document at the top. [file] stays open. Slow if it needs a copy. */
-    fun add(key: String, name: String, uri: Uri, pages: Int, locked: Boolean, file: ParcelFileDescriptor) = synchronized(lock) {
+    /** Puts a document at the top. [file] stays open. Slow if it needs a copy. If this app made the file at [uri], it is [ours], and we can always read it. */
+    fun add(key: String, name: String, uri: Uri, pages: Int, locked: Boolean, file: ParcelFileDescriptor, ours: Boolean = false) = synchronized(lock) {
         val old = all()
         val same = old.find { it.key == key }
-        val item = Recent(key, same?.name ?: name, same?.uri ?: lasting(key, uri, file) ?: return, pages, locked, file.statSize)
+        val item = if (ours) Recent(key, name, uri, pages, locked, file.statSize)
+        else Recent(key, same?.name ?: name, same?.uri ?: lasting(key, uri, file) ?: return, pages, locked, file.statSize)
         var space = copyLimit
         val (keep, drop) = (listOf(item) + old.filter { it.key != key }).withIndex().partition { (i, it) ->
             space -= it.copy?.length() ?: 0

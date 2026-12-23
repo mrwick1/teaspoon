@@ -11,6 +11,7 @@ import dev.mrwick.photos.Photo
 import dev.mrwick.photos.WHOLE
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
+import dev.mrwick.ui.placeParts
 import dev.mrwick.ui.setScreen
 
 /** One page: the photo with a handle on each corner of the paper. Each change is saved at once. */
