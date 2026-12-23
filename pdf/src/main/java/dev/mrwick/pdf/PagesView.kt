@@ -12,6 +12,9 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
 import android.view.GestureDetector
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -67,6 +70,8 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
     private var sharp: Sharp? = null
     private var spare: Sharp? = null
     private var drawing = false // True while the PDFium thread works for this view.
+    private var drawingPage = -1 // The page in work, or -1 for the sharp picture.
+    private var stopped = false // True if nobody needs the piece in work. It is not complete then.
     @Volatile
     var closed = false
         private set
@@ -140,7 +145,23 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
 
     fun close() {
         closed = true
-        Pdfium.thread.execute { Pdfium.close(doc) }
+        keepPages(IntRange.EMPTY)
+        // A few broken pages never finish and cannot be stopped. They would block every other PDF.
+        val stuck = Runnable { Process.killProcess(Process.myPid()) }
+        val main = Handler(Looper.getMainLooper())
+        if (drawing) {
+            stopDrawing()
+            main.postDelayed(stuck, 10_000)
+        }
+        Pdfium.thread.execute {
+            main.removeCallbacks(stuck)
+            Pdfium.close(doc)
+        }
+    }
+
+    private fun stopDrawing() {
+        stopped = true
+        Pdfium.stop(doc, true)
     }
 
     // Layout
@@ -153,7 +174,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
     override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
         if (w == 0 || count == 0) return
         val keep = if (oldW == 0) start else keptPosition
-        if (w != oldW) bitmaps.clear()
+        if (w != oldW) keepPages(IntRange.EMPTY)
         sharp = null
         spare = null
         for (page in 0 until count) tops[page + 1] = tops[page] + pageHeight(page) + gap
@@ -168,11 +189,13 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
     private val maxX get() = width * (zoom - 1)
     private val contentHeight get() = (tops[count] - gap) * zoom
     private val maxY get() = contentHeight - height
+    private val scrolls get() = maxY > -topSpace
 
     private fun moveTo(newX: Double, newY: Double) {
         // Whole pixels keep the text sharp.
         x = round(newX.coerceIn(0.0, maxX))
-        y = round(if (maxY <= 0) maxY / 2 else newY.coerceIn(-topSpace, maxY))
+        // A short document goes to the middle, but never under the bar.
+        y = round(if (scrolls) newY.coerceIn(-topSpace, maxY) else min(maxY / 2, -topSpace))
         keptPosition = position
         val description = resources.getString(R.string.page, currentPage() + 1, count)
         if (description != contentDescription) contentDescription = description
@@ -226,11 +249,15 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
 
     /** Starts the most useful piece of PDF drawing, if none is running. Each result calls onDraw again. */
     private fun drawNext() {
-        if (drawing) return
         val first = pageAt(y)
         val last = pageAt(y + height)
-        bitmaps.keys.retainAll { it in first - 1..last + 1 }
         val missing = (first..last).firstOrNull { it !in bitmaps }
+        if (drawing) {
+            // You went on to another page. A slow phone must not finish the old one first.
+            if (missing != null && drawingPage !in first..last) stopDrawing()
+            return
+        }
+        keepPages(first - 1..last + 1)
         if (missing != null) return drawPage(missing)
         if (zoom > 1 || (first..last).any { bitmaps.getValue(it).width < width }) {
             val done = sharp
@@ -244,15 +271,21 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
         intArrayOf(last + 1, first - 1).firstOrNull { it in 0 until count && it !in bitmaps }?.let(::drawPage)
     }
 
+    /** Frees the other pages at once, because Android can wait long before it cleans them up. */
+    private fun keepPages(pages: IntRange) {
+        bitmaps.entries.removeAll { (page, bitmap) -> (page !in pages).also { if (it) bitmap.recycle() } }
+    }
+
     private fun drawPage(page: Int) {
         val fullHeight = pageHeight(page)
         val scale = min(1.0, sqrt(MAX_PAGE_PIXELS / (width * fullHeight)))
         val forWidth = width
         val w = (width * scale).roundToInt().coerceAtLeast(1)
         val h = (fullHeight * scale).roundToInt().coerceAtLeast(1)
+        drawingPage = page
         onPdfiumThread({
             Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { Pdfium.render(doc, page, it, 0, 0, w, h) }
-        }) { if (width == forWidth) bitmaps[page] = it }
+        }) { if (!stopped && !closed && width == forWidth) bitmaps[page] = it else it.recycle() }
     }
 
     private fun drawSharp(first: Int, last: Int) {
@@ -261,6 +294,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
         target.x = x
         target.y = y
         target.zoom = zoom
+        drawingPage = -1
         val spots = (first..last).map { page -> Rect().also { place(page, x, y, zoom, it) } }
         onPdfiumThread({
             target.bitmap.eraseColor(Color.TRANSPARENT)
@@ -268,7 +302,9 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
                 Pdfium.render(doc, first + i, target.bitmap, it.left, it.top, it.width(), it.height())
             }
         }) {
-            if (target.bitmap.width == width && target.bitmap.height == height) {
+            if (stopped) {
+                spare = target
+            } else if (target.bitmap.width == width && target.bitmap.height == height) {
                 spare = sharp
                 sharp = target
             }
@@ -277,6 +313,8 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
 
     private fun <T> onPdfiumThread(work: () -> T, done: (T) -> Unit) {
         drawing = true
+        stopped = false
+        Pdfium.stop(doc, false)
         Pdfium.thread.execute {
             val result = work()
             post {
@@ -438,8 +476,8 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
             if (scaling.isInProgress) return true
             val wanted = y + dy
             moveTo(x + dx, wanted)
-            if (wanted < -topSpace && maxY > 0) topEdge.onPull(-dy / height, to.x / width)
-            if (wanted > maxY && maxY > 0) bottomEdge.onPull(dy / height, 1 - to.x / width)
+            if (wanted < -topSpace && scrolls) topEdge.onPull(-dy / height, to.x / width)
+            if (wanted > maxY && scrolls) bottomEdge.onPull(dy / height, 1 - to.x / width)
             showPill()
             if (dy > 0) onReadOn()
             return true
@@ -448,7 +486,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
         override fun onSingleTapConfirmed(event: MotionEvent) = performClick()
 
         override fun onFling(from: MotionEvent?, to: MotionEvent, vx: Float, vy: Float): Boolean {
-            if (scaled || maxY <= 0 && maxX <= 0) return true
+            if (scaled || !scrolls && maxX <= 0) return true
             val bottom = maxY.coerceAtLeast(y).toInt()
             scroller.fling(x.toInt(), y.toInt(), -vx.toInt(), -vy.toInt(), 0, maxX.toInt(), min(-topSpace.toInt(), y.toInt()), bottom)
             postInvalidateOnAnimation()
@@ -483,7 +521,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
     override fun computeScroll() {
         if (!scroller.computeScrollOffset()) return
         moveTo(scroller.currX.toDouble(), scroller.currY.toDouble())
-        val hit = if (maxY <= 0) null else if (scroller.currY <= -topSpace.toInt()) topEdge else if (scroller.currY >= maxY.toInt()) bottomEdge else null
+        val hit = if (!scrolls) null else if (scroller.currY <= -topSpace.toInt()) topEdge else if (scroller.currY >= maxY.toInt()) bottomEdge else null
         if (hit != null && scroller.finalY == scroller.currY && abs(scroller.finalY - scroller.startY) > 0) {
             hit.onAbsorb(scroller.currVelocity.toInt())
             scroller.forceFinished(true)
@@ -531,7 +569,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
-        info.isScrollable = maxY > 0
+        info.isScrollable = scrolls
         if (y < maxY) info.addAction(AccessibilityAction.ACTION_SCROLL_FORWARD)
         if (y > -topSpace) info.addAction(AccessibilityAction.ACTION_SCROLL_BACKWARD)
     }
