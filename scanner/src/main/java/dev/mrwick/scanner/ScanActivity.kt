@@ -30,6 +30,7 @@ import dev.mrwick.pdfium.imagesToPdf
 import dev.mrwick.pdfium.nameOf
 import dev.mrwick.pdfium.sharePdf
 import dev.mrwick.ui.Ask
+import dev.mrwick.ui.GridDrag
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.setScreen
 import java.io.File
@@ -47,6 +48,9 @@ class ScanActivity : Activity() {
     private var working = false
     private var instead: Int? = null // The page that the next photo replaces.
     private val adapter = Adapter()
+    private val waiting = mutableSetOf<Int>() // The pages that this screen waits for.
+    private var preview = listOf<Int>() // The order that the grid shows during a drag.
+    private var dragged = setOf<Int>()
     private val pictures = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
@@ -57,7 +61,22 @@ class ScanActivity : Activity() {
         placeParts(resources.configuration)
         val grid = findViewById<GridView>(R.id.grid)
         grid.adapter = adapter
-        grid.setOnItemClickListener { _, _, place, _ -> edit(draft.pages[place].id) }
+        grid.setOnItemClickListener { _, _, place, _ -> edit(adapter.getItem(place).id) }
+        val drag = GridDrag(
+            grid,
+            show = { order, moving ->
+                preview = order
+                dragged = moving
+                adapter.notifyDataSetChanged()
+            },
+            end = { order ->
+                val id = dragged.firstOrNull()
+                dragged = emptySet()
+                if (order != null && id != null) draft.move(id, order.indexOf(id))
+                refresh()
+            },
+        )
+        grid.setOnItemLongClickListener { _, cell, place, _ -> !working && draft.pages.size > 1 && drag.start(cell, draft.pages.map { it.id }, setOf(adapter.getItem(place).id)) }
         click(Ui.id.back) { finish() }
         click(R.id.take) { takePhoto() }
         click(R.id.choose) { choosePhotos() }
@@ -100,9 +119,17 @@ class ScanActivity : Activity() {
         findViewById<TextView>(Ui.id.title).text = if (count == 0) "" else title
         findViewById<View>(R.id.no_pages).visibility = if (count == 0) View.VISIBLE else View.GONE
         findViewById<View>(R.id.help).visibility = if (count == 0) View.INVISIBLE else View.VISIBLE
+        findViewById<TextView>(R.id.help).setText(if (count > 1) R.string.help_drag else R.string.help)
         findViewById<View>(R.id.delete_all).visibility = if (count == 0) View.INVISIBLE else View.VISIBLE
-        findViewById<TextView>(R.id.save).setText(if (working) R.string.working else R.string.save)
-        for (id in listOf(R.id.save, R.id.share, R.id.delete_all)) enable(id, count > 0 && !working)
+        // A PDF must not get a page before its corners are set.
+        val searching = draft.pages.filter { !it.found }
+        for (page in searching) if (waiting.add(page.id)) draft.search(page.id) {
+            waiting.remove(page.id)
+            if (!isDestroyed) refresh()
+        }
+        findViewById<TextView>(R.id.save).setText(if (working) R.string.working else if (searching.isNotEmpty()) R.string.searching else R.string.save)
+        for (id in listOf(R.id.save, R.id.share)) enable(id, count > 0 && !working && searching.isEmpty())
+        enable(R.id.delete_all, count > 0 && !working)
         for (id in listOf(R.id.take, R.id.choose, R.id.grid)) enable(id, !working)
         adapter.notifyDataSetChanged()
     }
@@ -113,15 +140,22 @@ class ScanActivity : Activity() {
     }
 
     private inner class Adapter : BaseAdapter() {
-        override fun getCount() = draft.pages.size
-        override fun getItem(place: Int) = draft.pages[place]
-        override fun getItemId(place: Int) = draft.pages[place].id.toLong()
+        /** The pages in the order on the screen. During a drag it is not yet the order of the draft. */
+        private val shown get() = if (dragged.isEmpty()) draft.pages else preview.mapNotNull(draft::page)
+
+        override fun getCount() = shown.size
+        override fun getItem(place: Int) = shown[place]
+        override fun getItemId(place: Int) = shown[place].id.toLong()
         override fun hasStableIds() = true
 
         override fun getView(place: Int, old: View?, parent: ViewGroup): View {
-            val page = draft.pages[place]
-            val cell = old ?: layoutInflater.inflate(R.layout.cell, parent, false)
+            val page = shown[place]
+            val cell = (old ?: layoutInflater.inflate(R.layout.cell, parent, false)) as Cell
+            cell.earlier = !working && place > 0
+            cell.later = !working && place < count - 1
+            cell.move = { step -> moveBy(page.id, step) }
             cell.tag = page.made
+            cell.alpha = if (page.id in dragged) 0.3f else 1f
             cell.contentDescription = getString(R.string.page_number, place + 1)
             cell.findViewById<TextView>(R.id.number).text = "%d".format(place + 1)
             val view = cell.findViewById<ImageView>(R.id.picture)
@@ -129,10 +163,20 @@ class ScanActivity : Activity() {
             if (picture != null) view.setImageBitmap(picture)
             else {
                 view.setImageResource(Ui.drawable.page_empty)
-                draw(cell, page)
+                if (page.found) draw(cell, page) // Before that the finished page would be made twice.
             }
             return cell
         }
+    }
+
+    /** Moves page [id] by [step] places, for a screen reader. */
+    private fun moveBy(id: Int, step: Int): Boolean {
+        val place = draft.pages.indexOfFirst { it.id == id }
+        if (working || place + step !in draft.pages.indices) return false
+        draft.move(id, place + step)
+        refresh()
+        findViewById<GridView>(R.id.grid).announceForAccessibility(getString(R.string.page_number, place + step + 1))
+        return true
     }
 
     /** Also makes the finished page, so that saving is fast later. */

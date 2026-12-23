@@ -1,4 +1,4 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<dev.mrwick.scanner.Cell xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -6,4 +6,4 @@
 
     <ImageView android:id="@+id/picture" android:layout_width="match_parent" android:layout_height="124dp" android:importantForAccessibility="no" android:scaleType="fitCenter" />
     <TextView android:id="@+id/number" style="@style/Quiet" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:paddingTop="4dp" android:textColor="@color/text" />
-</LinearLayout>
+</dev.mrwick.scanner.Cell>

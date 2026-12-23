@@ -2,20 +2,26 @@ package dev.mrwick.scanner
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
 import android.util.AtomicFile
 import dev.mrwick.pdfium.Photo
 import dev.mrwick.pdfium.WHOLE
 import dev.mrwick.pdfium.blackAndWhite
+import dev.mrwick.ui.GridDrag
 import java.io.File
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** One page of a scan. [corners] are the corners of the paper in the photo, from 0 to 1, as in [WHOLE]. */
-class ScanPage(val id: Int, val corners: FloatArray = WHOLE, val turns: Int = 0, val blackAndWhite: Boolean = false) {
+/**
+ * One page of a scan. [corners] are the corners of the paper in the photo, from 0 to 1, as in [WHOLE].
+ * [found] is true after the app looked for the corners, or after you changed the page.
+ */
+class ScanPage(val id: Int, val corners: FloatArray = WHOLE, val turns: Int = 0, val blackAndWhite: Boolean = false, val found: Boolean = false) {
     fun change(corners: FloatArray = this.corners, turns: Int = this.turns, blackAndWhite: Boolean = this.blackAndWhite) =
-        ScanPage(id, corners, turns, blackAndWhite)
+        ScanPage(id, corners, turns, blackAndWhite, found = true)
 
     /** The name of the finished page. Another cut gives another name, so an old picture never looks like the new one. */
     val made get() = "$id-${(corners.toList() + turns + blackAndWhite).hashCode().toUInt()}.jpg"
@@ -39,7 +45,7 @@ class Draft private constructor(private val folder: File) {
             val saved = JSONArray(String(list.readFully()))
             pages = List(saved.length()) { saved.getJSONObject(it) }.map {
                 val corners = it.getJSONArray("corners")
-                ScanPage(it.getInt("id"), FloatArray(8) { i -> corners.getDouble(i).toFloat() }, it.getInt("turns"), it.getBoolean("blackAndWhite"))
+                ScanPage(it.getInt("id"), FloatArray(8) { i -> corners.getDouble(i).toFloat() }, it.getInt("turns"), it.getBoolean("blackAndWhite"), it.optBoolean("found", true)) // An old file has no "found", and its corners are the ones that you set.
             }.filter { photo(it.id).exists() }
         } catch (e: Exception) { // There is no draft.
         }
@@ -71,7 +77,35 @@ class Draft private constructor(private val folder: File) {
         return new
     }
 
+    private val searching = mutableMapOf<Int, MutableList<(Boolean) -> Unit>>()
+
+    /**
+     * Looks for the corners of page [id], if nobody did yet. [whole] is the whole photo if you have it, and then it stays yours.
+     * Then calls [done] on the main thread, with true if the search put corners on the page. A change by you in the meantime wins.
+     */
+    fun search(id: Int, whole: Bitmap? = null, done: (Boolean) -> Unit = {}) {
+        if (page(id)?.found != false) return
+        searching[id]?.let { it += done; return }
+        searching[id] = mutableListOf(done)
+        worker.execute {
+            val corners = runCatching {
+                val own = whole ?: Photo(photo(id)).flat(WHOLE, 0, most = 1_200_000)
+                try { findCorners(own) } finally { if (whole == null) own.recycle() }
+            }.getOrNull() // A photo that we cannot read keeps the whole photo.
+            Handler(Looper.getMainLooper()).post {
+                val set = page(id)?.takeIf { !it.found }?.let { change(it.change(corners = corners ?: it.corners)); corners != null } ?: false
+                searching.remove(id)?.forEach { it(set) }
+            }
+        }
+    }
+
     fun change(page: ScanPage) = save(pages.map { if (it.id == page.id) page else it })
+
+    /** Puts page [id] at place [to], counted after you take it out. */
+    fun move(id: Int, to: Int) {
+        val new = GridDrag.moved(pages.map { it.id }, setOf(id), to).mapNotNull(::page)
+        if (new != pages) save(new)
+    }
 
     fun delete(id: Int) = save(pages.filter { it.id != id })
 
@@ -84,7 +118,7 @@ class Draft private constructor(private val folder: File) {
             for (it in new) {
                 json.put(
                     JSONObject().put("id", it.id).put("corners", JSONArray(it.corners.map(Float::toDouble)))
-                        .put("turns", it.turns).put("blackAndWhite", it.blackAndWhite)
+                        .put("turns", it.turns).put("blackAndWhite", it.blackAndWhite).put("found", it.found)
                 )
             }
             out.write(json.toString().toByteArray())

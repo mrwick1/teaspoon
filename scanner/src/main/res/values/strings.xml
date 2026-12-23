@@ -12,12 +12,16 @@
     <plurals name="pages"><item quantity="one">%d page</item><item quantity="other">%d pages</item></plurals>
     <string name="page_number">Page %d</string>
     <string name="help">Tap a page to change it.</string>
+    <string name="help_drag">Tap a page to change it. Hold and drag to move it.</string>
+    <string name="move_earlier">Move one place earlier</string>
+    <string name="move_later">Move one place later</string>
     <string name="no_pages">No pages yet. Take a photo of a paper, or choose a photo.</string>
     <string name="take_photo">Take a photo</string>
     <string name="choose_photos">Choose photos</string>
     <string name="share">Share</string>
     <string name="save">Save as PDF</string>
     <string name="working">Making the PDF…</string>
+    <string name="searching">Finding the corners…</string>
     <string name="file_name">Scan %s</string>
     <string name="saved">Saved</string>
     <string name="open">Open</string>
@@ -40,6 +44,7 @@
     <string name="take_again">Take again</string>
     <string name="next_page">Next page</string>
     <string name="drag_corners">Drag the corners to the corners of the paper.</string>
+    <string name="corners_set">The corners are set. Check them.</string>
     <string name="corner_1">Top left corner</string>
     <string name="corner_2">Top right corner</string>
     <string name="corner_3">Bottom right corner</string>
