@@ -6,8 +6,6 @@
     <string name="recent">Recent</string>
     <string name="clear">Clear all</string>
     <string name="remove">Remove %s from the list</string>
-    <string name="removed">Removed from the list</string>
-    <string name="undo">Undo</string>
     <string name="clear_title">Clear recent files?</string>
     <string name="clear_text">This empties the list and forgets your place in each file. It does not delete the PDFs from where they came from.</string>
     <string name="cancel">Cancel</string>
