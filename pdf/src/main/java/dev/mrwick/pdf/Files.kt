@@ -10,6 +10,11 @@ import java.io.File
 import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.security.MessageDigest
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+
+/** For slow file work. It must not run on [Pdfium.thread], where it would stop the drawing. */
+val disk: Executor = Executors.newCachedThreadPool()
 
 /** PDFium jumps around in the file. Some apps send a one-way stream, so copy that to a file first. */
 fun seekable(file: ParcelFileDescriptor, cache: File): ParcelFileDescriptor {

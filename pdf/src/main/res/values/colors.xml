@@ -1,5 +1,12 @@
 <resources>
+    <!-- Every Teaspoon app has these grays. Only the brand colors change. -->
+    <color name="brand">#C8322B</color>
+    <color name="brand_text">#B02A24</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="text">#1D2023</color>
+    <color name="text_quiet">#5B6268</color>
+    <color name="steel">#B4BBC1</color>
     <color name="behind_pages">#E4E6E9</color>
-    <color name="pill">#E63C4043</color>
-    <color name="pill_text">#FFFFFF</color>
+    <color name="mark">#66FFC400</color>
+    <color name="mark_selected">#99FF7A00</color>
 </resources>
