@@ -333,10 +333,11 @@ class PagesActivity : Activity() {
 
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         if (request == ADD) {
-            waiting += data?.chosen().orEmpty()
-            if (opening == null && waiting.isNotEmpty()) openNext()
-            refresh()
-            return
+            return byName(data?.chosen().orEmpty()) {
+                waiting += it
+                if (opening == null && waiting.isNotEmpty()) openNext()
+                refresh()
+            }
         }
         val to = data?.data ?: return
         if (opening == null) save(pages.toSave, to) else saveTo = to

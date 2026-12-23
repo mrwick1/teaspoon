@@ -9,6 +9,8 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import dev.mrwick.pdfium.Recents
+import dev.mrwick.pdfium.disk
+import dev.mrwick.pdfium.nameOf
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.Row
 import dev.mrwick.ui.StartScreen
@@ -43,7 +45,7 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         val uris = data?.chosen().orEmpty()
-        if (uris.isNotEmpty()) startActivity(pagesScreen(this, uris))
+        if (uris.isNotEmpty()) byName(uris) { startActivity(pagesScreen(this, it)) }
     }
 
     override fun onResume() {
@@ -62,6 +64,15 @@ fun Intent.chosen(): List<Uri> {
     val several = clipData?.let { clip -> List(clip.itemCount) { clip.getItemAt(it).uri } }.orEmpty().filterNotNull()
     return several.ifEmpty { listOfNotNull(data) }
 }
+
+/** The file picker gives the files in a random order. By name is what you see in most lists, and it puts photos in the order that you took them. */
+fun Activity.byName(uris: List<Uri>, done: (List<Uri>) -> Unit) = disk.execute {
+    val sorted = uris.map { nameOf(it) to it }.sortedBy { sortKey(it.first) }.map { it.second }
+    runOnUiThread { if (!isDestroyed) done(sorted) }
+}
+
+/** Puts "Page 2" before "Page 10". */
+fun sortKey(name: String) = name.lowercase().replace(Regex("[0-9]+")) { it.value.padStart(20, '0') }
 
 private fun pagesScreen(context: Context, uris: List<Uri>): Intent {
     val intent = Intent(context, PagesActivity::class.java).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

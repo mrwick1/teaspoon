@@ -11,7 +11,7 @@ Small Android apps. Each one does one job.
 | App | Job | State |
 |---|---|---|
 | [Teaspoon PDF](pdf) | Read a PDF | In progress |
-| [Teaspoon PDF Tools](tools) | Combine PDFs, and move, turn or delete pages | In progress |
+| [Teaspoon PDF Tools](tools) | Combine PDFs and photos, and move, turn or delete pages | In progress |
 
 The apps share two parts:
 
