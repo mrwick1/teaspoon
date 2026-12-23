@@ -175,7 +175,7 @@ class MainActivity : Activity() {
             row.tooltipText = item.name // A long press shows a name that is too long for the row.
             val page = recents.position(item.key).toInt() + 1
             row.findViewById<TextView>(R.id.place).text = getString(R.string.page, page, item.pages)
-            row.findViewById<ImageView>(R.id.spoon).setImageLevel(3900 + 6100 * page / item.pages)
+            row.findViewById<ImageView>(R.id.spoon).setImageLevel(4700 + 5300 * page / item.pages)
             row.setOnClickListener { openScreen(item.uri) }
             rows.addView(row)
         }

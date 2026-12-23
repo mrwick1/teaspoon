@@ -1,7 +1,0 @@
-<!-- The Teaspoon family icon: the spoon stays the same, the holes in the bowl show the job. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M54,22C64,22 71.500,31.500 71.500,42C71.500,52 65.500,59 58.800,61.300C57.600,61.700 57.100,62.600 57.200,63.800L58.700,81.200A4.720,4.720 0,0 1,49.300 81.200L50.800,63.800C50.900,62.600 50.400,61.700 49.200,61.300C42.500,59 36.500,52 36.500,42C36.500,31.500 44,22 54,22ZM46.500,32.200a1.800,1.800 0,0 0,0 3.600h15a1.800,1.800 0,0 0,0 -3.600ZM46.500,40.200a1.800,1.800 0,0 0,0 3.600h15a1.800,1.800 0,0 0,0 -3.600ZM46.500,48.200a1.800,1.800 0,0 0,0 3.600h8a1.800,1.800 0,0 0,0 -3.600Z" />
-</vector>

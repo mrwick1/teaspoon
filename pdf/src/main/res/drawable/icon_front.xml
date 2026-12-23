@@ -1,0 +1,11 @@
+<!-- The spoon is a hole in the page, so the same drawing works for the one-color icon of Android 13. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path
+        android:fillColor="@color/brand"
+        android:fillType="evenOdd"
+        android:pathData="M39.24,28.17L60.56,28.17L60.56,36.37A4.10,4.10 0 0 0 64.66,40.47L72.86,40.47L72.86,74.91A4.92,4.92 0 0 1 67.94,79.83L40.06,79.83A4.92,4.92 0 0 1 35.14,74.91L35.14,33.09A4.92,4.92 0 0 1 40.06,28.17ZM65.76,47.98C68.46,50.67 67.74,54.99 64.69,58.04C61.45,61.28 57.14,61.28 54.55,61.20C53.87,61.24 53.43,61.53 52.93,62.10L44.84,71.63A1.93,1.93 0 0 1 42.11,68.90L51.64,60.81C52.21,60.31 52.50,59.87 52.54,59.19C52.46,56.60 52.46,52.29 55.70,49.05C58.75,46.00 63.07,45.28 65.76,47.98Z" />
+    <path
+        android:fillAlpha="0.5"
+        android:fillColor="@color/brand"
+        android:pathData="M60.56,28.17L60.56,36.37A4.10,4.10 0 0 0 64.66,40.47L72.86,40.47Z" />
+</vector>
