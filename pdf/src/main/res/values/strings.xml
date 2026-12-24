@@ -8,14 +8,8 @@
     <string name="clear_text">This empties the list and forgets your place in each file. It does not delete the PDFs from your phone.</string>
     <string name="cannot_open">Can\'t open this file. It may be damaged, or the download did not finish.</string>
     <string name="cannot_find">Can\'t find this file. It was moved or deleted.</string>
-    <string name="search">Search</string>
     <string name="search_hint">Search in this PDF</string>
-    <string name="search_close">Close search</string>
-    <string name="next">Next match</string>
-    <string name="previous">Previous match</string>
-    <string name="no_match">None</string>
     <string name="no_text">This PDF has no text to search. It is probably a scan.</string>
-    <string name="more">More</string>
     <string name="print">Print</string>
     <string name="dark_pages">Dark pages</string>
     <string name="write">Write, sign or fill in</string>

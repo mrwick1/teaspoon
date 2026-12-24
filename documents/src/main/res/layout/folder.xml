@@ -1,0 +1,13 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+    <LinearLayout style="@style/Bar" android:gravity="center_vertical" android:paddingHorizontal="4dp">
+        <include layout="@layout/bar_title" />
+    </LinearLayout>
+
+    <EditText android:id="@+id/filter" style="@style/Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="@dimen/side" android:layout_marginTop="16dp" android:layout_marginBottom="8dp" android:hint="@string/filter_hint" android:imeOptions="actionDone|flagNoExtractUi" android:importantForAutofill="no" android:inputType="text|textNoSuggestions" />
+
+    <TextView android:id="@+id/folder_message" style="@style/Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="@dimen/side" android:layout_marginTop="24dp" android:accessibilityLiveRegion="polite" android:textColor="@color/text_quiet" />
+
+    <ListView android:id="@+id/files" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:divider="@null" />
+
+    <Button android:id="@+id/choose" style="@style/MainButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="@dimen/side" android:layout_marginTop="16dp" android:layout_marginBottom="24dp" />
+</LinearLayout>

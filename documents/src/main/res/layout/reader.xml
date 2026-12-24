@@ -1,0 +1,37 @@
+<!-- See Reader. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <FrameLayout style="@style/Bar">
+        <LinearLayout
+            android:id="@+id/title_row"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="4dp">
+
+            <include layout="@layout/bar_title" />
+            <ImageButton android:id="@+id/search" style="@style/BarButton" android:contentDescription="@string/search" android:src="@drawable/search" />
+            <ImageButton android:id="@+id/edit" style="@style/BarButton" android:contentDescription="@string/edit" android:src="@drawable/pen" />
+            <Button android:id="@+id/save" style="@style/TextButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/save" android:textStyle="bold" />
+            <ImageButton android:id="@+id/more" style="@style/BarButton" android:contentDescription="@string/more" android:src="@drawable/more" />
+        </LinearLayout>
+
+        <include layout="@layout/bar_search" />
+    </FrameLayout>
+
+    <FrameLayout android:id="@+id/place" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+
+    <LinearLayout
+        android:id="@+id/tools"
+        style="@style/Bar"
+        android:elevation="8dp"
+        android:gravity="center"
+        android:paddingHorizontal="4dp">
+
+        <ImageButton android:id="@+id/bold" style="@style/BarButton" android:background="@drawable/tool" android:contentDescription="@string/bold" android:src="@drawable/bold" />
+        <ImageButton android:id="@+id/italic" style="@style/BarButton" android:background="@drawable/tool" android:contentDescription="@string/italic" android:src="@drawable/italic" />
+        <ImageButton android:id="@+id/underline" style="@style/BarButton" android:background="@drawable/tool" android:contentDescription="@string/underline" android:src="@drawable/underline" />
+        <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+        <ImageButton android:id="@+id/undo" style="@style/BarButton" android:background="@drawable/tool" android:contentDescription="@string/undo" android:src="@drawable/undo" />
+        <ImageButton android:id="@+id/redo" style="@style/BarButton" android:background="@drawable/tool" android:contentDescription="@string/redo" android:src="@drawable/redo" />
+    </LinearLayout>
+</merge>

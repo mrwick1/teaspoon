@@ -1,0 +1,73 @@
+<resources>
+    <string name="app_name">Teaspoon Documents</string>
+    <string name="short_name">Documents</string>
+    <string name="open_file">Open file</string>
+    <string name="my_folder">My folder</string>
+    <string name="recent">Recent</string>
+    <string name="empty">Word files you open show up here.</string>
+    <string name="clear_title">Clear recent files?</string>
+    <string name="clear_text">This empties the list. It also removes changes that you did not save, and the older versions that the app keeps. Your own files stay where they are.</string>
+    <string name="not_saved">Changes not saved</string>
+    <string name="throw_title">Throw away your changes?</string>
+    <string name="throw_text">This file has changes that you did not save. They go away with it.</string>
+
+    <string name="cannot_open">Can\'t open this file. It may be damaged, or it is not a Word file.</string>
+    <string name="cannot_find">Can\'t find this file. It was moved or deleted.</string>
+    <string name="has_password">This file has a password, and the app can\'t open those yet. Remove the password in Word first.</string>
+    <string name="old_file">This is an old Word file (.doc). Save it as .docx in Word or Google Docs first.</string>
+    <string name="too_big">This file is too big for the memory of this phone.</string>
+    <string name="no_picker">This phone has no app to choose files.</string>
+
+    <string name="search_hint">Search in this document</string>
+    <string name="place_of">%1$d / %2$d</string>
+    <string name="percent">%1$d%%</string>
+    <string name="edit">Edit</string>
+    <string name="save">Save</string>
+    <string name="save_copy">Save a copy</string>
+    <string name="copy_name">" (copy)"</string>
+    <string name="contents">Contents</string>
+    <string name="text_size">Text size</string>
+    <string name="smaller">Smaller text</string>
+    <string name="larger">Larger text</string>
+    <string name="bold">Bold</string>
+    <string name="italic">Italic</string>
+    <string name="underline">Underline</string>
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
+    <string name="locked_part">You can only read this part.</string>
+
+    <string name="leave_title">Save your changes?</string>
+    <string name="leave_text">The app keeps the version from before, so you can go back.</string>
+    <string name="leave_no">Don\'t save</string>
+    <string name="copy_title">Save as a new file</string>
+    <string name="copy_text">The app that sent this file lets us only read it. Choose a place for a copy with your changes.</string>
+    <string name="copy_choose">Choose a place</string>
+    <string name="save_failed_title">Can\'t save</string>
+    <string name="save_failed_text">The place is full, or its app did not take the file. Your changes are still here. Try another place.</string>
+    <string name="changed_title">This file changed somewhere else</string>
+    <string name="changed_text">Another app wrote in it, moved it or deleted it after you opened it. Save your changes as a copy, so nothing is lost.</string>
+    <string name="draft_title">You have changes that are not saved</string>
+    <string name="draft_text">The app closed before you saved this document.</string>
+    <string name="draft_yes">Bring back</string>
+    <string name="draft_no">Throw away</string>
+    <string name="go_back">Go back to the old version</string>
+    <string name="go_back_text">This shows the document from before your last save. Your file changes only when you press Save.</string>
+    <string name="go_back_yes">Show it</string>
+
+    <string name="link_title">Open this link?</string>
+    <string name="link_open">Open</string>
+    <string name="cannot_follow">Can\'t open this link.</string>
+    <string name="note_title">Note</string>
+    <string name="note">Note %1$s</string>
+    <string name="picture">Picture</string>
+    <string name="unknown">Drawing or chart</string>
+
+    <string name="filter_hint">Search by name</string>
+    <string name="choose_folder">Choose a folder</string>
+    <string name="other_folder">Other folder</string>
+    <string name="folder_why">Choose the folder where your Word files are. The app then shows all of them here, also from the folders in it. It cannot see any other folder.</string>
+    <string name="folder_reading">Looking for Word files…</string>
+    <string name="folder_empty">There are no Word files in this folder.</string>
+    <string name="folder_none">No file has this name.</string>
+    <string name="folder_gone">Can\'t read this folder. It was moved or deleted. Choose it again.</string>
+</resources>

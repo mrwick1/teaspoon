@@ -1,0 +1,7 @@
+<!-- A page with two lines of text. The lines and the spoon are holes in the page, as in the PDF app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path
+        android:fillColor="@color/brand"
+        android:fillType="evenOdd"
+        android:pathData="M40.06,28.17L67.94,28.17A4.92,4.92 0 0 1 72.86,33.09L72.86,74.91A4.92,4.92 0 0 1 67.94,79.83L40.06,79.83A4.92,4.92 0 0 1 35.14,74.91L35.14,33.09A4.92,4.92 0 0 1 40.06,28.17ZM43,34.5A1.5,1.5 0 0 0 43,37.5L65,37.5A1.5,1.5 0 0 0 65,34.5ZM43,41A1.5,1.5 0 0 0 43,44L54,44A1.5,1.5 0 0 0 54,41ZM66.76,50.98C69.46,53.67 68.74,57.99 65.69,61.04C62.45,64.28 58.14,64.28 55.55,64.20C54.87,64.24 54.43,64.53 53.93,65.10L45.84,74.63A1.93,1.93 0 0 1 43.11,71.90L52.64,63.81C53.21,63.31 53.50,62.87 53.54,62.19C53.46,59.60 53.46,55.29 56.70,52.05C59.75,49.00 64.07,48.28 66.76,50.98Z" />
+</vector>

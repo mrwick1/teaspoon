@@ -56,9 +56,10 @@ class Reader(
         pages.id = generateViewId()
         bar.accessibilityTraversalBefore = pages.id // A screen reader would only get to the bar after the last page.
         titleRow = findViewById(R.id.title_row)
-        searchRow = findViewById(R.id.search_row)
-        query = findViewById(R.id.query)
-        found = findViewById(R.id.found)
+        searchRow = findViewById(Ui.id.search_row)
+        query = findViewById(Ui.id.query)
+        found = findViewById(Ui.id.found)
+        query.setHint(R.string.search_hint)
 
         pages.dark = settings.getBoolean("dark_pages", false)
         pages.finder = finder
@@ -73,9 +74,9 @@ class Reader(
         findViewById<View>(R.id.write).setOnClickListener { edit(pages.currentPage()) }
         findViewById<View>(R.id.search).setOnClickListener { openSearch() }
         findViewById<View>(R.id.more).setOnClickListener(::showMenu)
-        findViewById<View>(R.id.search_close).setOnClickListener { closeSearch() }
-        findViewById<View>(R.id.next).setOnClickListener { move(true) }
-        findViewById<View>(R.id.previous).setOnClickListener { move(false) }
+        findViewById<View>(Ui.id.search_close).setOnClickListener { closeSearch() }
+        findViewById<View>(Ui.id.next).setOnClickListener { move(true) }
+        findViewById<View>(Ui.id.previous).setOnClickListener { move(false) }
 
         val search = Runnable {
             jumped = false
@@ -178,7 +179,7 @@ class Reader(
         found.text = when {
             finder.total > 0 -> resources.getString(R.string.page_short, finder.place, finder.total)
             finder.running || query.text.isBlank() -> ""
-            else -> resources.getString(R.string.no_match)
+            else -> resources.getString(Ui.string.no_match)
         }
         if (finder.total > 0 && !jumped) {
             jumped = true

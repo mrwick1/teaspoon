@@ -70,6 +70,9 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
     /** The one round button. */
     val button: Button
 
+    /** A second way in, next to the round button. It is hidden until it gets a text. */
+    val second: Button
+
     /** Clears the whole list. Ask first. */
     val clear: View
 
@@ -79,6 +82,7 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
         scroll = findViewById(R.id.scroll)
         rows = findViewById(R.id.rows)
         this.button = findViewById(R.id.button)
+        second = findViewById(R.id.second)
         clear = findViewById(R.id.clear)
         findViewById<ImageView>(R.id.icon).setImageResource(activity.applicationInfo.icon)
         findViewById<TextView>(R.id.app_name).setText(activity.applicationInfo.labelRes)
