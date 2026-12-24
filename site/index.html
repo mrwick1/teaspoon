@@ -5,8 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e4e6e9">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#202124">
-<title>Teaspoon Apps</title>
-<meta name="description" content="Small Android apps that do one job each. No ads, no tracking and no internet permission.">
+<title>Teaspoon Apps: small Android apps without ads</title>
+<meta name="description" content="Free Android apps for PDFs, scans and photo size. Each one does one job, with no ads, no tracking and no internet access.">
+<meta property="og:title" content="Teaspoon Apps: small Android apps without ads">
+<meta property="og:description" content="Free Android apps for PDFs, scans and photo size. Each one does one job, with no ads, no tracking and no internet access.">
+<meta property="og:image" content="https://teaspoon.mrwick.dev/share.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://teaspoon.mrwick.dev/">
 <link rel="icon" href="icon.svg">
 <link rel="preload" href="gabarito.woff2" as="font" type="font/woff2" crossorigin>
@@ -16,50 +20,69 @@
 <a class="skip" href="#main">Skip to the content</a>
 <header>
 <a class="name" href="/" translate="no">Teaspoon Apps</a>
-<nav aria-label="Pages"><a href="/privacy">Privacy</a><a href="https://github.com/mrwick1/teaspoon">Code on GitHub</a></nav>
+<nav aria-label="Pages"><a href="/#apps">Apps</a><a href="/compare">Compare</a><a href="/privacy">Privacy</a><a href="https://github.com/mrwick1/teaspoon">Code</a></nav>
 </header>
 <main id="main">
-<section class="promise">
-<h1>Small Android apps that do one job each</h1>
-<p>No ads and no tracking. The apps cannot use the internet, so your files stay on your phone. We are getting them ready for Google Play.</p>
+<section class="hero">
+<div>
+<h1>Small apps that just do the job</h1>
+<p>You open a simple app to read a PDF, and an ad comes first. Teaspoon makes Android apps that do one job. They have no ads, no tracking and no internet access, and they are free.</p>
+</div>
+<figure>
+{dots}
+<figcaption>We looked at {apps} PDF, scanner and photo size apps on Google Play. Only {neither} have no ads and do not ask for internet access. <a href="/compare">See the comparison</a></figcaption>
+</figure>
 </section>
+
+<section class="rules">
+<h2>Our rules, and how you can check them</h2>
+<dl>
+<div><dt>One job in each app</dt><dd>The scanner scans. The reader reads. A feature that most people do not need stays out, so there is less to learn.</dd></div>
+<div><dt>No internet access</dt><dd>Android lets an app go online only if it asks for the internet permission. Ours do not ask, so they cannot load an ad or send your files away. You can see this in the app settings of your phone.</dd></div>
+<div><dt>Small downloads</dt><dd>Photo Size is 0.07 MB and Scanner is 0.1 MB. The PDF apps are 3.5 and 3.6 MB, because each one brings its own PDF engine.</dd></div>
+<div><dt>Weak phones come first</dt><dd>We test on Android 8 with 1 GB of memory. Photo Size opens there in about 0.6 seconds. Until now, this phone is an emulator.</dd></div>
+<div><dt>Everyone can use them</dt><dd>The buttons have names for a screen reader, the largest text size fits, and the reader gives a PDF to the screen reader paragraph by paragraph.</dd></div>
+<div><dt>Your files stay yours</dt><dd>There is no account. The apps never change your original file. They save a new one, and any other app can open it.</dd></div>
+</dl>
+</section>
+
+<section id="apps">
+<h2>Four apps so far</h2>
+<p class="lead">We are getting them ready for Google Play. Until then, you can build them from the code.</p>
 <ul class="apps">
 <li class="pdf">{icon pdf}
-<h2>Teaspoon PDF</h2>
+<h3>Teaspoon PDF</h3>
 <p>Read a PDF. It opens on the page where you stopped.</p>
 <img src="pdf.webp" width="640" height="1272" alt="A bread recipe open in Teaspoon PDF.">
 </li>
 <li class="tools">{icon tools}
-<h2>Teaspoon PDF Tools</h2>
+<h3>Teaspoon PDF Tools</h3>
 <p>Combine PDFs, move pages, fill in forms, sign, highlight, make a PDF smaller, or lock it.</p>
 <img src="tools.webp" width="640" height="1272" alt="The five pages of a PDF in a grid, with the button Save as new PDF.">
 </li>
 <li class="scanner">{icon scanner}
-<h2>Teaspoon Scanner</h2>
+<h3>Teaspoon Scanner</h3>
 <p>Take photos of your papers and make one PDF. It finds the corners for you.</p>
 <img src="scan.webp" width="640" height="1272" alt="A photo of a paper on a table. A blue line marks its four corners.">
 </li>
 <li class="photo">{icon photo}
-<h2>Teaspoon Photo Size</h2>
+<h3>Teaspoon Photo Size</h3>
 <p>Make a photo smaller than the limit of a form, such as 200 KB.</p>
 <img src="photo.webp" width="640" height="1272" alt="A photo of the Earth goes from 4 MB to 192 KB.">
 </li>
 </ul>
+</section>
+
 <section class="facts">
 <div>
-<h2>You can check the promise</h2>
-<p>Android lists the permissions of each app. These apps ask for none, not even the internet or the camera. The scanner uses the camera app that is already on your phone.</p>
-<p>All the code is public under the GNU General Public License. The <a href="/privacy">privacy policy</a> says what each app keeps on your phone and how to delete it.</p>
+<h2>How it stays free</h2>
+<p>We do not sell ads or data, and no feature is behind a payment. The apps have no server, so they cost little to run.</p>
+<p>Later, a small donate link will be on this site, for people who want to help. The apps will work the same with or without it.</p>
 </div>
 <div>
-<h2>Small downloads</h2>
-<table>
-<tr><th scope="row">Teaspoon PDF</th><td>3.5 MB</td></tr>
-<tr><th scope="row">Teaspoon PDF Tools</th><td>3.6 MB</td></tr>
-<tr><th scope="row">Teaspoon Scanner</th><td>0.1 MB</td></tr>
-<tr><th scope="row">Teaspoon Photo Size</th><td>0.07 MB</td></tr>
-</table>
-<p>These are the sizes on most phones. The apps need Android 8 or newer, and we test them with 1 GB of memory.</p>
+<h2>Open to anyone</h2>
+<p><a href="https://github.com/mrwick1/teaspoon">All the code</a> is public under the GNU General Public License. We also write down <a href="https://github.com/mrwick1/teaspoon/blob/main/docs/decisions.md">each decision</a> and <a href="https://github.com/mrwick1/teaspoon/blob/main/docs/log.md">what we measured</a>, also when a test fails.</p>
+<p>The <a href="/privacy">privacy policy</a> says what each app keeps on your phone and how to delete it.</p>
 </div>
 </section>
 </main>
