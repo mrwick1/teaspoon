@@ -75,6 +75,13 @@ class Recents(private val context: Context, private val copyLimit: Long = 50_000
         save(keep.map { it.value })
     }
 
+    /** You saved a document over itself, so its content has another [key] now. It keeps its place in the list, its picture and your place in it. */
+    fun saved(old: String, key: String, size: Long) = synchronized(lock) {
+        save(all().map { if (it.key == old) Recent(key, it.name, it.uri, it.pages, it.locked, size) else it })
+        preview(old).renameTo(preview(key))
+        positions.edit().putFloat(key, position(old)).putInt("$key.page", page(old)).remove(old).remove("$old.page").apply()
+    }
+
     /** Forgets one document and your place in it. Your own file stays. */
     fun remove(uri: Uri) = synchronized(lock) {
         val (drop, keep) = all().partition { it.uri == uri }

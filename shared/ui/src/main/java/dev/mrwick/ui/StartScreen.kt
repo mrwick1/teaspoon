@@ -58,19 +58,19 @@ class Row(
 
 /**
  * The start screen of every Teaspoon app: icon and name at the top, then your things and one round
- * button near the thumb. An app with two ways to begin has a white [second] button next to it. Only the list scrolls. The icon and the name come from the manifest of the app.
+ * button near the thumb. Only the list scrolls. The icon and the name come from the manifest of the app.
  */
 @SuppressLint("ViewConstructor")
-class StartScreen(private val activity: Activity, heading: Int, empty: Int, button: Int, second: Int? = null) : LinearLayout(activity) {
+class StartScreen(private val activity: Activity, heading: Int, empty: Int, button: Int) : LinearLayout(activity) {
     private val scroll: ViewGroup
     private val rows: ViewGroup
     private val settings = activity.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private var items = emptyList<Row>()
 
-    /** The main button. */
+    /** The one round button. */
     val button: Button
 
-    /** Hidden if the app has only one. */
+    /** A second way in, next to the round button. It is hidden until it gets a text. */
     val second: Button
 
     /** Clears the whole list. Ask first. */
@@ -82,14 +82,13 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
         scroll = findViewById(R.id.scroll)
         rows = findViewById(R.id.rows)
         this.button = findViewById(R.id.button)
-        this.second = findViewById(R.id.second)
+        second = findViewById(R.id.second)
         clear = findViewById(R.id.clear)
         findViewById<ImageView>(R.id.icon).setImageResource(activity.applicationInfo.icon)
         findViewById<TextView>(R.id.app_name).setText(activity.applicationInfo.labelRes)
         findViewById<TextView>(R.id.heading).setText(heading)
         findViewById<TextView>(R.id.empty).setText(empty)
         this.button.setText(button)
-        if (second == null) this.second.visibility = GONE else this.second.setText(second)
         showBrand(resources.configuration)
         for (link in listOf(R.id.privacy, R.id.privacy_small)) findViewById<View>(link).setOnClickListener { activity.askPrivacy(::showMessage) }
         findViewById<View>(R.id.view).setOnClickListener {

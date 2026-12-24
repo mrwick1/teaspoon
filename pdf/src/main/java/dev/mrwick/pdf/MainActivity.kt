@@ -79,11 +79,12 @@ class MainActivity : Activity() {
 
     private fun showStart(message: Int? = null) {
         if (isDestroyed) return
-        val screen = StartScreen(this, heading = R.string.recent, empty = R.string.empty, button = R.string.open_pdf, second = R.string.scan)
+        val screen = StartScreen(this, heading = R.string.recent, empty = R.string.empty, button = R.string.open_pdf)
         if (message != null) screen.showMessage(message)
         screen.button.setOnClickListener {
             startActivityForResult(chooseFiles, OPEN)
         }
+        screen.second.visibility = View.VISIBLE
         screen.second.setOnClickListener { startActivityForResult(scanScreen(this), SCAN) }
         screen.clear.setOnClickListener {
             Ask(this, R.string.clear_title, getString(R.string.clear_text), yes = Ui.string.clear) {
