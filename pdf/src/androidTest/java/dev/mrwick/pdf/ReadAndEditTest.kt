@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
@@ -13,9 +15,11 @@ import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.mrwick.files.Recents
+import dev.mrwick.pdfium.Pdfium
 import dev.mrwick.pdfium.lock
 import dev.mrwick.ui.R as Ui
 import java.io.File
+import java.util.concurrent.FutureTask
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -92,6 +96,15 @@ class ReadAndEditTest {
         return found!!
     }
 
+    private fun part(id: String): AccessibilityNodeInfo {
+        var found: AccessibilityNodeInfo? = null
+        waitFor("find $id") {
+            found = phone.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByViewId("com.teaspoonapps.pdf:id/$id")?.singleOrNull()
+            found != null
+        }
+        return found!!
+    }
+
     private fun press(label: String) = assertTrue(label, node(label).performAction(AccessibilityNodeInfo.ACTION_CLICK))
 
     @Test
@@ -107,7 +120,13 @@ class ReadAndEditTest {
     @Test
     fun aLockedPdfAsksForItsPasswordOnce() {
         val locked = File(context.cacheDir, "locked.pdf")
-        lock(pdf(), locked, "tea pot")
+        val plain = File(context.cacheDir, "plain.pdf") // [lock] reads only what PDFium writes.
+        FutureTask {
+            val doc = Pdfium.open(ParcelFileDescriptor.open(pdf(), ParcelFileDescriptor.MODE_READ_ONLY).detachFd())
+            plain.outputStream().use { ParcelFileDescriptor.dup(it.fd).use { fd -> assertTrue(Pdfium.saveUnlocked(doc, fd.fd)) } }
+            Pdfium.close(doc)
+        }.also(Pdfium.thread::execute).get()
+        lock(plain, locked, "tea pot")
         editor(reader(locked, page = 0, password = "tea pot"))
     }
 
@@ -116,11 +135,11 @@ class ReadAndEditTest {
         val reader = reader(pdf(), page = 1)
         val editor = editor(reader)
         click(editor, R.id.add_text)
-        node("Your text").performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, android.os.Bundle().apply {
+        part("ask_field").performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Hello")
         })
         phone.waitForIdleSync()
-        assertTrue(phone.uiAutomation.rootInActiveWindow.findAccessibilityNodeInfosByViewId("com.teaspoonapps.pdf:id/ask_yes").single().performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        assertTrue(part("ask_yes").performAction(AccessibilityNodeInfo.ACTION_CLICK))
         waitFor("mark") { editor.findViewById<View>(R.id.delete_mark).isShown }
         click(editor, R.id.edit_done)
         waitFor("grid") { editor.findViewById<View>(R.id.save).isShown }
@@ -130,7 +149,7 @@ class ReadAndEditTest {
         val monitor = phone.addMonitor(picker, Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(Uri.fromFile(file))), true)
         click(editor, R.id.save)
         node("Lock it with a password")
-        assertTrue(phone.uiAutomation.rootInActiveWindow.findAccessibilityNodeInfosByViewId("com.teaspoonapps.pdf:id/ask_yes").single().performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        assertTrue(part("ask_yes").performAction(AccessibilityNodeInfo.ACTION_CLICK))
         node("Open the new PDF")
         phone.removeMonitor(monitor)
 
