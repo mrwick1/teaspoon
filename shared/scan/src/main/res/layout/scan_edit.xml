@@ -6,7 +6,7 @@
     <LinearLayout style="@style/Bar" android:gravity="center_vertical" android:paddingHorizontal="4dp">
         <include layout="@layout/bar_title" />
 
-        <ImageButton android:id="@+id/delete" style="@style/BarButton" android:contentDescription="@string/delete" android:src="@drawable/trash" />
+        <ImageButton android:id="@+id/delete" style="@style/BarButton" android:contentDescription="@string/delete" android:src="@drawable/scan_trash" />
     </LinearLayout>
 
     <LinearLayout
@@ -27,10 +27,10 @@
                 android:gravity="center"
                 android:paddingHorizontal="12dp"
                 android:paddingTop="8dp"
-                android:text="@string/drag_corners"
+                android:text="@string/scan_drag_corners"
                 android:textColor="@color/text" />
 
-            <dev.mrwick.scanner.CropView android:id="@+id/crop" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <dev.mrwick.scan.CropView android:id="@+id/crop" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
         </LinearLayout>
 
         <LinearLayout
@@ -44,20 +44,20 @@
 
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
                 <TextView android:id="@+id/corner" style="@style/Quiet" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="12dp" />
-                <ImageButton android:id="@+id/left" style="@style/BarButton" android:contentDescription="@string/move_left" android:src="@drawable/left" />
-                <ImageButton android:id="@+id/up" style="@style/BarButton" android:contentDescription="@string/move_up" android:src="@drawable/up" />
-                <ImageButton android:id="@+id/down" style="@style/BarButton" android:contentDescription="@string/move_down" android:src="@drawable/down" />
-                <ImageButton android:id="@+id/right" style="@style/BarButton" android:contentDescription="@string/move_right" android:src="@drawable/right" />
+                <ImageButton android:id="@+id/left" style="@style/BarButton" android:contentDescription="@string/scan_move_left" android:src="@drawable/left" />
+                <ImageButton android:id="@+id/up" style="@style/BarButton" android:contentDescription="@string/scan_move_up" android:src="@drawable/up" />
+                <ImageButton android:id="@+id/down" style="@style/BarButton" android:contentDescription="@string/scan_move_down" android:src="@drawable/down" />
+                <ImageButton android:id="@+id/right" style="@style/BarButton" android:contentDescription="@string/scan_move_right" android:src="@drawable/right" />
             </LinearLayout>
 
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
-                <TextView android:id="@+id/again" style="@style/TextButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="@string/take_again" />
-                <TextView android:id="@+id/turn" style="@style/TextButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="@string/turn" />
-                <CheckBox android:id="@+id/black_white" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.3" android:minHeight="48dp" android:text="@string/black_white" android:textColor="@color/brand_text" android:textSize="14sp" />
+                <TextView android:id="@+id/again" style="@style/TextButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="@string/scan_take_again" />
+                <TextView android:id="@+id/turn" style="@style/TextButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="@string/scan_turn" />
+                <CheckBox android:id="@+id/black_white" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.3" android:minHeight="48dp" android:text="@string/scan_black_white" android:textColor="@color/brand_text" android:textSize="14sp" />
             </LinearLayout>
 
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp">
-                <TextView android:id="@+id/next" style="@style/TextButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="@string/next_page" android:textSize="16sp" android:textStyle="bold" />
+                <TextView android:id="@+id/next" style="@style/TextButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="@string/scan_next_page" android:textSize="16sp" android:textStyle="bold" />
                 <Button android:id="@+id/done" style="@style/MainButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/done" />
             </LinearLayout>
         </LinearLayout>

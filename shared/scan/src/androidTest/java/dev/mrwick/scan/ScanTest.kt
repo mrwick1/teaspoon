@@ -1,4 +1,4 @@
-package dev.mrwick.scanner
+package dev.mrwick.scan
 
 import android.app.Activity
 import android.content.Intent
@@ -131,8 +131,8 @@ class ScanTest {
         hold.countDown()
         searched()
         val corner = edit.findViewById<CropView>(R.id.crop).getChildAt(0)
-        assertFalse(corner.contentDescription.toString() == app.getString(R.string.corner_place, app.getString(R.string.corner_1), 0, 0))
-        assertEquals(app.getString(R.string.corners_set), edit.findViewById<TextView>(R.id.message).text.toString())
+        assertFalse(corner.contentDescription.toString() == app.getString(R.string.scan_corner_place, app.getString(R.string.scan_corner_1), 0, 0))
+        assertEquals(app.getString(R.string.scan_corners_set), edit.findViewById<TextView>(R.id.message).text.toString())
         main { edit.findViewById<View>(R.id.turn).performClick() }
         assertEquals(1, draft.pages[0].turns)
         assertArrayEquals(PAPER, draft.pages[0].corners, 0.02f)
@@ -326,15 +326,15 @@ class ScanTest {
         phone.waitForIdleSync()
         fun press(view: View) = main { view.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null) }
         val crop = edit.findViewById<CropView>(R.id.crop)
-        val corner = List(crop.childCount) { crop.getChildAt(it) }.first { it.contentDescription.startsWith(app.getString(R.string.corner_3)) }
+        val corner = List(crop.childCount) { crop.getChildAt(it) }.first { it.contentDescription.startsWith(app.getString(R.string.scan_corner_3)) }
         assertTrue(corner.createAccessibilityNodeInfo().isClickable)
         press(corner)
         repeat(5) { press(edit.findViewById(R.id.left)) }
         repeat(3) { press(edit.findViewById(R.id.up)) }
         assertArrayEquals(floatArrayOf(0f, 0f, 1f, 0f, .95f, .97f, 0f, 1f), draft.pages[0].corners, 0.001f)
-        assertEquals(app.getString(R.string.corner_place, app.getString(R.string.corner_3), 95, 97), corner.contentDescription.toString())
+        assertEquals(app.getString(R.string.scan_corner_place, app.getString(R.string.scan_corner_3), 95, 97), corner.contentDescription.toString())
         press(edit.findViewById(R.id.turn)) // Now the same corner is at the bottom left, and "left" goes to the bottom of the photo.
-        assertTrue(corner.contentDescription.startsWith(app.getString(R.string.corner_4)))
+        assertTrue(corner.contentDescription.startsWith(app.getString(R.string.scan_corner_4)))
         press(edit.findViewById(R.id.right))
         assertArrayEquals(floatArrayOf(.95f, .96f), draft.pages[0].corners.copyOfRange(4, 6), 0.001f)
         edit.finish()
@@ -342,7 +342,7 @@ class ScanTest {
         val scan = open(ScanActivity::class.java, 0)
         val grid = scan.findViewById<GridView>(R.id.grid)
         phone.waitForIdleSync()
-        assertEquals(app.getString(R.string.page_number, 1), grid.getChildAt(0).contentDescription)
+        assertEquals(app.getString(R.string.scan_page_number, 1), grid.getChildAt(0).contentDescription)
         scan.finish()
     }
 }

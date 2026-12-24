@@ -2,10 +2,12 @@ package dev.mrwick.scanner
 
 import android.app.Activity
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
-import android.widget.Toast
 import dev.mrwick.files.Recents
+import dev.mrwick.scan.Draft
+import dev.mrwick.scan.R as Scan
+import dev.mrwick.scan.ScanActivity
+import dev.mrwick.scan.openPdf
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.Row
@@ -41,17 +43,6 @@ class MainActivity : Activity() {
         showSaved()
         start.showNewest()
         val pages = Draft.of(this).pages.size
-        start.button.text = if (pages == 0) getString(R.string.scan) else resources.getQuantityString(R.plurals.go_on, pages, pages)
+        start.button.text = if (pages == 0) getString(R.string.scan) else resources.getQuantityString(Scan.plurals.scan_go_on, pages, pages)
     }
-}
-
-/** Opens a saved PDF in Teaspoon PDF, or in another app if you do not have it. */
-fun Activity.openPdf(uri: Uri) {
-    // A file from Recents can have a file address, but only for a PDF that its app gave us once. We make our own PDFs.
-    val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    for (app in listOf("com.teaspoonapps.pdf", null)) try {
-        return startActivity(view.setPackage(app))
-    } catch (e: RuntimeException) { // This app is not on the phone, or the file is gone.
-    }
-    Toast.makeText(applicationContext, R.string.cannot_open, Toast.LENGTH_LONG).show()
 }

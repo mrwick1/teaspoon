@@ -1,6 +1,7 @@
-package dev.mrwick.scanner
+package dev.mrwick.scan
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -41,10 +42,23 @@ private const val CHOOSE = 1
 private const val EDIT = 2
 private const val SAVE = 3
 
-/** The pages of the scan. You add photos, tap a page to change it, and make a PDF of all pages. */
+private const val HAND_OVER = "hand over"
+private const val SCAN = "scan"
+
+/** The [ScanActivity] that does not save. Its result has the [scan], which the app can change and save. */
+fun scanScreen(context: Context): Intent = Intent(context, ScanActivity::class.java).putExtra(HAND_OVER, true)
+
+/** The PDF from [scanScreen]. The draft keeps its pages too: clear it when they are safe. */
+val Intent.scan: Uri? get() = getStringExtra(SCAN)?.let { Uri.fromFile(File(it)) }
+
+/**
+ * The pages of the scan. You add photos, tap a page to change it, and make a PDF of all pages.
+ * It saves the PDF itself, or it gives it to the screen that started it: see [scanScreen].
+ */
 class ScanActivity : Activity() {
     private val draft by lazy { Draft.of(this) }
     private val saved by lazy { Recents(this) }
+    private val handOver get() = intent.getBooleanExtra(HAND_OVER, false)
     private var working = false
     private var instead: Int? = null // The page that the next photo replaces.
     private val adapter = Adapter()
@@ -57,7 +71,7 @@ class ScanActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        setScreen(layoutInflater.inflate(R.layout.scan, null))
+        setScreen(layoutInflater.inflate(R.layout.scan_pages, null))
         placeParts(resources.configuration)
         val grid = findViewById<GridView>(R.id.grid)
         grid.adapter = adapter
@@ -81,9 +95,10 @@ class ScanActivity : Activity() {
         click(R.id.take) { takePhoto() }
         click(R.id.choose) { choosePhotos() }
         click(R.id.share) { share() }
-        click(R.id.save) { chooseName() }
+        click(R.id.save) { if (handOver) handOver() else chooseName() }
+        if (handOver) findViewById<View>(R.id.share).visibility = View.GONE
         click(R.id.delete_all) {
-            Ask(this, R.string.delete_all_title, getString(R.string.delete_all_text), Ui.string.delete) { draft.clear(); finish() }.show()
+            Ask(this, R.string.scan_delete_all_title, getString(R.string.scan_delete_all_text), Ui.string.delete) { draft.clear(); finish() }.show()
         }
         instead = state?.getInt("instead", 0)?.takeIf { it != 0 }
         if (state == null) {
@@ -115,11 +130,11 @@ class ScanActivity : Activity() {
 
     private fun refresh() {
         val count = draft.pages.size
-        title = if (count == 0) getString(R.string.app_name) else resources.getQuantityString(Ui.plurals.pages, count, count)
+        title = if (count == 0) getString(applicationInfo.labelRes) else resources.getQuantityString(Ui.plurals.pages, count, count)
         findViewById<TextView>(Ui.id.title).text = if (count == 0) "" else title
         findViewById<View>(R.id.no_pages).visibility = if (count == 0) View.VISIBLE else View.GONE
         findViewById<View>(R.id.help).visibility = if (count == 0) View.INVISIBLE else View.VISIBLE
-        findViewById<TextView>(R.id.help).setText(if (count > 1) R.string.help_drag else R.string.help)
+        findViewById<TextView>(R.id.help).setText(if (count > 1) R.string.scan_help_drag else R.string.scan_help)
         findViewById<View>(R.id.delete_all).visibility = if (count == 0) View.INVISIBLE else View.VISIBLE
         // A PDF must not get a page before its corners are set.
         val searching = draft.pages.filter { !it.found }
@@ -127,7 +142,12 @@ class ScanActivity : Activity() {
             waiting.remove(page.id)
             if (!isDestroyed) refresh()
         }
-        findViewById<TextView>(R.id.save).setText(if (working) R.string.working else if (searching.isNotEmpty()) R.string.searching else R.string.save)
+        findViewById<TextView>(R.id.save).text = when {
+            working -> getString(R.string.scan_working)
+            searching.isNotEmpty() -> getString(R.string.scan_searching)
+            handOver -> resources.getQuantityString(R.plurals.scan_use, count)
+            else -> getString(R.string.scan_save)
+        }
         for (id in listOf(R.id.save, R.id.share)) enable(id, count > 0 && !working && searching.isEmpty())
         enable(R.id.delete_all, count > 0 && !working)
         for (id in listOf(R.id.take, R.id.choose, R.id.grid)) enable(id, !working)
@@ -150,13 +170,13 @@ class ScanActivity : Activity() {
 
         override fun getView(place: Int, old: View?, parent: ViewGroup): View {
             val page = shown[place]
-            val cell = (old ?: layoutInflater.inflate(R.layout.cell, parent, false)) as Cell
+            val cell = (old ?: layoutInflater.inflate(R.layout.scan_cell, parent, false)) as Cell
             cell.earlier = !working && place > 0
             cell.later = !working && place < count - 1
             cell.move = { step -> moveBy(page.id, step) }
             cell.tag = page.made
             cell.alpha = if (page.id in dragged) 0.3f else 1f
-            cell.contentDescription = getString(R.string.page_number, place + 1)
+            cell.contentDescription = getString(R.string.scan_page_number, place + 1)
             cell.findViewById<TextView>(R.id.number).text = "%d".format(place + 1)
             val view = cell.findViewById<ImageView>(R.id.picture)
             val picture = pictures[page.made]
@@ -175,7 +195,7 @@ class ScanActivity : Activity() {
         if (working || place + step !in draft.pages.indices) return false
         draft.move(id, place + step)
         refresh()
-        findViewById<GridView>(R.id.grid).announceForAccessibility(getString(R.string.page_number, place + step + 1))
+        findViewById<GridView>(R.id.grid).announceForAccessibility(getString(R.string.scan_page_number, place + step + 1))
         return true
     }
 
@@ -204,7 +224,7 @@ class ScanActivity : Activity() {
     // Add photos
 
     private fun takePhoto() {
-        if (!takePhoto(CAMERA)) tell(getString(R.string.no_camera))
+        if (!takePhoto(CAMERA)) tell(getString(R.string.scan_no_camera))
     }
 
     private fun choosePhotos() = startActivityForResult(
@@ -216,7 +236,7 @@ class ScanActivity : Activity() {
     private fun addPhoto() {
         val page = draft.add(draft.camera, instead)
         instead = null
-        if (page == null) tell(getString(R.string.no_photo)) else edit(page.id)
+        if (page == null) tell(getString(R.string.scan_no_photo)) else edit(page.id)
     }
 
     private fun addPhotos(uris: List<Uri>) {
@@ -229,7 +249,7 @@ class ScanActivity : Activity() {
                 val name = nameOf(uri)
                 runOnUiThread {
                     val page = if (copied) draft.add(copy) else null
-                    if (page == null) tell(getString(R.string.not_a_photo, name))
+                    if (page == null) tell(getString(R.string.scan_not_a_photo, name))
                     copy.delete()
                     if (uri == uris.last()) {
                         working = false
@@ -261,7 +281,7 @@ class ScanActivity : Activity() {
 
     // Save
 
-    private val name get() = getString(R.string.file_name, LocalDate.now()) + ".pdf"
+    private val name get() = getString(R.string.scan_file_name, LocalDate.now()) + ".pdf"
 
     private fun chooseName() = startActivityForResult(
         Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf").putExtra(Intent.EXTRA_TITLE, name), SAVE
@@ -298,12 +318,27 @@ class ScanActivity : Activity() {
                     if (done) draft.clear() // The PDF has everything now.
                     if (!isDestroyed) refresh()
                     when {
-                        !done -> tell(getString(R.string.cannot_save))
+                        !done -> tell(getString(R.string.scan_cannot_save))
                         isFinishing || isDestroyed -> tell(getString(Ui.string.saved))
-                        else -> Ask(this, Ui.string.saved, name, R.string.open, Ui.string.done) { openPdf(to) }
+                        else -> Ask(this, Ui.string.saved, name, R.string.scan_open, Ui.string.done) { openPdf(to) }
                             .also { it.setOnDismissListener { finish() } }.show()
                     }
                 }
+            }
+        }
+    }
+
+    /** The draft stays until the other screen has saved the pages, so you can still come back to it. */
+    private fun handOver() {
+        val to = draft.newFile(name)
+        makePdf(to) { picture ->
+            runOnUiThread {
+                working = false
+                if (isDestroyed) return@runOnUiThread
+                refresh()
+                if (picture == null) return@runOnUiThread tell(getString(R.string.scan_cannot_save))
+                setResult(RESULT_OK, Intent().putExtra(SCAN, to.path)) // Android refuses the address of a file in a result.
+                finish()
             }
         }
     }
@@ -319,7 +354,7 @@ class ScanActivity : Activity() {
                 working = false
                 if (isDestroyed) return@runOnUiThread
                 refresh()
-                if (picture == null) tell(getString(R.string.cannot_save))
+                if (picture == null) tell(getString(R.string.scan_cannot_save))
                 else if (!sharePdf(sharedFile(name))) tell(getString(Ui.string.cannot_share))
             }
         }
@@ -334,4 +369,15 @@ internal fun opens(file: File, count: Int) = try {
     ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { PdfRenderer(it).use { pdf -> pdf.pageCount == count } }
 } catch (e: Exception) {
     false
+}
+
+/** Opens a saved PDF in Teaspoon PDF, or in another app if you do not have it. */
+fun Activity.openPdf(uri: Uri) {
+    // A file from Recents can have a file address, but only for a PDF that its app gave us once. We make our own PDFs.
+    val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    for (app in listOf("com.teaspoonapps.pdf", null)) try {
+        return startActivity(view.setPackage(app))
+    } catch (e: RuntimeException) { // This app is not on the phone, or the file is gone.
+    }
+    Toast.makeText(applicationContext, R.string.scan_cannot_open, Toast.LENGTH_LONG).show()
 }

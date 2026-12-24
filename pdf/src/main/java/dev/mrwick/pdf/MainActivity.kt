@@ -16,6 +16,10 @@ import dev.mrwick.files.disk
 import dev.mrwick.pdfium.Opened
 import dev.mrwick.pdfium.openPdf
 import dev.mrwick.photos.isImage
+import dev.mrwick.scan.Draft
+import dev.mrwick.scan.R as Scan
+import dev.mrwick.scan.scan
+import dev.mrwick.scan.scanScreen
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.Row
@@ -25,6 +29,7 @@ import java.io.IOException
 
 private const val OPEN = 0
 const val EDIT = 1
+private const val SCAN = 2
 
 private const val PAGE = "page"
 private const val PASSWORD = "password"
@@ -74,11 +79,12 @@ class MainActivity : Activity() {
 
     private fun showStart(message: Int? = null) {
         if (isDestroyed) return
-        val screen = StartScreen(this, heading = R.string.recent, empty = R.string.empty, button = R.string.open_pdf)
+        val screen = StartScreen(this, heading = R.string.recent, empty = R.string.empty, button = R.string.open_pdf, second = R.string.scan)
         if (message != null) screen.showMessage(message)
         screen.button.setOnClickListener {
             startActivityForResult(chooseFiles, OPEN)
         }
+        screen.second.setOnClickListener { startActivityForResult(scanScreen(this), SCAN) }
         screen.clear.setOnClickListener {
             Ask(this, R.string.clear_title, getString(R.string.clear_text), yes = Ui.string.clear) {
                 recents.clear()
@@ -88,6 +94,14 @@ class MainActivity : Activity() {
         start = screen
         setScreen(screen)
         showRecents()
+        showScan()
+    }
+
+    /** The button says how many pages wait for you. */
+    private fun showScan() = start?.second?.run {
+        val pages = Draft.of(context).pages.size
+        text = if (pages == 0) getString(R.string.scan) else getString(R.string.scan_count, pages)
+        contentDescription = if (pages == 0) null else resources.getQuantityString(Scan.plurals.scan_go_on, pages, pages)
     }
 
     private fun showRecents() {
@@ -114,6 +128,7 @@ class MainActivity : Activity() {
             if (reader != null) finish()
             return
         }
+        if (request == SCAN) return startActivityForResult(pagesScreen(this, listOf(data?.scan ?: return)), EDIT)
         val uris = data?.chosen().orEmpty()
         val one = uris.singleOrNull()
         if (one != null && !isImage(one)) openScreen(one)
@@ -123,6 +138,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         showRecents()
+        showScan()
         start?.showNewest()
     }
 

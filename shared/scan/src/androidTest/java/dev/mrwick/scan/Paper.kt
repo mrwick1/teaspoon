@@ -1,4 +1,4 @@
-package dev.mrwick.scanner
+package dev.mrwick.scan
 
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter

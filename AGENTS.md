@@ -13,7 +13,7 @@ Read `decisions.md` before you change how an app works.
 - Everyone can use each app. Before a release, do the main job of the app with TalkBack and with the largest text size.
 - If an app keeps things that people make, they can export all of them to normal files.
 - Follow `look.md` for anything on the screen. All apps share one look. Its code is in `shared/ui`.
-- Before you write a part for an app, look in `shared/`. If a second app needs a part, move it there. Put it in the module for its job: `ui`, `files`, `photos` or `pdfium`. The first three must not depend on another module. After a change in `shared/`, test each app that uses it.
+- Before you write a part for an app, look in `shared/`. If a second app needs a part, move it there. Put it in the module for its job: `ui`, `files`, `photos`, `scan` or `pdfium`. The first three must not depend on another module, and `scan` must not depend on `pdfium`. After a change in `shared/`, test each app that uses it.
 - Make every PDFium call on `Pdfium.thread`.
 - When you make a decision, add it to `decisions.md`. When you finish a build, add its measured numbers to `log.md`. When a part changes, change `status.md`. Open the PR for these next to the PR for the code.
 - This repository is public. Do not write private details in it.

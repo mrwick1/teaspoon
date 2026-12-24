@@ -1,7 +1,8 @@
-package dev.mrwick.scanner
+package dev.mrwick.scan
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.AtomicFile
@@ -144,6 +145,31 @@ class Draft private constructor(private val folder: File) {
         check(written && part.renameTo(made))
         return made
     }
+
+    // The PDFs for another screen, each in its own folder. The name of the folder starts with the pages that are in it.
+    private val given = File(folder.parentFile, "scans")
+    private val key get() = pages.map { it.made }.hashCode().toUInt().toString()
+
+    /** A place for a PDF of all pages. The screen that gets it calls [delete] when it closes. */
+    fun newFile(name: String): File {
+        val now = System.currentTimeMillis()
+        // Android can end the app before the screen closes. After a week nobody comes back to it.
+        given.listFiles().orEmpty().filter { now - it.lastModified() > 7 * 24 * 3_600_000L }.forEach { it.deleteRecursively() }
+        return File(given, "$key-$now/$name").also { it.parentFile!!.mkdirs() }
+    }
+
+    /** True if [uri] is a PDF from [newFile]. */
+    fun made(uri: Uri) = folderOf(uri) != null
+
+    /** True if [uri] has all pages of this scan, as they are now. */
+    fun isIn(uri: Uri) = pages.isNotEmpty() && folderOf(uri)?.name?.substringBefore('-') == key
+
+    /** Deletes a PDF from [newFile], and nothing else. */
+    fun delete(uri: Uri) {
+        folderOf(uri)?.deleteRecursively()
+    }
+
+    private fun folderOf(uri: Uri) = uri.takeIf { it.scheme == "file" }?.let { File(it.path!!).parentFile }?.takeIf { it.parentFile == given }
 
     companion object {
         /** One page at a time. Two big photos at once would fill the memory of a weak phone. */
