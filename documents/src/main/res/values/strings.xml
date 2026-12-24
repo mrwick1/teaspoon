@@ -37,7 +37,7 @@
     <string name="locked_part">You can only read this part.</string>
 
     <string name="leave_title">Save your changes?</string>
-    <string name="leave_text">The app keeps the version from before, so you can go back.</string>
+    <string name="leave_text">The app keeps the original and the last version, so you can go back.</string>
     <string name="leave_no">Don\'t save</string>
     <string name="copy_title">Save as a new file</string>
     <string name="copy_text">The app that sent this file lets us only read it. Choose a place for a copy with your changes.</string>
@@ -50,8 +50,10 @@
     <string name="draft_text">The app closed before you saved this document.</string>
     <string name="draft_yes">Bring back</string>
     <string name="draft_no">Throw away</string>
-    <string name="go_back">Go back to the old version</string>
+    <string name="go_back">Go back to before the last save</string>
     <string name="go_back_text">This shows the document from before your last save. Your file changes only when you press Save.</string>
+    <string name="go_first">Go back to the original</string>
+    <string name="go_first_text">This shows the document from before you first saved it in this app. Your file changes only when you press Save.</string>
     <string name="go_back_yes">Show it</string>
 
     <string name="link_title">Open this link?</string>

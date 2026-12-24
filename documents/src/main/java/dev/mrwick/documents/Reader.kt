@@ -22,6 +22,7 @@ import dev.mrwick.files.sharedFile
 import dev.mrwick.files.DOCX
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
+import java.io.File
 import java.util.concurrent.Executors
 
 /** An open document: the bar, the text, and the buttons for a change. */
@@ -238,16 +239,19 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
         add(R.string.text_size, ::askSize)
         add(Ui.string.share, ::share)
         add(R.string.save_copy) { saveCopy() }
-        if (store.backup(open.uri) != null && !changed) add(R.string.go_back) {
-            Ask(activity, R.string.go_back, activity.getString(R.string.go_back_text), R.string.go_back_yes) {
-                writer.execute {
-                    val worked = try { store.goBack(open); true } catch (e: Exception) { false }
-                    activity.runOnUiThread { if (worked && !activity.isDestroyed) reopen() }
-                }
-            }.show()
+        if (!changed) {
+            store.backup(open.uri)?.let { add(R.string.go_back) { goBack(R.string.go_back, R.string.go_back_text, it) } }
+            store.original(open.uri)?.let { add(R.string.go_first) { goBack(R.string.go_first, R.string.go_first_text, it) } }
         }
         menu.show()
     }
+
+    private fun goBack(title: Int, text: Int, old: File) = Ask(activity, title, activity.getString(text), R.string.go_back_yes) {
+        writer.execute {
+            val worked = try { store.goBack(open, old); true } catch (e: Exception) { false }
+            activity.runOnUiThread { if (worked && !activity.isDestroyed) reopen() }
+        }
+    }.show()
 
     private fun share() {
         val pieces = open.body.copy()

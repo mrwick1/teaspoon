@@ -150,6 +150,43 @@ class EditTest {
         assertEquals(listOf("One", "Two"), texts(screen))
     }
 
+    /** After each save, you can go back to the version before it, and to the first one. */
+    @Test
+    fun keepsTheOriginal() {
+        val file = file("One")
+        val uri = Uri.fromFile(file)
+        val screen = start(uri)
+        val store = Store(screen)
+        val recents = Recents(context)
+        fun text(of: File) = Docx(of).run { try { body().pars.map { String(it.bytes, it.from, it.to - it.from).replace(Regex("<[^>]*>"), "") }.toList() } finally { close() } }
+        fun save(text: String) {
+            val open = store.open(uri, store.draft(uri), recents)
+            val par = open.body.pars.first()
+            val para = Para.read(par.bytes, par.from, par.to, open.body.w).also { it.change(0, it.text.length, text) }
+            open.body.edit(listOf(par), listOf(open.body.new(para, par.box)))
+            assertEquals(Store.Saved.YES, store.save(open, open.body.copy(), recents))
+            open.docx.close()
+        }
+        save("Two")
+        assertEquals(listOf("One"), text(store.backup(uri)!!))
+        assertEquals(null, store.original(uri)) // The same as the version before.
+        save("Three")
+        save("Four")
+        assertEquals(listOf("Three"), text(store.backup(uri)!!))
+        assertEquals(listOf("One"), text(store.original(uri)!!))
+
+        val open = store.open(uri, null, recents)
+        store.goBack(open, store.original(uri)!!)
+        open.docx.close()
+        val old = store.open(uri, store.draft(uri), recents)
+        assertEquals(Store.Saved.YES, store.save(old, old.body.copy(), recents))
+        old.docx.close()
+        assertEquals(listOf("One"), text(file))
+        assertEquals(listOf("Four"), text(store.backup(uri)!!)) // Going back loses nothing.
+        store.forget(uri)
+        assertEquals(0, File(context.filesDir, "backups").list()!!.size)
+    }
+
     /** The app goes away while you type, and the changes come back. */
     @Test
     fun changesComeBack() {

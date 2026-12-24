@@ -38,7 +38,7 @@ An app keeps this in its own private storage. No other app can read it. We canno
 - **The place where you stopped.** Only the PDF app and Documents keep this.
 - **A copy of a file.** Only the PDF app and Documents do this, and only when another app lets it read the file once. The copies of one app are at most 50 MB together.
 - **Changes that you did not save.** Only Documents keeps them, with a copy of the document, so you do not lose them if the app closes. It deletes them when you save them or throw them away.
-- **The version from before your last save.** Only Documents keeps this, so you can go back. It keeps one for each document, and at most 20.
+- **Older versions of a document.** Only Documents keeps these, so you can go back. For each document that you save, it keeps the original and the version from before your last save. It does this for the last 20 documents.
 - **Your signatures.** Only the PDF app keeps them.
 - **A scan that is not finished.** PDF and Scanner keep it. This holds your photos and the page edges that you set. While you work on the pages of a scan, the PDF app also keeps a PDF of them.
 - **The photo that you work on.** Only Passport Photo keeps it. It deletes the photo when you leave the screen. The app looks for the head on the phone itself. It does not know who the person is, and it keeps nothing about the face.
@@ -54,7 +54,7 @@ The apps do not allow backups, so Android does not copy this data to Google or t
 
 The apps keep this data until you delete it.
 
-- **A file in the list:** press the remove button on its row. This also deletes its picture, its copy and the place where you stopped. In Documents, it also deletes the changes that you did not save and the version from before your last save.
+- **A file in the list:** press the remove button on its row. This also deletes its picture, its copy and the place where you stopped. In Documents, it also deletes the changes that you did not save and the older versions.
 - **The whole list:** press "Clear all".
 - **A signature:** in the PDF app, open the list of signatures and press the remove button next to it.
 - **A scan that is not finished:** press "Scan", and then the button "Delete all pages". The app also deletes the scan when it saves all of its pages as a PDF.
