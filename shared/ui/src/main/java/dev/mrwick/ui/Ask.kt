@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
@@ -74,4 +75,19 @@ class Ask(
             WindowManager.LayoutParams.WRAP_CONTENT,
         )
     }
+}
+
+/** A list of things to choose, for a card. */
+fun Activity.choiceList() = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+    setPadding(0, (8 * resources.displayMetrics.density).toInt(), 0, 0)
+}
+
+/** Adds a thing to choose to [list]. */
+fun Activity.addChoice(list: LinearLayout, name: String, detail: String, action: () -> Unit) {
+    val row = layoutInflater.inflate(R.layout.choice, list, false)
+    row.findViewById<TextView>(R.id.name).text = name
+    row.findViewById<TextView>(R.id.detail).text = detail
+    row.setOnClickListener { action() }
+    list.addView(row)
 }

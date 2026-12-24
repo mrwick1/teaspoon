@@ -6,7 +6,10 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.util.SizeF
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.GridView
@@ -14,6 +17,7 @@ import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.mrwick.files.Recents
+import dev.mrwick.pdfium.Pdfium
 import dev.mrwick.scan.Draft
 import dev.mrwick.scan.ScanActivity
 import java.io.File
@@ -26,7 +30,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The way from the scan to the grid of pages. The camera is not a part of it. */
+/** The ways to a new PDF: from a scan and from a blank page to the grid of pages. The camera is not a part of it. */
 @RunWith(AndroidJUnit4::class)
 class ScanToPagesTest {
     private val phone = InstrumentationRegistry.getInstrumentation()
@@ -41,6 +45,7 @@ class ScanToPagesTest {
         phone.runOnMainSync { draft.clear() }
         draft.camera.delete()
         scans.deleteRecursively()
+        File(context.filesDir, "blank").deleteRecursively()
     }
 
     @After
@@ -81,6 +86,22 @@ class ScanToPagesTest {
         assertTrue(label, found!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))
     }
 
+    /** Presses "New PDF" and then the row [name] on its card. */
+    private fun new(start: Activity, name: String) {
+        click(start, dev.mrwick.ui.R.id.second)
+        pressRow(name)
+    }
+
+    /** The row around the text has the click. */
+    private fun pressRow(name: String) {
+        var row: AccessibilityNodeInfo? = null
+        waitFor("find $name") {
+            row = phone.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(name)?.find { it.text?.toString() == name }?.parent
+            row?.isClickable == true
+        }
+        assertTrue(name, row!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+    }
+
     private fun addPhotos(count: Int) = repeat(count) {
         val photo = Bitmap.createBitmap(600, 800, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
         val file = File(context.cacheDir, "new")
@@ -104,7 +125,7 @@ class ScanToPagesTest {
 
     private fun scanned(count: Int): PagesActivity {
         addPhotos(count)
-        val scan = next(ScanActivity::class.java) { click(startScreen(), dev.mrwick.ui.R.id.second) }
+        val scan = next(ScanActivity::class.java) { new(startScreen(), if (count == 1) "Go on with your scan (1 page)" else "Go on with your scan ($count pages)") }
         val grid = next(PagesActivity::class.java) { use(scan) }
         waitFor("$count pages") { pages(grid) == count }
         return grid
@@ -148,7 +169,8 @@ class ScanToPagesTest {
         waitFor("close") { grid.isDestroyed }
         assertEquals(1, draft.pages.size)
         val start = open.first { it is MainActivity }
-        waitFor("the button") { main { start.findViewById<TextView>(dev.mrwick.ui.R.id.second).text.toString() == "Scan (1)" } }
+        waitFor("start") { main { start.hasWindowFocus() } }
+        next(ScanActivity::class.java) { new(start, "Go on with your scan (1 page)") }
     }
 
     @Test
@@ -159,7 +181,7 @@ class ScanToPagesTest {
             click(grid, R.id.add)
             val photo = Bitmap.createBitmap(600, 800, Bitmap.Config.ARGB_8888)
             draft.camera.outputStream().use { photo.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-            press("Scan paper")
+            pressRow("Scan paper")
         }
         waitFor("one page") { main { draft.pages.size == 1 } }
         phone.waitForIdleSync()
@@ -179,5 +201,69 @@ class ScanToPagesTest {
         save(grid)
         phone.waitForIdleSync()
         assertEquals(1, main { draft.pages.size })
+    }
+
+    private val blanks = File(context.filesDir, "blank")
+
+    private fun blank(): PagesActivity = next(PagesActivity::class.java) { new(startScreen(), "Blank page") }.also { grid ->
+        waitFor("the page") { main { grid.findViewById<View>(R.id.edit_done).isShown } }
+    }
+
+    private fun back(screen: Activity) = phone.runOnMainSync { @Suppress("DEPRECATION") screen.onBackPressed() }
+
+    @Test
+    fun aBlankPageOpensToWriteOnAndSaves() {
+        val grid = blank()
+        click(grid, R.id.add_text)
+        waitFor("the keyboard field") { phone.uiAutomation.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) != null }
+        phone.uiAutomation.findFocus(AccessibilityNodeInfo.FOCUS_INPUT).performAction(
+            AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Dear Sir") },
+        )
+        press("Add")
+        click(grid, R.id.edit_done)
+        waitFor("grid") { main { grid.findViewById<View>(R.id.save).isShown } }
+        assertEquals("New PDF.pdf", save(grid))
+        val sizes = FutureTask {
+            val doc = Pdfium.open(ParcelFileDescriptor.open(File(context.cacheDir, "new.pdf"), ParcelFileDescriptor.MODE_READ_ONLY).detachFd())
+            try { Pdfium.pageSizes(doc).toList() to Pdfium.text(doc, 0)!![0] } finally { Pdfium.close(doc) }
+        }.also(Pdfium.thread::execute).get()
+        assertEquals(paper().run { listOf(width, height) }, sizes.first)
+        assertEquals("Dear Sir", (sizes.second as String).trim())
+        back(grid)
+        waitFor("delete the page") { blanks.list().orEmpty().isEmpty() }
+    }
+
+    @Test
+    fun aBlankPageThatStaysEmptyAsksNothing() {
+        val grid = blank()
+        back(grid)
+        waitFor("close") { grid.isDestroyed }
+        waitFor("delete the page") { blanks.list().orEmpty().isEmpty() }
+    }
+
+    @Test
+    fun aBlankPageInTheGridHasTheSizeOfTheLastPage() {
+        val grid = scanned(1)
+        click(grid, R.id.select_all)
+        click(grid, R.id.rotate)
+        back(grid) // Selects nothing, so all pages are saved.
+        click(grid, R.id.add)
+        pressRow("Blank page")
+        waitFor("2 pages") { pages(grid) == 2 }
+        assertTrue(save(grid).startsWith("Scan "))
+        val sizes = FutureTask {
+            val doc = Pdfium.open(ParcelFileDescriptor.open(File(context.cacheDir, "new.pdf"), ParcelFileDescriptor.MODE_READ_ONLY).detachFd())
+            try { Pdfium.pageSizes(doc) } finally { Pdfium.close(doc) }
+        }.also(Pdfium.thread::execute).get()
+        assertTrue(sizes[0] > sizes[1]) // On its side.
+        assertEquals(sizes[0], sizes[2], 1f)
+        assertEquals(sizes[1], sizes[3], 1f)
+    }
+
+    @Test
+    fun thePaperIsTheOneOfTheCountry() {
+        assertEquals(SizeF(612f, 792f), paper("US"))
+        assertEquals(SizeF(595f, 842f), paper("IN"))
+        assertEquals(SizeF(595f, 842f), paper(""))
     }
 }

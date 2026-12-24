@@ -20,6 +20,7 @@ SCAN
 • Add a scanned page to a PDF you already have.
 
 PAGES
+• Start with a blank page, or add one to a PDF. Type, draw or sign on it.
 • Combine PDFs and photos into one PDF.
 • Move, turn and delete pages.
 • Save only the pages you need.
