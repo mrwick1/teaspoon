@@ -24,6 +24,8 @@ import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.Row
 import dev.mrwick.ui.StartScreen
+import dev.mrwick.ui.addChoice
+import dev.mrwick.ui.choiceList
 import dev.mrwick.ui.setScreen
 import java.io.IOException
 
@@ -85,7 +87,8 @@ class MainActivity : Activity() {
             startActivityForResult(chooseFiles, OPEN)
         }
         screen.second.visibility = View.VISIBLE
-        screen.second.setOnClickListener { startActivityForResult(scanScreen(this), SCAN) }
+        screen.second.setText(R.string.new_pdf)
+        screen.second.setOnClickListener { askNew() }
         screen.clear.setOnClickListener {
             Ask(this, R.string.clear_title, getString(R.string.clear_text), yes = Ui.string.clear) {
                 recents.clear()
@@ -95,14 +98,26 @@ class MainActivity : Activity() {
         start = screen
         setScreen(screen)
         showRecents()
-        showScan()
     }
 
-    /** The button says how many pages wait for you. */
-    private fun showScan() = start?.second?.run {
-        val pages = Draft.of(context).pages.size
-        text = if (pages == 0) getString(R.string.scan) else getString(R.string.scan_count, pages)
-        contentDescription = if (pages == 0) null else resources.getQuantityString(Scan.plurals.scan_go_on, pages, pages)
+    private fun askNew() {
+        val ask = Ask(this, R.string.new_pdf, "", yes = Ui.string.done) {}
+        ask.yes.visibility = View.GONE // A tap on a row is the answer.
+        val list = choiceList()
+        val waiting = Draft.of(this).pages.size
+        val scan = if (waiting == 0) getString(R.string.scan) else resources.getQuantityString(Scan.plurals.scan_go_on, waiting, waiting)
+        addChoice(list, scan, getString(R.string.scan_about)) { ask.dismiss(); startActivityForResult(scanScreen(this), SCAN) }
+        addChoice(list, getString(R.string.blank), getString(R.string.blank_about)) { ask.dismiss(); newPage() }
+        ask.add(list)
+        ask.show()
+    }
+
+    /** Opens an empty page to write on. */
+    private fun newPage() = disk.execute {
+        val page = try { Blanks(this).make(paper()) } catch (e: IOException) { null }
+        runOnUiThread {
+            if (page == null) start?.showMessage(R.string.cannot_save) else startActivityForResult(pagesScreen(this, listOf(page), first = 0), EDIT)
+        }
     }
 
     private fun showRecents() {
@@ -139,7 +154,6 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         showRecents()
-        showScan()
         start?.showNewest()
     }
 

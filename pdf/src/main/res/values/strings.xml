@@ -2,9 +2,14 @@
     <string name="app_name">Teaspoon PDF</string>
     <string name="short_name">PDF Reader</string>
     <string name="open_pdf">Open files</string>
-    <string name="scan">Scan</string>
-    <string name="scan_count">Scan (%d)</string>
-    <string name="empty">Read a PDF, fill it in or sign it. Scan a paper with the camera. Choose several PDFs or photos to combine them. Your files show up here.</string>
+    <string name="new_pdf">New PDF</string>
+    <string name="scan">Scan paper</string>
+    <string name="scan_about">With the camera</string>
+    <string name="blank">Blank page</string>
+    <string name="blank_about">Type, draw or sign on it</string>
+    <string name="choose">Choose files</string>
+    <string name="choose_about">PDFs and photos on your phone</string>
+    <string name="empty">Read a PDF, fill it in or sign it. Scan a paper, or start with a blank page. Choose several PDFs or photos to combine them. Your files show up here.</string>
     <string name="recent">Recent</string>
     <string name="clear_title">Clear recent files?</string>
     <string name="clear_text">This empties the list and forgets your place in each file. It does not delete the PDFs from your phone.</string>
@@ -28,9 +33,6 @@
 
     <string name="help">Tap a page to select it. Hold and drag to move it.</string>
     <string name="add">Add pages</string>
-    <string name="add_text">Scan a paper with the camera, or choose PDFs and photos on your phone.</string>
-    <string name="add_scan">Scan paper</string>
-    <string name="add_files">Choose files</string>
     <string name="select_all">Select all</string>
     <string name="rotate">Turn</string>
     <string name="unselect">Unselect</string>

@@ -26,6 +26,8 @@ import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.Row
 import dev.mrwick.ui.StartScreen
+import dev.mrwick.ui.addChoice
+import dev.mrwick.ui.choiceList
 import dev.mrwick.ui.setScreen
 import java.io.File
 import java.util.concurrent.ExecutorService
@@ -41,21 +43,6 @@ val worker: ExecutorService = Executors.newSingleThreadExecutor()
 
 /** The photo that you work on. */
 val Activity.photoFile get() = File(filesDir, "photo")
-
-/** A list of things to choose, for a card. */
-fun Activity.choiceList() = LinearLayout(this).apply {
-    orientation = LinearLayout.VERTICAL
-    setPadding(0, (8 * resources.displayMetrics.density).toInt(), 0, 0)
-}
-
-/** Adds a thing to choose to [list]. */
-fun Activity.addChoice(list: LinearLayout, name: String, detail: String, action: () -> Unit) {
-    val row = layoutInflater.inflate(R.layout.size, list, false)
-    row.findViewById<TextView>(R.id.name).text = name
-    row.findViewById<TextView>(R.id.detail).text = detail
-    row.setOnClickListener { action() }
-    list.addView(row)
-}
 
 /** The start screen: the photos that you saved, and the button for a new one. It asks for the size first, and then for the photo. */
 class MainActivity : Activity() {

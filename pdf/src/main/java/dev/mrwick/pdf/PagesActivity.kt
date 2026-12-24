@@ -61,8 +61,11 @@ import dev.mrwick.scan.scanScreen
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.GridDrag
 import dev.mrwick.ui.R as Ui
+import dev.mrwick.ui.addChoice
+import dev.mrwick.ui.choiceList
 import dev.mrwick.ui.setScreen
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.FutureTask
 import kotlin.concurrent.thread
 import kotlin.math.ceil
@@ -104,6 +107,7 @@ class PagesActivity : Activity() {
     private val sources = ArrayList<Opened.Pdf>()
     private val images = HashSet<Int>() // The places in [sources] of the images.
     private val scan by lazy { Draft.of(this) }
+    private val blanks by lazy { Blanks(this) }
     private val saved by lazy { Recents(this) }
     private val waiting = ArrayDeque<Uri>() // Files to open, one after the other. Each can ask for a password.
     private var opening: Uri? = null
@@ -277,15 +281,28 @@ class PagesActivity : Activity() {
     private fun tell(text: String) = Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
 
     private fun askAdd() {
-        val ask = Ask(this, R.string.add, getString(R.string.add_text), yes = R.string.add_scan, no = R.string.add_files) {
+        val ask = Ask(this, R.string.add, "", yes = Ui.string.done) {}
+        ask.yes.visibility = View.GONE // A tap on a row is the answer.
+        val list = choiceList()
+        fun choice(name: Int, about: Int, action: () -> Unit) = addChoice(list, getString(name), getString(about)) { ask.dismiss(); action() }
+        choice(R.string.choose, R.string.choose_about) { startActivityForResult(chooseFiles, ADD) }
+        choice(R.string.scan, R.string.scan_about) {
             forgetScan()
             startActivityForResult(scanScreen(this), SCAN)
         }
-        ask.findViewById<View>(Ui.id.ask_no).setOnClickListener {
-            ask.dismiss()
-            startActivityForResult(chooseFiles, ADD)
-        }
+        choice(R.string.blank, R.string.blank_about, ::addBlank)
+        ask.add(list)
         ask.show()
+    }
+
+    /** Adds an empty page. It has the size of the last page as you see it, so the new PDF looks like one document. */
+    private fun addBlank() {
+        val last = pages.all.lastOrNull()
+        val size = last?.let(::size)?.let { if (last.turns % 2 == 0) it else SizeF(it.height, it.width) } ?: paper()
+        disk.execute {
+            val page = try { blanks.make(size) } catch (e: IOException) { null }
+            runOnUiThread { if (page == null) tell(getString(R.string.cannot_save)) else add(listOf(page)) }
+        }
     }
 
     /** Clears the draft if this screen has its pages. If not, it is a scan that you did not finish. */
@@ -306,9 +323,9 @@ class PagesActivity : Activity() {
         val chosen = pages.selected.size
         title.text = when {
             chosen > 0 -> resources.getQuantityString(R.plurals.selected, chosen, chosen)
-            sources.size == 1 -> sources[0].name
-            sources.size > 1 -> resources.getQuantityString(R.plurals.files, sources.size, sources.size)
-            else -> ""
+            sources.isEmpty() -> ""
+            named.size == 1 -> named[0].name
+            else -> resources.getQuantityString(R.plurals.files, named.size, named.size)
         }
         gridScreen.findViewById<ImageButton>(Ui.id.back).run {
             setImageResource(if (chosen == 0) Ui.drawable.back else Ui.drawable.close)
@@ -333,6 +350,9 @@ class PagesActivity : Activity() {
         }
         adapter.show(pages.all)
     }
+
+    /** The files with a name of their own. An empty page that you added is not one, but it can be all that you have. */
+    private val named get() = sources.filter { !blanks.made(it.uri) }.ifEmpty { sources.take(1) }
 
     private val title get() = gridScreen.findViewById<TextView>(Ui.id.title)
 
@@ -535,14 +555,15 @@ class PagesActivity : Activity() {
 
     private fun chooseName() {
         val chosen = pages.toSave
-        val used = chosen.map { it.source }.distinct()
+        val all = chosen.map { it.source }.distinct()
+        val used = all.filter { !blanks.made(sources[it].uri) }.ifEmpty { all.take(1) }
         val name = sources[used[0]].name.run { if (used[0] in images) substringBeforeLast('.') else removeSuffix(".pdf").removeSuffix(".PDF") }
         startActivityForResult(
             Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf").putExtra(
                 Intent.EXTRA_TITLE,
                 when {
                     used.size > 1 -> getString(R.string.name_combined)
-                    used[0] in images || scan.made(sources[used[0]].uri) -> name
+                    used[0] in images || scan.made(sources[used[0]].uri) || blanks.made(sources[used[0]].uri) -> name
                     chosen.size < pages.all.size -> getString(R.string.name_pages, name)
                     changed -> getString(R.string.name_edited, name)
                     password != null -> getString(R.string.name_locked, name)
@@ -778,10 +799,10 @@ class PagesActivity : Activity() {
     override fun onDestroy() {
         super.onDestroy()
         Pdfium.thread.execute { sources.forEach { Pdfium.close(it.doc) } }
-        val scans = if (isFinishing) sources.map { it.uri }.filter(scan::made) else emptyList()
+        val own = if (isFinishing) sources.map { it.uri } else emptyList()
         disk.execute {
             sources.forEach { it.file.close() }
-            scans.forEach(scan::delete)
+            own.forEach { scan.delete(it); blanks.delete(it) }
         }
     }
 }

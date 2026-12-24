@@ -25,6 +25,8 @@ import dev.mrwick.photos.Photo
 import dev.mrwick.photos.WHOLE
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
+import dev.mrwick.ui.addChoice
+import dev.mrwick.ui.choiceList
 import dev.mrwick.ui.placeParts
 import dev.mrwick.ui.setScreen
 import java.io.File

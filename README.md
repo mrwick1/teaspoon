@@ -11,7 +11,7 @@ Small Android apps. Each one does one job.
 
 | App | Job | State |
 |---|---|---|
-| [Teaspoon PDF](pdf) | Read a PDF, scan a paper, fill in a form, write, sign, draw or highlight on a page, combine PDFs and photos, move, turn or delete pages, make a PDF smaller, and lock or unlock it | In progress |
+| [Teaspoon PDF](pdf) | Read a PDF, scan a paper, start with a blank page, fill in a form, write, sign, draw or highlight on a page, combine PDFs and photos, move, turn or delete pages, make a PDF smaller, and lock or unlock it | In progress |
 | [Teaspoon Scanner](scanner) | Take photos of papers and make one PDF | In progress |
 | [Teaspoon Photo Size](photo) | Make photos smaller than a size that you choose | In progress |
 | [Teaspoon Passport Photo](passport) | Cut a photo to the size for a passport, a visa or an exam, and make a sheet to print | In progress |
