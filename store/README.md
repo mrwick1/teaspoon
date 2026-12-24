@@ -4,7 +4,7 @@ The text and pictures of each app on Google Play. Each folder has the title, the
 
 The folder names are the same as the folders of the apps: [pdf](pdf), [tools](tools), [scanner](scanner) and [photo](photo).
 
-The screenshots show the real apps on an Android 16 emulator. The banners use the same photos and papers. [Decision 40](../docs/decisions.md#40-how-we-write-the-google-play-pages) says how we write a page.
+The screenshots show the real apps on an Android 16 emulator. The banners use the same photos and papers. [Decision 41](../docs/decisions.md#41-how-we-write-the-google-play-pages) says how we write a page.
 
 The PDFs and papers in the pictures are our own. The people, the library and the garden club do not exist. The papers on the table are drawn on a computer, and not real photos. The app found their corners by itself.
 
