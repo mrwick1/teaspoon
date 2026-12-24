@@ -1,0 +1,30 @@
+Take a photo of each paper. Get one clean PDF.
+
+1. Tap Scan. The camera app of your phone opens.
+2. The app looks for the corners of the paper and makes the page straight. You can move the corners.
+3. Add more pages, and save them as one PDF or share it.
+
+WHAT IT DOES
+• Black and white makes the paper white and takes away shadows.
+• It tells you if a photo looks blurry, or if the paper looks cut off.
+• You can also use photos you already have.
+• Hold and drag a page to move it. You can turn, delete or retake each page.
+• If you stop in the middle, your pages are still there when you come back.
+
+NO ADS, NO TRACKING
+• The app has no internet permission, so it can't send your papers anywhere. Android shows the permissions, so you can check.
+• It has no camera permission. The camera app you already have takes the photo.
+• No account. No watermark. Nothing to pay for inside the app.
+
+SMALL AND SIMPLE
+• The download is about 0.1 MB.
+• It works without internet, on Android 8 and newer.
+• It works with large text and with the TalkBack screen reader. You can move each corner with buttons.
+
+GOOD TO KNOW
+• Corners work best with a light paper on a darker table. If the app is not sure, it keeps the whole photo, and you set the corners.
+• It does not read the text in a scan, so you can't search in it.
+• Your camera app may also keep its own copy of a photo.
+
+The code is public: https://github.com/mrwick1/teaspoon
+Privacy policy: https://teaspoon.mrwick.dev/privacy.html

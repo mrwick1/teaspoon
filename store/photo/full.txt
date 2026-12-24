@@ -1,0 +1,26 @@
+A form says your photo must be under 200 KB. Your photo is 4 MB. This app fixes that.
+
+1. Choose one photo, or up to 100.
+2. Tap a size: 50 KB, 100 KB, 200 KB, 500 KB or 1 MB. Or type your own, from 5 KB to 10,000 KB.
+3. Save or share.
+
+Each new photo is smaller than the size you choose, never a little bigger. If a photo can't get that small, the app tells you.
+
+YOUR PHOTOS ARE SAFE
+• Your own photos never change. The app saves new ones.
+• You see where they are saved: in Pictures/Teaspoon. On Android 8 and 9, you choose the folder.
+• The new photo keeps its date. The place where you took it, the camera model and other hidden details are removed.
+• The new photo is a JPEG.
+
+NO ADS, NO TRACKING
+• The app has no internet permission, so it can't send your photos anywhere. Android shows the permissions, so you can check.
+• No account. Nothing to pay for inside the app.
+• It sees only the photos you choose.
+
+SMALL AND SIMPLE
+• The download is less than 0.1 MB.
+• It works without internet, on Android 8 and newer.
+• It works with large text and with the TalkBack screen reader.
+
+The code is public: https://github.com/mrwick1/teaspoon
+Privacy policy: https://teaspoon.mrwick.dev/privacy.html
