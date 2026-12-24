@@ -1043,3 +1043,131 @@ JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdfium_Pdfium_picture(JNIEnv *env, jo
     if (wanted.bitmap) FPDFBitmap_Destroy(wanted.bitmap);
     return ok ? JNI_TRUE : JNI_FALSE;
 }
+
+// The text pieces of a page itself, in the order of the file. A text in a group of objects is not one of them.
+static FPDF_PAGEOBJECT *text_pieces(FPDF_PAGE page, int *count) {
+    int all = FPDFPage_CountObjects(page);
+    FPDF_PAGEOBJECT *pieces = calloc((size_t) (all > 0 ? all : 0) + 1, sizeof(FPDF_PAGEOBJECT));
+    *count = 0;
+    for (int i = 0; pieces && i < all; i++) {
+        FPDF_PAGEOBJECT object = FPDFPage_GetObject(page, i);
+        if (object && FPDFPageObj_GetType(object) == FPDF_PAGEOBJ_TEXT) pieces[(*count)++] = object;
+    }
+    return pieces;
+}
+
+enum { PIECE = 13 };
+
+// See Pdfium.kt.
+JNIEXPORT jobjectArray JNICALL Java_dev_mrwick_pdfium_Pdfium_pieces(JNIEnv *env, jobject self, jlong doc, jint index) {
+    (void) self;
+    jobjectArray result = NULL;
+    int count = 0, used = 0, font_count = 0, at = 0, space = 0;
+    FPDF_PAGE page = fresh_page((Doc *) (intptr_t) doc, index);
+    FPDF_TEXTPAGE text = page ? FPDFText_LoadPage(page) : NULL;
+    int chars = text ? FPDFText_CountChars(text) : 0;
+    FPDF_PAGEOBJECT *pieces = text && chars > 0 ? text_pieces(page, &count) : NULL;
+    jdouble *numbers = calloc((size_t) count * PIECE + 1, sizeof(jdouble));
+    FPDF_FONT *fonts = calloc((size_t) count + 1, sizeof(FPDF_FONT));
+    jint *letters = malloc(sizeof(jint) * ((size_t) (chars > 0 ? chars : 0) * 3 + 1));
+    jdouble *places = malloc(sizeof(jdouble) * ((size_t) (chars > 0 ? chars : 0) * 2 + 1));
+    if (!pieces || !numbers || !fonts || !letters || !places || !count) goto done;
+    // From the space of the page to points from the top left corner, as you see the page.
+    const int fine = 1000;
+    int x0, y0, x1, y1, x2, y2, width = (int) lroundf(FPDF_GetPageWidthF(page) * (float) fine), height = (int) lroundf(FPDF_GetPageHeightF(page) * (float) fine);
+    if (!FPDF_PageToDevice(page, 0, 0, width, height, 0, 0, 0, &x0, &y0) || !FPDF_PageToDevice(page, 0, 0, width, height, 0, fine, 0, &x1, &y1) ||
+        !FPDF_PageToDevice(page, 0, 0, width, height, 0, 0, fine, &x2, &y2)) goto done;
+    const double unit = (double) fine * fine;
+    const double ma = (x1 - x0) / unit, mb = (y1 - y0) / unit, mc = (x2 - x0) / unit, md = (y2 - y0) / unit, me = (double) x0 / fine, mf = (double) y0 / fine;
+    for (int i = 0; i < count; i++) {
+        FS_MATRIX m;
+        float size = 0, up = 0, down = 0;
+        unsigned int r = 0, g = 0, b = 0, a = 255;
+        FPDF_FONT font = FPDFTextObj_GetFont(pieces[i]);
+        if (!font || !FPDFPageObj_GetMatrix(pieces[i], &m) || !FPDFTextObj_GetFontSize(pieces[i], &size)) goto done;
+        int number = 0;
+        while (number < font_count && fonts[number] != font) number++;
+        if (number == font_count) fonts[font_count++] = font;
+        FPDFFont_GetAscent(font, size, &up);
+        FPDFFont_GetDescent(font, size, &down);
+        FPDFPageObj_GetFillColor(pieces[i], &r, &g, &b, &a);
+        const jdouble values[PIECE] = {
+            m.a * ma + m.b * mc, m.a * mb + m.b * md, m.c * ma + m.d * mc, m.c * mb + m.d * md, m.e * ma + m.f * mc + me, m.e * mb + m.f * md + mf,
+            size, number, up, down, FPDFFont_GetFlags(font), (double) (a << 24 | r << 16 | g << 8 | b), FPDFTextObj_GetTextRenderMode(pieces[i])
+        };
+        memcpy(numbers + i * PIECE, values, sizeof(values));
+    }
+    for (int i = 0; i < chars; i++) {
+        double x, y;
+        unsigned int c = FPDFText_GetUnicode(text, i);
+        if (FPDFText_IsGenerated(text, i) == 1) { // PDFium puts a space or the end of a line there.
+            space = 1;
+            continue;
+        }
+        FPDF_PAGEOBJECT object = FPDFText_GetTextObject(text, i);
+        for (int k = 0; k < count && pieces[at] != object; k++) at = (at + 1) % count;
+        if (pieces[at] != object || !FPDFText_GetCharOrigin(text, i, &x, &y)) continue;
+        letters[used * 3] = (jint) c;
+        letters[used * 3 + 1] = at;
+        letters[used * 3 + 2] = space;
+        places[used * 2] = x * ma + y * mc + me;
+        places[used++ * 2 + 1] = x * mb + y * md + mf;
+        space = 0;
+    }
+    jintArray all = (*env)->NewIntArray(env, used * 3);
+    jdoubleArray where = all ? (*env)->NewDoubleArray(env, used * 2) : NULL;
+    jdoubleArray values = where ? (*env)->NewDoubleArray(env, count * PIECE) : NULL;
+    jobjectArray names = values ? (*env)->NewObjectArray(env, font_count, (*env)->FindClass(env, "java/lang/String"), NULL) : NULL;
+    if (!names) goto done;
+    for (int i = 0; i < font_count; i++) {
+        char name[256] = "";
+        jchar wide[256];
+        FPDFFont_GetBaseFontName(fonts[i], name, sizeof(name));
+        int length = 0;
+        while (length < 255 && name[length]) wide[length] = (unsigned char) name[length], length++;
+        jstring string = (*env)->NewString(env, wide, length);
+        if (!string) goto done;
+        (*env)->SetObjectArrayElement(env, names, i, string);
+        (*env)->DeleteLocalRef(env, string);
+    }
+    (*env)->SetIntArrayRegion(env, all, 0, used * 3, letters);
+    (*env)->SetDoubleArrayRegion(env, where, 0, used * 2, places);
+    (*env)->SetDoubleArrayRegion(env, values, 0, count * PIECE, numbers);
+    result = (*env)->NewObjectArray(env, 4, (*env)->FindClass(env, "java/lang/Object"), NULL);
+    if (!result) goto done;
+    (*env)->SetObjectArrayElement(env, result, 0, all);
+    (*env)->SetObjectArrayElement(env, result, 1, where);
+    (*env)->SetObjectArrayElement(env, result, 2, values);
+    (*env)->SetObjectArrayElement(env, result, 3, names);
+done:
+    free(pieces);
+    free(numbers);
+    free(fonts);
+    free(letters);
+    free(places);
+    if (text) FPDFText_ClosePage(text);
+    if (page) FPDF_ClosePage(page);
+    return result;
+}
+
+JNIEXPORT jfloatArray JNICALL Java_dev_mrwick_pdfium_Pdfium_widths(JNIEnv *env, jobject self, jlong doc, jint index, jintArray pieces, jintArray letters) {
+    (void) self;
+    int size = (*env)->GetArrayLength(env, letters), count = 0;
+    jfloatArray result = (*env)->NewFloatArray(env, size);
+    jint *p = result ? (*env)->GetIntArrayElements(env, pieces, NULL) : NULL;
+    jint *c = p ? (*env)->GetIntArrayElements(env, letters, NULL) : NULL;
+    jfloat *widths = c ? calloc((size_t) size + 1, sizeof(jfloat)) : NULL;
+    FPDF_PAGE page = widths ? fresh_page((Doc *) (intptr_t) doc, index) : NULL;
+    FPDF_PAGEOBJECT *all = page ? text_pieces(page, &count) : NULL;
+    for (int i = 0; all && i < size; i++) {
+        FPDF_FONT font = p[i] >= 0 && p[i] < count ? FPDFTextObj_GetFont(all[p[i]]) : NULL;
+        if (font) FPDFFont_GetGlyphWidth(font, (uint32_t) c[i], 1000, &widths[i]);  // The call takes the Unicode, not the glyph.
+    }
+    if (all) (*env)->SetFloatArrayRegion(env, result, 0, size, widths);
+    free(all);
+    if (page) FPDF_ClosePage(page);
+    free(widths);
+    if (c) (*env)->ReleaseIntArrayElements(env, letters, c, JNI_ABORT);
+    if (p) (*env)->ReleaseIntArrayElements(env, pieces, p, JNI_ABORT);
+    return result;
+}

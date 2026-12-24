@@ -1,5 +1,6 @@
 package dev.mrwick.pdf
 
+import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -9,9 +10,12 @@ import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import dev.mrwick.pdfium.Look
+import dev.mrwick.pdfium.TextEdit
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -34,15 +38,21 @@ sealed class Thing {
     protected abstract fun onDraw(canvas: Canvas, color: Int)
 }
 
-/** Text with letters of [Words.SIZE] units. A line gets no longer than [wrap]. */
-class Words(val text: String, val wrap: Float) : Thing() {
-    private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply { textSize = SIZE }
+/** Text with letters of [Words.SIZE] units. A line gets no longer than [wrap]. [font] is a sum of [Words.SERIF] and so on. */
+class Words(val text: String, val wrap: Float, val font: Int = 0) : Thing() {
+    @SuppressLint("WrongConstant") // The bold and italic parts of [font] are a style.
+    private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
+        textSize = SIZE
+        // The start is the usual font of the phone.
+        if (font != 0) typeface = Typeface.create(if (font and MONO != 0) Typeface.MONOSPACE else if (font and SERIF != 0) Typeface.SERIF else Typeface.SANS_SERIF, font and Typeface.BOLD_ITALIC)
+    }
     private val layout = min(wrap, Layout.getDesiredWidth(text, paint)).let {
         StaticLayout.Builder.obtain(text, 0, text.length, paint, ceil(it).toInt().coerceAtLeast(1)).build()
     }
     override val width get() = layout.width.toFloat()
     override val height get() = layout.height.toFloat()
     val line get() = layout.getLineBottom(0).toFloat()
+    val baseline get() = layout.getLineBaseline(0).toFloat()
 
     override fun onDraw(canvas: Canvas, color: Int) {
         paint.color = color
@@ -51,6 +61,23 @@ class Words(val text: String, val wrap: Float) : Thing() {
 
     companion object {
         const val SIZE = 12f // Near the real size. Old versions of Android draw much smaller letters badly.
+        const val BOLD = Typeface.BOLD
+        const val ITALIC = Typeface.ITALIC
+        const val SERIF = 4
+        const val MONO = 8
+
+        /** Writes [text] where a line of the PDF with this [look] was, in the font of the phone that is most like it. [old] is what the line said, and [most] is the longest that it can get. */
+        fun like(look: Look, text: String, old: String, most: (Float) -> Float): Mark {
+            val font = (if (look.bold) BOLD else 0) + (if (look.italic) ITALIC else 0) + (if (look.mono) MONO else if (look.serif) SERIF else 0)
+            val words = Words(text, Float.MAX_VALUE, font)
+            val plain = look.size / SIZE
+            // Fonts of the same size can be much wider or narrower.
+            val near = plain * ((look.right - look.left) / (Words(old, Float.MAX_VALUE, font).width * plain)).coerceIn(0.85f, 1.1f)
+            val scale = min(near, most(look.left) / words.width)
+            val (startX, startY) = turnStep(look.left, look.baseline, look.turns)
+            val (stepX, stepY) = turnStep(words.width / 2 * scale, (words.height / 2 - words.baseline) * scale, look.turns)
+            return Mark(words, startX + stepX, startY + stepY, scale, look.turns, look.color)
+        }
     }
 }
 
@@ -241,7 +268,7 @@ data class Mark(val thing: Thing, val x: Float, val y: Float, val scale: Float, 
     }
 }
 
-/** The marks of all pages, for when Android ends the activity. A signature that you used many times is in it once. */
+/** The marks of all pages and the changes of their text, for when Android ends the activity. A signature that you used many times is in it once. */
 fun marksToBytes(pages: List<Page>): ByteArray {
     val bytes = ByteArrayOutputStream()
     val things = pages.flatMap { page -> page.marks.map { it.thing } }.distinct()
@@ -252,6 +279,7 @@ fun marksToBytes(pages: List<Page>): ByteArray {
                 writeByte(0)
                 writeUTF(thing.text)
                 writeFloat(thing.wrap)
+                writeInt(thing.font)
             }
             is Signature -> {
                 writeByte(1)
@@ -273,6 +301,14 @@ fun marksToBytes(pages: List<Page>): ByteArray {
                 thing.points.forEach { writeShort((it / unit).roundToInt()) }
             }
         }
+        writeInt(pages.sumOf { it.edits.size })
+        for (page in pages) for (edit in page.edits) {
+            writeInt(page.id)
+            writeInt(edit.show)
+            writeFloat(edit.squeeze)
+            writeInt(edit.array.length)
+            writeBytes(edit.array)
+        }
         for (page in pages) for (mark in page.marks) {
             listOf(page.id, things.indexOf(mark.thing), mark.turns, mark.color).forEach(::writeInt)
             listOf(mark.x, mark.y, mark.scale).forEach(::writeFloat)
@@ -281,11 +317,11 @@ fun marksToBytes(pages: List<Page>): ByteArray {
     return bytes.toByteArray()
 }
 
-/** Puts the marks back on their pages. */
+/** Puts the marks and the changes back on their pages. */
 fun marksFromBytes(bytes: ByteArray, pages: List<Page>): List<Page> = DataInputStream(ByteArrayInputStream(bytes)).run {
     val things = List(readInt()) {
         when (readByte().toInt()) {
-            0 -> Words(readUTF(), readFloat())
+            0 -> Words(readUTF(), readFloat(), readInt())
             1 -> Signature(ByteArray(readInt()).also(::readFully))
             2 -> Highlight(List(readInt()) { RectF(readFloat(), readFloat(), readFloat(), readFloat()) })
             else -> {
@@ -295,6 +331,7 @@ fun marksFromBytes(bytes: ByteArray, pages: List<Page>): List<Page> = DataInputS
             }
         }
     }
+    val edits = List(readInt()) { readInt() to readInt().let { show -> readFloat().let { TextEdit(show, String(ByteArray(readInt()).also(::readFully)), it) } } }
     val marks = HashMap<Int, List<Mark>>()
     while (available() > 0) {
         val id = readInt()
@@ -303,7 +340,7 @@ fun marksFromBytes(bytes: ByteArray, pages: List<Page>): List<Page> = DataInputS
         val color = readInt()
         marks[id] = marks[id].orEmpty() + Mark(thing, readFloat(), readFloat(), readFloat(), turns, color)
     }
-    pages.map { it.copy(marks = marks[it.id].orEmpty()) }
+    pages.map { page -> page.copy(marks = marks[page.id].orEmpty(), edits = edits.filter { it.first == page.id }.map { it.second }) }
 }
 
 /** A quarter turn to the right, [times] times, of a step on the page. */
