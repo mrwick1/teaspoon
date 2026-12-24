@@ -82,7 +82,7 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener, DisplayMana
     /** Says why the app needs the camera. After you refuse twice, Android does not ask any more, so the button opens the settings. */
     private fun showStart() {
         val refused = settings.getBoolean("refused", false) && !shouldShowRequestPermissionRationale(CAMERA)
-        val start = StartScreen(this, R.string.heading, R.string.why, if (refused) R.string.open_settings else R.string.use_camera)
+        val start = StartScreen(this, R.string.title, R.string.title, R.string.why, if (refused) R.string.open_settings else R.string.use_camera)
         start.show(emptyList())
         if (refused) start.showMessage(R.string.refused)
         start.button.setOnClickListener {
@@ -106,7 +106,7 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener, DisplayMana
         camera?.end()
         camera = null
         freezing = false
-        val start = StartScreen(this, R.string.heading, R.string.why, R.string.try_again)
+        val start = StartScreen(this, R.string.title, R.string.title, R.string.why, R.string.try_again)
         start.show(emptyList())
         start.showMessage(R.string.cannot_start)
         start.button.setOnClickListener { showCamera() }
@@ -278,6 +278,7 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener, DisplayMana
         val frozen = picture.photo != null
         findViewById<Button>(R.id.freeze).run {
             setText(if (freezing) R.string.freezing else if (frozen) R.string.unfreeze else R.string.freeze)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(0, if (frozen) R.drawable.unfreeze else R.drawable.freeze, 0, 0)
             isEnabled = !freezing
         }
         findViewById<View>(R.id.light).run {

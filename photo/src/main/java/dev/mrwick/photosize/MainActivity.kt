@@ -30,7 +30,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        start = StartScreen(this, heading = R.string.saved_heading, empty = R.string.empty, button = R.string.choose)
+        start = StartScreen(this, title = R.string.title, heading = R.string.saved_heading, empty = R.string.empty, button = R.string.choose)
         start.button.setOnClickListener { startActivityForResult(choosePhotos(), 0) }
         start.clear.setOnClickListener {
             Ask(this, R.string.clear_title, getString(R.string.clear_text), Ui.string.clear) { saved.clear(); showSaved() }.show()

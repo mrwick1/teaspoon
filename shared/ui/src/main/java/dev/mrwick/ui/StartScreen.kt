@@ -57,11 +57,11 @@ class Row(
 )
 
 /**
- * The start screen of every Teaspoon app: icon and name at the top, then your things and one round
- * button near the thumb. Only the list scrolls. The icon and the name come from the manifest of the app.
+ * The start screen of every Teaspoon app: the icon and [title] at the top, then your things and one round
+ * button near the thumb. Only the list scrolls. The [title] says what the app does.
  */
 @SuppressLint("ViewConstructor")
-class StartScreen(private val activity: Activity, heading: Int, empty: Int, button: Int) : LinearLayout(activity) {
+class StartScreen(private val activity: Activity, private val title: Int, heading: Int, empty: Int, button: Int) : LinearLayout(activity) {
     private val scroll: ViewGroup
     private val rows: ViewGroup
     private val settings = activity.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -85,12 +85,12 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
         second = findViewById(R.id.second)
         clear = findViewById(R.id.clear)
         findViewById<ImageView>(R.id.icon).setImageResource(activity.applicationInfo.icon)
-        findViewById<TextView>(R.id.app_name).setText(activity.applicationInfo.labelRes)
+        findViewById<TextView>(R.id.title_large).setText(title)
         findViewById<TextView>(R.id.heading).setText(heading)
         findViewById<TextView>(R.id.empty).setText(empty)
         this.button.setText(button)
         showBrand(resources.configuration)
-        for (link in listOf(R.id.privacy, R.id.privacy_small)) findViewById<View>(link).setOnClickListener { activity.askPrivacy(::showMessage) }
+        findViewById<View>(R.id.privacy).setOnClickListener { activity.askPrivacy(::showMessage) }
         findViewById<View>(R.id.view).setOnClickListener {
             settings.edit().putBoolean("tiles", !settings.getBoolean("tiles", false)).apply()
             show(items)
@@ -108,7 +108,7 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
         show(items) // Another number of tiles fits next to each other.
     }
 
-    /** On a phone on its side, the icon and the name would leave no space for the list. */
+    /** On a phone on its side, the icon and the title would leave no space for the list. */
     private fun showBrand(screen: Configuration) {
         findViewById<View>(R.id.brand).visibility = if (screen.screenHeightDp < 480) GONE else VISIBLE
     }
@@ -118,15 +118,11 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
         fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
         val side = resources.getDimensionPixelSize(R.dimen.side)
         findViewById<View>(R.id.brand).setPaddingRelative(side, dp(if (small) 16 else 32), side, 0)
-        findViewById<LinearLayout>(R.id.name_line).orientation = if (small) HORIZONTAL else VERTICAL
         val size = dp(if (small) 32 else 48)
         findViewById<View>(R.id.icon).layoutParams = LayoutParams(size, size)
-        findViewById<View>(R.id.app_name).layoutParams = LayoutParams(if (small) 0 else LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, if (small) 1f else 0f).apply {
-            if (small) marginStart = dp(12) else topMargin = dp(12)
-        }
+        findViewById<TextView>(R.id.title_small).text = if (small) resources.getText(title) else null // Without text, it keeps the privacy button at the end.
+        findViewById<View>(R.id.title_large).visibility = if (small) GONE else VISIBLE
         findViewById<View>(R.id.promise).visibility = if (small) GONE else VISIBLE
-        findViewById<View>(R.id.privacy).visibility = if (small) GONE else VISIBLE
-        findViewById<View>(R.id.privacy_small).visibility = if (small) VISIBLE else GONE
     }
 
     fun showMessage(text: Int) = findViewById<TextView>(R.id.message).run {

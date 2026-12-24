@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Teaspoon Passport Photo</string>
     <string name="short_name">Passport</string>
+    <string name="title">Make a passport photo</string>
     <string name="new_photo">New photo</string>
     <string name="empty">Make a passport photo in the right size. The app cuts and resizes your photo, and never changes your face. The photos you save show up here.</string>
     <string name="saved_heading">Saved</string>

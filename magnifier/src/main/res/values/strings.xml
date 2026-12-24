@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Teaspoon Magnifier</string>
     <string name="short_name">Magnifier</string>
-    <string name="heading">Magnifier</string>
+    <string name="title">Read small print</string>
     <string name="why">Point your phone at small print and read it in large letters. The app needs the camera for this. It never saves a picture.</string>
     <string name="use_camera">Use the camera</string>
     <string name="open_settings">Open settings</string>

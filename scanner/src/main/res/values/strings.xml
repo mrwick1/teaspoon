@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Teaspoon Scanner</string>
     <string name="short_name">Scanner</string>
+    <string name="title">Scan paper to PDF</string>
     <string name="scan">Scan</string>
     <string name="empty">Take photos of your papers and make one PDF. The PDFs you save show up here.</string>
     <string name="saved_heading">Saved</string>

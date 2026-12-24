@@ -120,7 +120,7 @@ class MainActivity : Activity() {
 
     private fun showStart(message: Int? = null) {
         if (isDestroyed) return
-        val screen = StartScreen(this, heading = R.string.recent, empty = R.string.empty, button = R.string.open_file)
+        val screen = StartScreen(this, title = R.string.title, heading = R.string.recent, empty = R.string.empty, button = R.string.open_file)
         if (message != null) screen.showMessage(message)
         screen.button.setOnClickListener {
             // Some apps do not know the type of their Word files, so those with an unknown type are in the list too.

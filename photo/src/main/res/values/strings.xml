@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Teaspoon Photo Size</string>
     <string name="short_name">Shrink</string>
+    <string name="title">Make photos smaller</string>
     <string name="choose">Choose photos</string>
     <string name="empty">Make photos smaller than a size you choose. The photos you save show up here.</string>
     <string name="saved_heading">Saved</string>

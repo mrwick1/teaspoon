@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Teaspoon PDF</string>
     <string name="short_name">PDF Reader</string>
+    <string name="title">Read and sign PDFs</string>
     <string name="open_pdf">Open files</string>
     <string name="new_pdf">New PDF</string>
     <string name="scan">Scan paper</string>
