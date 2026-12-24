@@ -5,7 +5,7 @@
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="-4dp" android:layout_marginVertical="4dp" android:baselineAligned="false">
         <Button android:id="@+id/unit_mm" style="@style/Choice" android:text="@string/own_mm_unit" />
-        <Button android:id="@+id/unit_dots" style="@style/Choice" android:text="@string/own_dots_unit" />
+        <Button android:id="@+id/unit_pixels" style="@style/Choice" android:text="@string/own_pixels_unit" />
     </LinearLayout>
     <EditText android:id="@+id/kb" style="@style/Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/own_kb" android:importantForAutofill="no" android:inputType="number" android:maxLength="5" />
 </LinearLayout>

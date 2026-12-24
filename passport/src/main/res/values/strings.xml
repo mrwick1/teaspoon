@@ -12,15 +12,14 @@
     <string name="india">India passport</string>
     <string name="us">US passport or visa</string>
     <string name="uk">UK passport</string>
-    <string name="uk_about">Wants the whole photo</string>
+    <string name="uk_about">How to send your photo</string>
     <string name="other_countries">Other countries</string>
     <string name="bank_exam">Bank exam (IBPS)</string>
     <string name="own">Your own size</string>
-    <string name="own_about">In mm or dots, and in KB</string>
+    <string name="own_about">In mm or pixels</string>
     <string name="mm">%1$d × %2$d mm</string>
     <string name="two_inches">2 × 2 inches</string>
-    <string name="dots">%1$d × %2$d dots</string>
-    <string name="up_to">up to %s</string>
+    <string name="pixels">%1$d × %2$d pixels</string>
 
     <string name="us_warning">The US says that you must not change a photo with an app. This app only cuts and resizes it, but they can still refuse it. To renew online, send the whole photo. Their website cuts it for you.</string>
     <string name="other_countries_warning">Many countries want this size, but not all of them. Read the rules of your country first.</string>
@@ -30,15 +29,15 @@
     <string name="no_browser">No app can open the rules.</string>
 
     <string name="own_title">Which size do you need?</string>
-    <string name="own_text">From 10 to 150 mm, or from 50 to 3000 dots.</string>
+    <string name="own_text">From 10 to 150 mm, or from 50 to 3000 pixels.</string>
     <string name="own_width">Width</string>
     <string name="own_height">Height</string>
     <string name="own_kb">Most KB, if there is a limit</string>
     <string name="own_mm_unit">mm</string>
-    <string name="own_dots_unit">dots</string>
+    <string name="own_pixels_unit">pixels</string>
     <string name="own_use">Use this size</string>
     <string name="own_mm">%1$d × %2$d mm</string>
-    <string name="own_dots">%1$d × %2$d dots</string>
+    <string name="own_pixels">%1$d × %2$d pixels</string>
 
     <string name="photo_title">Now the photo</string>
     <string name="tips">Stand in front of a plain white wall, in even light. Look straight at the camera, with your mouth closed. Let somebody take the photo from 1.5 metres away.</string>
@@ -86,11 +85,11 @@
     <string name="paper_text">You get a picture with copies of the photo. A print shop can print it.</string>
     <string name="paper_photo">4 × 6 inches</string>
     <string name="paper_a4">A4</string>
-    <plurals name="paper_copies"><item quantity="one">%1$s, %2$d photo</item><item quantity="other">%1$s, %2$d photos</item></plurals>
+    <plurals name="paper_copies"><item quantity="one">%1$d photo</item><item quantity="other">%1$d photos</item></plurals>
     <string name="paper_small">This photo is too big for these papers.</string>
     <string name="folder_title">Where do you want your photos?</string>
     <string name="folder_text">Choose a folder. The app saves all passport photos there from now on.</string>
     <string name="folder_choose">Choose a folder</string>
-    <string name="too_big">Can\'t make the photo that small. Allow more KB, or choose fewer dots.</string>
+    <string name="too_big">Can\'t make the photo that small. Allow more KB, or choose fewer pixels.</string>
     <string name="cannot_save">Can\'t save the photo. The phone may be out of space.</string>
 </resources>

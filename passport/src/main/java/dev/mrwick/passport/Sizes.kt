@@ -4,7 +4,7 @@ import android.content.Context
 import kotlin.math.roundToInt
 
 /**
- * A photo that an office asks for. [width] and [height] are in dots. [wide] is the width on paper in mm, or 0 if nobody prints it.
+ * A photo that an office asks for. [width] and [height] are in pixels. [wide] is the width on paper in mm, or 0 if nobody prints it.
  * [head] is how much of the height the head fills, from the chin to the top of the hair. [top] is the space above the hair.
  * [most] and [least] are for the file, in bytes.
  */
@@ -27,14 +27,14 @@ fun Context.sizes() = listOf(
     Size(getString(R.string.bank_exam), 200, 230, 0f, 0.65f..0.80f, 0.10f, most = 50_000, least = 20_480),
 )
 
-/** The size that you typed. Its [width] and [height] are in mm or in dots. [kb] is 0 without a limit. */
+/** The size that you typed. Its [width] and [height] are in mm or in pixels. [kb] is 0 without a limit. */
 class OwnSize(val width: Int, val height: Int, val mm: Boolean, val kb: Int) {
     val valid get() = (if (mm) 10..150 else 50..3000).let { width in it && height in it } && (kb == 0 || kb in 5..10_000) && width in height / 4..height * 4
 
     fun size(context: Context): Size {
-        fun dots(length: Int) = if (mm) (length / MM_PER_INCH * 300).roundToInt() else length
+        fun pixels(length: Int) = if (mm) (length / MM_PER_INCH * 300).roundToInt() else length
         return Size(
-            context.getString(if (mm) R.string.own_mm else R.string.own_dots, width, height), dots(width), dots(height),
+            context.getString(if (mm) R.string.own_mm else R.string.own_pixels, width, height), pixels(width), pixels(height),
             if (mm) width.toFloat() else 0f, 0.60f..0.80f, 0.10f, most = if (kb == 0) Int.MAX_VALUE else kb * 1000,
         )
     }

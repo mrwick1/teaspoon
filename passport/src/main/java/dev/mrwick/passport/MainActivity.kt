@@ -7,17 +7,14 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.text.Editable
-import android.text.SpannableStringBuilder
-import android.text.Spanned
 import android.text.TextWatcher
 import android.text.format.Formatter
-import android.text.style.StyleSpan
-import android.graphics.Typeface
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import dev.mrwick.files.Recents
 import dev.mrwick.files.cameraPhoto
@@ -44,6 +41,21 @@ val worker: ExecutorService = Executors.newSingleThreadExecutor()
 
 /** The photo that you work on. */
 val Activity.photoFile get() = File(filesDir, "photo")
+
+/** A list of things to choose, for a card. */
+fun Activity.choiceList() = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+    setPadding(0, (8 * resources.displayMetrics.density).toInt(), 0, 0)
+}
+
+/** Adds a thing to choose to [list]. */
+fun Activity.addChoice(list: LinearLayout, name: String, detail: String, action: () -> Unit) {
+    val row = layoutInflater.inflate(R.layout.size, list, false)
+    row.findViewById<TextView>(R.id.name).text = name
+    row.findViewById<TextView>(R.id.detail).text = detail
+    row.setOnClickListener { action() }
+    list.addView(row)
+}
 
 /** The start screen: the photos that you saved, and the button for a new one. It asks for the size first, and then for the photo. */
 class MainActivity : Activity() {
@@ -88,16 +100,8 @@ class MainActivity : Activity() {
     private fun askSize() {
         val ask = Ask(this, R.string.size_title, "", Ui.string.done) {}
         ask.yes.visibility = View.GONE // A tap on a size is the answer.
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        fun add(name: String, about: String, action: () -> Unit) {
-            val button = layoutInflater.inflate(R.layout.size, list, false) as Button
-            button.text = SpannableStringBuilder(name).apply {
-                setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                append("\n").append(about)
-            }
-            button.setOnClickListener { ask.dismiss(); action() }
-            list.addView(button)
-        }
+        val list = choiceList()
+        fun add(name: String, detail: String, action: () -> Unit) = addChoice(list, name, detail) { ask.dismiss(); action() }
         sizes().forEachIndexed { i, size -> add(size.name, about(size)) { place = i; askPhoto(size) } }
         add(getString(R.string.uk), getString(R.string.uk_about), ::tellUk)
         add(getString(R.string.own), getString(R.string.own_about), ::askOwnSize)
@@ -105,12 +109,12 @@ class MainActivity : Activity() {
         ask.show()
     }
 
-    /** Such as "35 × 45 mm, 630 × 810 dots, up to 250 kB". */
-    private fun about(size: Size) = listOfNotNull(
-        if (size.wide > 50) getString(R.string.two_inches) else if (size.wide > 0) getString(R.string.mm, size.wide.roundToInt(), size.high.roundToInt()) else null,
-        getString(R.string.dots, size.width, size.height),
-        if (size.most < Int.MAX_VALUE) getString(R.string.up_to, Formatter.formatShortFileSize(this, size.most.toLong())) else null,
-    ).joinToString(", ")
+    /** The size in the words that a form uses, such as "35 × 45 mm". */
+    private fun about(size: Size) = when {
+        size.wide > 50 -> getString(R.string.two_inches)
+        size.wide > 0 -> getString(R.string.mm, size.wide.roundToInt(), size.high.roundToInt())
+        else -> getString(R.string.pixels, size.width, size.height)
+    }
 
     /** The office there wants the whole photo, so the best help is to say so. */
     private fun tellUk() = Ask(this, R.string.uk_title, getString(R.string.uk_text), R.string.uk_rules, Ui.string.privacy_close) {
@@ -125,7 +129,7 @@ class MainActivity : Activity() {
         val ask = Ask(this, R.string.own_title, getString(R.string.own_text), R.string.own_use) {}
         val view = layoutInflater.inflate(R.layout.own, null)
         val fields = listOf(R.id.width, R.id.height, R.id.kb).map { view.findViewById<EditText>(it) }
-        val units = listOf(R.id.unit_mm, R.id.unit_dots).map { view.findViewById<Button>(it) }
+        val units = listOf(R.id.unit_mm, R.id.unit_pixels).map { view.findViewById<Button>(it) }
         fun typed() = OwnSize(number(fields[0]), number(fields[1]), units[0].isSelected, if (fields[2].text.isEmpty()) 0 else number(fields[2])).takeIf { it.valid }
         fun check() = ask.yes.run {
             isEnabled = typed() != null

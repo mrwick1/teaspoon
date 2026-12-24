@@ -10,7 +10,6 @@ import android.os.ParcelFileDescriptor
 import android.text.format.Formatter
 import android.view.View
 import android.widget.Button
-import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import dev.mrwick.files.Recents
@@ -39,7 +38,6 @@ class FrameActivity : Activity() {
     private var across = 0 // The dots of the real photo.
     private lateinit var crop: Crop // In dots of the small copy.
     private var face: Face? = null
-    private var room = true
     private var moved = false
     private var saving = false
     private var photoSaved = false
@@ -111,7 +109,7 @@ class FrameActivity : Activity() {
             if (old != null) {
                 crop.set(old[0], old[1], old[2])
                 moved = true
-            } else if (found != null) room = crop.place(found)
+            } else if (found != null) crop.place(found)
             frame.show(small, size, crop)
             refresh()
         }
@@ -164,7 +162,6 @@ class FrameActivity : Activity() {
         val photo = photo ?: return getString(R.string.opening)
         if (saved != null) return savedText
         val problems = mutableListOf<Int>()
-        if (face != null && !room && !moved) problems += R.string.no_room
         if (crop.width * across / photo.width < size.width * 0.7f) problems += R.string.blurry
         when (wallOf(photo, crop)) {
             Wall.DARK -> problems += R.string.wall_dark
@@ -179,20 +176,21 @@ class FrameActivity : Activity() {
     /** What to do now. For a person who cannot see the lines, it also says how to move the photo. */
     private fun headText(): Int {
         val face = face ?: return R.string.no_face
-        if (!moved) return R.string.check
         val photo = photo!!
         val share = (face.chin - face.crown) * photo.height / crop.height
         val chin = (face.chin * photo.height - crop.top) / crop.height - size.top - size.aim
         val side = (face.middle * photo.width - crop.left) / crop.width - 0.5f
-        return when {
+        val wrong = when {
             share > size.head.endInclusive + 0.02f -> R.string.head_big
             share < size.head.start - 0.02f -> R.string.head_small
             chin > 0.05f -> R.string.head_low
             chin < -0.05f -> R.string.head_high
             side > 0.06f -> R.string.head_right
             side < -0.06f -> R.string.head_left
-            else -> R.string.head_good
+            else -> null
         }
+        // If the app could not put the head there itself, the photo has no more room on that side.
+        return if (moved) wrong ?: R.string.head_good else if (wrong == null) R.string.check else R.string.no_room
     }
 
     // Save and share
@@ -220,17 +218,15 @@ class FrameActivity : Activity() {
     private fun askPaper() {
         val ask = Ask(this, R.string.paper_title, getString(R.string.paper_text), Ui.string.done) {}
         ask.yes.visibility = View.GONE // A tap on a paper is the answer.
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val list = choiceList()
         for ((paper, name) in listOf(Paper.PHOTO to R.string.paper_photo, Paper.A4 to R.string.paper_a4)) {
             val sheet = Sheet(size, paper)
             if (sheet.places.isEmpty()) continue
-            val button = layoutInflater.inflate(R.layout.size, list, false) as Button
-            button.text = resources.getQuantityString(R.plurals.paper_copies, sheet.places.size, getString(name), sheet.places.size)
-            button.setOnClickListener {
+            val copies = sheet.places.size
+            addChoice(list, getString(name), resources.getQuantityString(R.plurals.paper_copies, copies, copies)) {
                 ask.dismiss()
                 withFolder { saveSheet(sheet, getString(name)) }
             }
-            list.addView(button)
         }
         if (list.childCount == 0) return tell(getString(R.string.paper_small))
         ask.add(list)
