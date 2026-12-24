@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Teaspoon Documents</string>
     <string name="short_name">Documents</string>
+    <string name="title">Edit Word files</string>
     <string name="open_file">Open file</string>
     <string name="my_folder">My folder</string>
     <string name="recent">Recent</string>
