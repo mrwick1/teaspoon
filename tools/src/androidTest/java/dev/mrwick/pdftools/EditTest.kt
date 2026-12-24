@@ -15,6 +15,7 @@ import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.util.SizeF
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
@@ -52,6 +53,7 @@ class EditTest {
     fun start() {
         phone.uiAutomation.serviceInfo = phone.uiAutomation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
         File(context.filesDir, "signatures").deleteRecursively()
+        context.getSharedPreferences("settings", 0).edit().clear().commit() // The app remembers your color and pen.
         val file = File(context.cacheDir, "form.pdf")
         val pdf = PdfDocument()
         for (i in 1..2) pdf.finishPage(pdf.startPage(PdfDocument.PageInfo.Builder(400, 600, i).create()))
@@ -290,6 +292,7 @@ class EditTest {
         write("Привет teaspoon")
         unselect(300f, 500f)
         click(R.id.sign)
+        waitFor("card") { !screen.hasWindowFocus() } // The page also has a button "Draw".
         press("Draw")
         val box = Rect()
         val last = Rect()
@@ -670,5 +673,86 @@ class EditTest {
         highlighter("This page is a picture")
         pinch(2f)
         assertEquals(0, marksAfterDone().size)
+    }
+
+    private fun visible(id: Int) = screen.findViewById<View>(id).visibility == View.VISIBLE
+
+    @Test
+    fun drawsWithOneFinger() {
+        click(R.id.edit_first)
+        click(R.id.draw)
+        touch(at(100f, 200f), at(300f, 260f))
+        touch(at(200f, 230f)) // On the line. While you draw, a tap is a dot and selects nothing.
+        pinch(1.5f)
+        click(R.id.undo_mark)
+        assertTrue("still drawing", visible(R.id.stop))
+        click(R.id.stop)
+        assertTrue(visible(R.id.for_page))
+        val mark = marksAfterDone().single()
+        val pen = (mark.thing as Line).wide / 2
+        for ((a, b) in listOf(100f - pen to mark.box.left, 200f - pen to mark.box.top, 300f + pen to mark.box.right, 260f + pen to mark.box.bottom)) near("line", a, b, 3f)
+    }
+
+    @Test
+    fun tapsInsideACircleThatYouDrew() {
+        click(R.id.edit_first)
+        click(R.id.draw)
+        for ((from, to) in listOf(100f to 200f, 300f to 200f, 300f to 400f, 100f to 400f, 100f to 200f).zipWithNext()) touch(at(from.first, from.second), at(to.first, to.second))
+        click(R.id.stop)
+        touch(at(200f, 300f))
+        write("Inside")
+        unselect(200f, 550f)
+        touch(at(300f, 300f)) // On a line.
+        waitFor("selected") { visible(R.id.delete_mark) }
+        assertEquals(View.GONE, screen.findViewById<View>(R.id.change_mark).visibility)
+        click(R.id.delete_mark)
+        val marks = marksAfterDone()
+        assertEquals(listOf("Line", "Line", "Line", "Words"), marks.map { it.thing.javaClass.simpleName })
+        near("left", 200f, marks.last().box.left)
+    }
+
+    @Test
+    fun choosesAnyColorAndRemembersIt() {
+        click(R.id.edit_first)
+        click(R.id.draw)
+        click(R.id.pen) // Thick.
+        click(R.id.any_color)
+        press("Green, shade 2 of 5")
+        waitForScreen()
+        touch(at(100f, 200f), at(300f, 200f))
+        click(R.id.stop)
+        click(R.id.add_text)
+        write("Same color")
+        click(R.id.any_color)
+        press("Pink, shade 2 of 5")
+        waitForScreen()
+        val (line, text) = marksAfterDone()
+        val green = 0xFF2E7D32.toInt()
+        assertEquals(green, line.color)
+        assertEquals(0xFFC2186B.toInt(), text.color)
+        assertEquals(0xFFC2186B.toInt(), context.getSharedPreferences("settings", 0).getInt("ink", 0))
+        val out = save()
+        val dots = read(out) { doc ->
+            val picture = Bitmap.createBitmap(400, 600, Bitmap.Config.ARGB_8888)
+            Pdfium.render(doc, 0, picture, 0, 0, 400, 600)
+            listOf(picture.getPixel(200, 200), picture.getPixel(200, 220))
+        }
+        assertEquals(listOf(green, Color.WHITE), dots)
+    }
+
+    @Test
+    fun keepsADrawingWhenTheActivityStartsAgain() {
+        val old = Line.on(floatArrayOf(50f, 60f, 350f, 90f, 200f, 500f), 2.5f, Color.BLUE)
+        val dot = Line.on(floatArrayOf(10f, 10f), 1.2f, Color.RED)
+        val (newOld, newDot) = marksFromBytes(marksToBytes(listOf(Page(7, 0, 0, marks = listOf(old, dot)))), listOf(Page(7, 0, 0))).single().marks
+        for ((a, b) in listOf(old to newOld, dot to newDot)) {
+            assertEquals(a.copy(thing = b.thing), b)
+            val points = (a.thing as Line).points.zip((b.thing as Line).points)
+            assertEquals(a.thing.points.size, points.size)
+            points.forEach { (x, y) -> near("point", x, y, 0.01f) }
+            assertEquals(a.thing.wide, b.thing.wide)
+        }
+        val smaller = dot.resized(0.5f, SizeF(400f, 600f))
+        assertTrue("does not jump to a big dot", smaller.scale <= dot.scale)
     }
 }

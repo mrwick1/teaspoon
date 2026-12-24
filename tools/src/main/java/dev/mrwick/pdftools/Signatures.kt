@@ -115,12 +115,7 @@ class Pad(context: Context, private val changed: () -> Unit) : View(context) {
     private val density = resources.displayMetrics.density
     private val lines = ArrayList<ArrayList<Float>>() // In dp, so the pen is as thick on each phone.
     private val path = Path()
-    private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = Signature.PEN
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
+    private val pen = pen(Signature.PEN)
     private val rule = Paint().apply { color = 0xFFB4BBC1.toInt() }
 
     val isEmpty get() = lines.isEmpty()

@@ -5,8 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.SweepGradient
 import android.net.Uri
 import android.text.InputFilter
 import android.text.InputType
@@ -45,7 +47,22 @@ private val lights = listOf(R.id.black to 0xFFFFEE58.toInt(), R.id.blue to 0xFFA
 private val inkNames = listOf(R.string.black, R.string.blue, R.string.red)
 private val lightNames = listOf(R.string.yellow, R.string.green, R.string.pink)
 
-/** Shows one page over the page grid. You write, sign and highlight on it, and fill in its form. Each step goes to [pages], so Undo works as in the grid. */
+/** The rows of the color picker, each from dark to light: a name, and then the colors. */
+private val palette = listOf(
+    R.string.gray to listOf(0xFF000000, 0xFF424242, 0xFF757575, 0xFFBDBDBD, 0xFFFFFFFF),
+    R.string.red to listOf(0xFF7F1010, 0xFFC62828, 0xFFEF5350, 0xFFF29A98, 0xFFFAD0D0),
+    R.string.orange to listOf(0xFF6B3410, 0xFFB85A0C, 0xFFF57C00, 0xFFFFB066, 0xFFFFDDB8),
+    R.string.yellow to listOf(0xFF6B5600, 0xFFA88600, 0xFFE6B800, 0xFFFFDD4D, 0xFFFFF1B0),
+    R.string.green to listOf(0xFF1B4D20, 0xFF2E7D32, 0xFF4CAF50, 0xFF93CF96, 0xFFCDE9CE),
+    R.string.blue to listOf(0xFF14286E, 0xFF1F3FBF, 0xFF2196F3, 0xFF86C5F8, 0xFFCBE5FC),
+    R.string.purple to listOf(0xFF42186B, 0xFF7440B0, 0xFFA66BE0, 0xFFC9A5EE, 0xFFE6D6F8),
+    R.string.pink to listOf(0xFF7A0F45, 0xFFC2186B, 0xFFF0509A, 0xFFF79AC4, 0xFFFCD3E5),
+).map { (name, colors) -> name to colors.map { it.toInt() } }
+
+/** How wide the line of a pen is on A4, in points. */
+private val pens = listOf(R.string.pen_thin to 1.2f, R.string.pen_medium to 2.5f, R.string.pen_thick to 6f)
+
+/** Shows one page over the page grid. You write, sign, draw and highlight on it, and fill in its form. Each step goes to [pages], so Undo works as in the grid. */
 class EditScreen(
     private val activity: Activity,
     private val pages: Pages,
@@ -67,9 +84,16 @@ class EditScreen(
     private val signatures = Signatures(activity)
     private var selected = -1
     private var stepsBefore = 0
-    private var color = inks[0].second
+    private val settings = activity.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private var color = settings.getInt("ink", inks[0].second)
+        set(new) {
+            field = new
+            settings.edit().putInt("ink", new).apply()
+        }
+    private var pen = settings.getInt("pen", 1).coerceIn(pens.indices)
     private var marker = lights[0].second
     private var lighting = false // You highlight now.
+    private var drawing = false // You draw now.
     private var textSize = 0f // The size of your last text, so that all answers on a form look the same.
     private var signBox: Field? = null // The box that you sign in, if you tapped one.
     private var waiting: Signature? = null // From a photo. The page may not be open again yet.
@@ -85,23 +109,72 @@ class EditScreen(
         click(R.id.add_text) { askText(null) }
         click(R.id.sign) { sign(null) }
         click(R.id.highlight) { light(true) }
-        click(R.id.stop_highlight) { light(false) }
+        click(R.id.draw) { draw(true) }
+        click(R.id.stop) { if (drawing) draw(false) else light(false) }
+        click(R.id.pen) {
+            pen = (pen + 1) % pens.size
+            settings.edit().putInt("pen", pen).apply()
+            show()
+        }
         click(R.id.change_mark) { askChange() }
         click(R.id.delete_mark) { act(selected, R.id.erase) }
         for ((i, dot) in inks.withIndex()) click(dot.first) {
-            val mark = page?.marks?.getOrNull(selected)
-            val new = colors(mark)[i].second
-            if (mark == null || mark.thing is Highlight) marker = new else color = new
-            if (mark == null) show() else change(selected, mark.copy(color = new))
+            use(colors(page?.marks?.getOrNull(selected))[i].second)
+        }
+        click(R.id.any_color) { askColor() }
+        // With large text or on a narrow screen, not all buttons fit next to each other.
+        if (activity.resources.configuration.run { screenWidthDp / fontScale } < 340) for (row in listOf(R.id.for_page, R.id.for_mark)) view.findViewById<LinearLayout>(row).run {
+            orientation = LinearLayout.VERTICAL
+            for (i in 0 until childCount) getChildAt(i).layoutParams = LinearLayout.LayoutParams(-1, -2)
         }
     }
 
     private fun click(button: Int, action: () -> Unit) = view.findViewById<View>(button).setOnClickListener { action() }
 
-    private fun colors(mark: Mark?) = if (mark == null || mark.thing is Highlight) lights else inks
+    private fun colors(mark: Mark?) = if (if (mark == null) lighting else mark.thing is Highlight) lights else inks
+
+    /** Gives the selected mark this color, and also the next ones. */
+    private fun use(new: Int) {
+        val mark = page?.marks?.getOrNull(selected)
+        if (colors(mark) == lights) marker = new else color = new
+        if (mark == null) show() else change(selected, mark.copy(color = new))
+    }
+
+    private fun askColor() {
+        val now = page?.marks?.getOrNull(selected)?.color ?: color
+        val ask = Ask(activity, R.string.color_title, "", Ui.string.done) {}
+        ask.yes.visibility = View.GONE // A tap on a color is the answer.
+        val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        for ((name, colors) in palette) {
+            val row = LinearLayout(activity)
+            colors.forEachIndexed { i, it ->
+                val dot = ColorDot(activity)
+                dot.color = it
+                dot.isSelected = it == now
+                dot.contentDescription = when (it) {
+                    Color.BLACK -> activity.getString(R.string.black)
+                    Color.WHITE -> activity.getString(R.string.white)
+                    else -> activity.getString(R.string.shade, activity.getString(name), i + 1, colors.size)
+                }
+                dot.setOnClickListener { _ ->
+                    ask.dismiss()
+                    use(it)
+                }
+                row.addView(dot, LinearLayout.LayoutParams(0, (48 * activity.resources.displayMetrics.density).toInt(), 1f))
+            }
+            rows.addView(row)
+        }
+        ask.add(rows)
+        ask.show()
+    }
 
     private fun light(on: Boolean) {
         lighting = on
+        select(-1)
+    }
+
+    private fun draw(on: Boolean) {
+        drawing = on
         select(-1)
     }
 
@@ -123,13 +196,15 @@ class EditScreen(
     private fun close() {
         id = -1
         lighting = false
+        drawing = false
         sheet.marker = 0
+        sheet.pen = null
         view.visibility = View.GONE
         closed()
     }
 
     fun back() {
-        if (selected >= 0) select(-1) else if (lighting) light(false) else close()
+        if (selected >= 0) select(-1) else if (lighting) light(false) else if (drawing) draw(false) else close()
     }
 
     private fun show() {
@@ -137,6 +212,7 @@ class EditScreen(
         fill()
         sheet.show(page, size(page)!!, selected)
         sheet.marker = if (lighting) marker else 0
+        sheet.pen = if (drawing) pen(penWidth(page)).also { it.color = color } else null
         val place = pages.all.indexOf(page)
         val mark = page.marks.getOrNull(selected)
         view.findViewById<TextView>(Ui.id.title).run {
@@ -153,28 +229,47 @@ class EditScreen(
             isEnabled = on
             alpha = if (on) 1f else 0.4f
         }
-        show(R.id.for_page, mark == null && !lighting)
-        show(R.id.for_mark, mark != null || lighting)
+        val free = mark == null && !lighting && !drawing
+        show(R.id.for_page, free)
+        show(R.id.for_mark, !free)
         show(R.id.delete_mark, mark != null)
-        show(R.id.stop_highlight, mark == null)
+        show(R.id.stop, mark == null)
+        show(R.id.pen, mark == null && drawing)
+        show(R.id.any_color, colors(mark) == inks)
         show(R.id.change_mark, mark?.thing is Words)
         view.findViewById<TextView>(R.id.edit_help).setText(
             when {
                 mark?.thing is Highlight -> R.string.highlight_change
                 mark != null -> R.string.mark_help
                 lighting -> if (sheet.text?.words?.isEmpty() == true) R.string.highlight_scan else R.string.highlight_help
+                drawing -> R.string.draw_help
                 sheet.fields.isEmpty() -> R.string.edit_help
                 else -> R.string.form_help
             }
         )
+        val now = mark?.color ?: if (lighting) marker else color
         val names = if (colors(mark) == lights) lightNames else inkNames
         for ((i, dot) in colors(mark).withIndex()) view.findViewById<ColorDot>(dot.first).run {
             color = dot.second
             contentDescription = activity.getString(names[i])
-            isSelected = (mark?.color ?: marker) == dot.second
+            isSelected = now == dot.second
+            invalidate()
+        }
+        view.findViewById<ColorDot>(R.id.any_color).run {
+            any = true
+            color = now
+            isSelected = inks.none { it.second == now }
+            invalidate()
+        }
+        view.findViewById<ColorDot>(R.id.pen).run {
+            line = 2 + 3f * pen // Not the real width, or the thin one would be hard to see.
+            color = now
+            contentDescription = activity.getString(pens[pen].first)
             invalidate()
         }
     }
+
+    private fun penWidth(page: Page) = pens[pen].second * size(page)!!.run { min(width, height) } / 595
 
     private fun select(place: Int) {
         selected = place
@@ -217,6 +312,11 @@ class EditScreen(
     override fun light(boxes: List<RectF>) {
         val page = page ?: return
         change(page.marks + Highlight.on(boxes, marker))
+    }
+
+    override fun draw(points: FloatArray) {
+        val page = page ?: return
+        change(page.marks + Line.on(points, penWidth(page), color))
     }
 
     override fun tapPage(x: Float, y: Float) {
@@ -481,7 +581,7 @@ class EditScreen(
         activity.runOnUiThread {
             if (activity.isDestroyed || id < 0) return@runOnUiThread
             signBox = box
-            val ask = Ask(activity, R.string.sign, activity.getString(if (all.isEmpty()) R.string.sign_first else R.string.sign_again), R.string.draw) { draw() }
+            val ask = Ask(activity, R.string.sign, activity.getString(if (all.isEmpty()) R.string.sign_first else R.string.sign_again), R.string.draw) { drawSignature() }
             val list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
             all.forEachIndexed { i, (file, signature, picture) ->
                 val row = activity.layoutInflater.inflate(R.layout.signature, list, false)
@@ -524,7 +624,7 @@ class EditScreen(
         layoutParams = ViewGroup.MarginLayoutParams(-1, -2).apply { topMargin = (8 * resources.displayMetrics.density).toInt() }
     }
 
-    private fun draw() {
+    private fun drawSignature() {
         lateinit var pad: Pad
         lateinit var clear: View
         val ask = Ask(activity, R.string.draw_title, "", R.string.use) { keep { signatures.add(pad.bytes) } }
@@ -572,12 +672,20 @@ class EditScreen(
 }
 
 /** A color to choose. It lies on white, like ink on paper, and the chosen one has a ring. */
-class ColorDot(context: Context, attributes: AttributeSet) : View(context, attributes) {
+class ColorDot(context: Context, attributes: AttributeSet? = null) : View(context, attributes) {
     var color = 0
+    var any = false // Stands for all other colors. It shows [color] only if you chose one of them.
+    var line = 0f // More than 0 shows a line of this pen, in dp.
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     init {
         setBackgroundResource(android.util.TypedValue().also { context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, it, true) }.resourceId)
+    }
+
+    private var rainbow: SweepGradient? = null
+
+    override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+        rainbow = SweepGradient(width / 2f, height / 2f, (palette.drop(1).map { it.second[2] } + palette[1].second[2]).toIntArray(), null)
     }
 
     override fun getAccessibilityClassName(): CharSequence = "android.widget.Button"
@@ -590,6 +698,23 @@ class ColorDot(context: Context, attributes: AttributeSet) : View(context, attri
         }
         if (isSelected) circle(18, context.getColor(Ui.color.brand_text))
         circle(16, -1)
-        circle(if (isSelected) 13 else 12, color)
+        if (line > 0) {
+            circle(16, context.getColor(Ui.color.steel))
+            circle(15, -1)
+            val pen = pen(line * dp).also { it.color = color }
+            return canvas.drawLine(width / 2f - 7 * dp, height / 2f + 5 * dp, width / 2f + 7 * dp, height / 2f - 5 * dp, pen)
+        }
+        if (any) {
+            paint.shader = rainbow
+            circle(if (isSelected) 13 else 12, -1)
+            paint.shader = null
+            if (!isSelected) return
+            circle(9, -1)
+            circle(7, color)
+        } else {
+            // White on a white card needs an edge.
+            if (color == Color.WHITE) circle(13, context.getColor(Ui.color.steel))
+            circle(if (isSelected && color != Color.WHITE) 13 else 12, color)
+        }
     }
 }

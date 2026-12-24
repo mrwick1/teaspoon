@@ -4,8 +4,8 @@ android {
     namespace = "dev.mrwick.pdftools"
     defaultConfig {
         applicationId = "com.teaspoonapps.pdftools"
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
     }
 }
 
