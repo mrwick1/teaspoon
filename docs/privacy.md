@@ -1,6 +1,6 @@
 # Privacy policy of the Teaspoon apps
 
-2026-12-23
+2026-12-24
 
 Teaspoon Apps makes these Android apps:
 
@@ -62,7 +62,7 @@ A file leaves an app only when you ask for it.
 - You press Share. Android then shows the apps that can take the file, and you choose one.
 - You press Print. Android then sends the PDF to the printer service that you choose.
 - You save a new file in a place that you choose. Photo Size saves new photos in Pictures/Teaspoon, or in the folder that you choose on Android 9 and older.
-- You press "Read all" in the privacy card. The browser of your phone then opens this page. The apps themselves do not use the internet.
+- You press "Read all" in the privacy card. The browser of your phone then opens this policy. The apps themselves do not use the internet.
 
 Those other apps have their own privacy policies. We do not see what they do with the file.
 
