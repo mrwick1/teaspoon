@@ -297,6 +297,16 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
 
     private fun mark(place: Int) = moving.takeIf { place == selected } ?: page!!.marks[place]
 
+    /** The line under the finger, or the nearest one if the finger just missed it: small text is hard to hit. */
+    private fun findLine(x: Float, y: Float): Int {
+        val lines = lines ?: return -1
+        val far = { place: Int ->
+            val box = RectF(lines[place].second).also(toView::mapRect)
+            hypot(max(0f, max(box.left - x, x - box.right)), max(0f, max(box.top - y, y - box.bottom)))
+        }
+        return lines.indices.minByOrNull(far)?.takeIf { far(it) <= 8 * density } ?: -1
+    }
+
     private fun box(mark: Mark) = RectF().also { toView.mapRect(it, mark.box) }
     private fun box(field: Field) = field.box.let { RectF(it.left * size.width, it.top * size.height, it.right * size.width, it.bottom * size.height) }.also(toView::mapRect)
 
@@ -509,7 +519,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
                     else -> {
                         val field = findField(event.x, event.y)
                         val (x, y) = pagePoint(event.x, event.y)
-                        val line = if (marker != 0 || pen != null) -1 else lines?.indexOfFirst { it.second.contains(x, y) } ?: -1
+                        val line = if (marker != 0 || pen != null) -1 else findLine(event.x, event.y)
                         if (field != null) listener.tapField(field) else if (line >= 0) listener.tapLine(line, x, y) else listener.tapPage(x, y)
                     }
                 }

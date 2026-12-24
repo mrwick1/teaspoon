@@ -497,7 +497,7 @@ class EditTest {
         touch(at(100f, 95f))
         write("Meeting on Friday", "Change")
         waitForLines("Meeting on Friday", "See you there", "Bring a pen")
-        touch(at(100f, 175f))
+        touch(at(47f, 175f)) // Just missed.
         write("Bring two pens", "Change")
         waitForLines("Meeting on Friday", "See you there", "Bring two pens")
         touch(at(200f, 390f))
