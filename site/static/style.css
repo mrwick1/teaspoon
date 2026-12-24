@@ -38,9 +38,9 @@ main h2 { font-size: 44px; }
 .apps .wide > * { flex: 1 1 0; min-width: 0; }
 .apps img { flex: none; }
 .apps li:not(.wide) img { width: 86%; margin: 0 auto auto; }
-.apps .pdf { background: #b92f28; } .apps .scanner { background: #1b64bd; } .apps .photo { background: #a84e0a; } .apps .passport { background: #08727c; }
+.apps .pdf { background: #b92f28; } .apps .documents { background: #3d4db3; } .apps .scanner { background: #1b64bd; } .apps .photo { background: #a84e0a; } .apps .passport { background: #08727c; }
 .icon { display: block; width: 52px; height: 52px; background: #fff; border-radius: 12px; }
-.pdf .icon { color: #c8322b; } .scanner .icon { color: #1f6fd1; } .photo .icon { color: #b0520a; } .passport .icon { color: #08727c; }
+.pdf .icon { color: #c8322b; } .documents .icon { color: #3d4db3; } .scanner .icon { color: #1f6fd1; } .photo .icon { color: #b0520a; } .passport .icon { color: #08727c; }
 .apps h3 { font-size: 30px; margin-top: 18px; }
 .apps p { margin-top: 10px; }
 

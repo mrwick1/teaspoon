@@ -1,0 +1,47 @@
+Someone sent you a Word file, and you only have your phone. Open it, read it without zooming, and correct the text if you need to.
+
+1. Tap the file in your mail, chat or file app, or choose it in Teaspoon Documents.
+2. Read it. Tap the pen to change the text.
+3. Press Save.
+
+READ
+• The text fits the width of the screen. You do not move the page from side to side.
+• Make the text larger or smaller with two fingers.
+• See the pictures, tables, lists and notes.
+• Search for a word, or jump to a heading.
+• Dark mode follows your phone.
+
+EDIT
+• Change, add and delete text.
+• Make text bold, italic or underlined.
+• Undo and redo.
+• Save in the same file, save a copy, or share it.
+
+SAFE FOR YOUR FILE
+• Only the paragraphs that you change are written again. The rest of the document stays as it was.
+• The app keeps the original and the version from before the last save, for your last 20 documents. You can go back to both.
+• If the app closes before you save, it offers your changes the next time.
+
+FIND YOUR FILES
+• The start screen shows the files that you opened.
+• Choose a folder, and the app lists all Word files in it. You can search them by name.
+
+NO ADS, NO TRACKING
+• The app asks for no permissions. It has no internet permission, so it can't send your documents anywhere.
+• No account. Nothing to pay for inside the app.
+
+SMALL AND SIMPLE
+• The download is less than 0.2 MB.
+• It works without internet, on Android 8 and newer.
+• It works with large text and with the TalkBack screen reader.
+
+GOOD TO KNOW
+• It opens .docx files. It does not open old .doc files, or files with a password.
+• It shows the text for reading, not the pages as they print. It does not show headers, footers and comments.
+• You can read, but not change, tracked changes and form fields.
+• It does not make new documents, and it can't add pictures or tables.
+
+Word is a trademark of Microsoft. We have no connection to Microsoft.
+
+The code is public: https://github.com/mrwick1/teaspoon
+Privacy policy: https://teaspoon.mrwick.dev/privacy.html
