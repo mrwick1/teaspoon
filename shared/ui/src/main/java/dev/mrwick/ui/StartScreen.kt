@@ -30,6 +30,15 @@ fun Activity.setScreen(view: View, params: FrameLayout.LayoutParams = FrameLayou
     setContentView(root)
 }
 
+/** A short version of the privacy policy. "Read all" opens the whole policy in the browser. [onError] gets the text for a phone without a browser. */
+fun Activity.askPrivacy(onError: (Int) -> Unit) = Ask(this, R.string.privacy, getString(R.string.privacy_text), R.string.privacy_read, R.string.privacy_close) {
+    try {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY)))
+    } catch (e: RuntimeException) { // No browser on the phone.
+        onError(R.string.privacy_cannot_open)
+    }
+}.show()
+
 /**
  * One of your things on the start screen. [picture] is the file with its page: without it the page is
  * empty, and a [locked] thing shows a lock. [progress] goes from 0 to 1 and fills the line, and
@@ -77,7 +86,7 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
         findViewById<TextView>(R.id.empty).setText(empty)
         this.button.setText(button)
         showBrand(resources.configuration)
-        for (link in listOf(R.id.privacy, R.id.privacy_small)) findViewById<View>(link).setOnClickListener { askPrivacy() }
+        for (link in listOf(R.id.privacy, R.id.privacy_small)) findViewById<View>(link).setOnClickListener { activity.askPrivacy(::showMessage) }
         findViewById<View>(R.id.view).setOnClickListener {
             settings.edit().putBoolean("tiles", !settings.getBoolean("tiles", false)).apply()
             show(items)
@@ -115,15 +124,6 @@ class StartScreen(private val activity: Activity, heading: Int, empty: Int, butt
         findViewById<View>(R.id.privacy).visibility = if (small) GONE else VISIBLE
         findViewById<View>(R.id.privacy_small).visibility = if (small) VISIBLE else GONE
     }
-
-    /** A short version of the privacy policy. "Read all" opens the whole policy in the browser. */
-    private fun askPrivacy() = Ask(activity, R.string.privacy, activity.getString(R.string.privacy_text), R.string.privacy_read, R.string.privacy_close) {
-        try {
-            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY)))
-        } catch (e: RuntimeException) { // No browser on the phone.
-            showMessage(R.string.privacy_cannot_open)
-        }
-    }.show()
 
     fun showMessage(text: Int) = findViewById<TextView>(R.id.message).run {
         setText(text)

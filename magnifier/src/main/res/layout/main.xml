@@ -1,0 +1,34 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@id/parts"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <TextureView android:id="@+id/live" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" />
+        <dev.mrwick.magnifier.PictureView android:id="@+id/picture" android:layout_width="match_parent" android:layout_height="match_parent" />
+        <Button android:id="@+id/privacy" style="@style/TextButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top|end" android:layout_margin="12dp" android:background="@drawable/pill" android:paddingHorizontal="16dp" android:stateListAnimator="@null" android:text="@string/privacy" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/surface"
+        android:elevation="3dp"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <ImageButton android:id="@+id/farther" style="@style/BarButton" android:contentDescription="@string/farther" android:src="@drawable/minus" />
+            <SeekBar android:id="@+id/zoom" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:contentDescription="@string/zoom" android:max="100" />
+            <ImageButton android:id="@+id/closer" style="@style/BarButton" android:contentDescription="@string/closer" android:src="@drawable/plus" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/colors" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:baselineAligned="false">
+            <Button android:id="@+id/light" style="@style/Choice" android:text="@string/light" />
+            <Button android:id="@+id/freeze" style="@style/MainButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_margin="4dp" android:layout_weight="1" android:accessibilityLiveRegion="polite" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
