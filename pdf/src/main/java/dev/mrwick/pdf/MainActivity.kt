@@ -79,7 +79,7 @@ class MainActivity : Activity() {
 
     private fun showStart(message: Int? = null) {
         if (isDestroyed) return
-        val screen = StartScreen(this, heading = R.string.recent, empty = R.string.empty, button = R.string.open_pdf)
+        val screen = StartScreen(this, title = R.string.title, heading = R.string.recent, empty = R.string.empty, button = R.string.open_pdf)
         if (message != null) screen.showMessage(message)
         screen.button.setOnClickListener {
             startActivityForResult(chooseFiles, OPEN)
