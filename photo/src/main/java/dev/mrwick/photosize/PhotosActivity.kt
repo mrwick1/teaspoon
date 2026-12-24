@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
@@ -14,7 +15,7 @@ import android.text.InputType
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextWatcher
-import android.text.style.TextAppearanceSpan
+import android.text.style.StyleSpan
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
@@ -161,13 +162,13 @@ class PhotosActivity : Activity() {
         }
     }
 
-    /** One text with a large first line, so that a screen reader says it as one. */
+    /** One text with a bold first line, like the title of a card, so that a screen reader says it as one. */
     private fun savedMessage(): CharSequence {
         val count = ready.size
         val title = resources.getQuantityString(R.plurals.saved_title, count, count)
         val place = savedIn?.let { getString(R.string.saved_in, it) } ?: getString(R.string.saved_in_folder)
         return SpannableStringBuilder(title).apply {
-            setSpan(TextAppearanceSpan(this@PhotosActivity, Ui.style.Title), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             append("\n").append(place).append(" ").append(resources.getQuantityString(R.plurals.tap_to_open, count))
         }
     }
