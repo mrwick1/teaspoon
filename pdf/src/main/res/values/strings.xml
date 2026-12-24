@@ -19,7 +19,7 @@
     <string name="print">Print</string>
     <string name="dark_pages">Dark pages</string>
     <string name="write">Write, sign or fill in</string>
-    <string name="change_pages">Move, delete or add pages</string>
+    <string name="change_pages">Move or delete pages</string>
     <string name="open_saved">Open the new PDF</string>
 
     <string name="page_short">%1$d / %2$d</string>
