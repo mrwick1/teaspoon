@@ -14,6 +14,11 @@ FILL IN AND SIGN
 • Highlight text in yellow, green or pink.
 • Draw on a page with a finger, for example to circle a word.
 
+SCAN
+• Take photos of a paper with the camera app of your phone. The app finds the corners and makes the page straight.
+• Make a scan black and white, so it is easier to read.
+• Add a scanned page to a PDF you already have.
+
 PAGES
 • Combine PDFs and photos into one PDF.
 • Move, turn and delete pages.

@@ -1,4 +1,4 @@
-package dev.mrwick.scanner
+package dev.mrwick.scan
 
 import android.app.Activity
 import android.content.Intent
@@ -24,9 +24,9 @@ class EditActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         page = draft.page(intent.getIntExtra("page", 0)) ?: return finish()
-        setScreen(layoutInflater.inflate(R.layout.edit, null))
+        setScreen(layoutInflater.inflate(R.layout.scan_edit, null))
         placeParts(resources.configuration)
-        title = getString(R.string.page_number, draft.pages.indexOf(page) + 1) // TalkBack says it when the screen opens.
+        title = getString(R.string.scan_page_number, draft.pages.indexOf(page) + 1) // TalkBack says it when the screen opens.
         findViewById<TextView>(Ui.id.title).text = title
         crop = findViewById(R.id.crop)
         val corner = findViewById<TextView>(R.id.corner)
@@ -51,7 +51,7 @@ class EditActivity : Activity() {
         click(R.id.next) { leave(NEXT) }
         click(R.id.again) { leave(AGAIN) }
         click(R.id.delete) {
-            Ask(this, R.string.delete_title, getString(R.string.delete_text), Ui.string.delete) { draft.delete(page.id); finish() }.show()
+            Ask(this, R.string.scan_delete_title, getString(R.string.scan_delete_text), Ui.string.delete) { draft.delete(page.id); finish() }.show()
         }
         load()
     }
@@ -99,13 +99,13 @@ class EditActivity : Activity() {
     }
 
     private fun warn(found: Findings) {
-        val sides = found.cut.map { getString(listOf(R.string.side_left, R.string.side_top, R.string.side_right, R.string.side_bottom)[it.ordinal]) }
+        val sides = found.cut.map { getString(listOf(R.string.scan_side_left, R.string.scan_side_top, R.string.scan_side_right, R.string.scan_side_bottom)[it.ordinal]) }
         warnings = listOfNotNull(
-            if (found.blurry) getString(R.string.blurry) else null,
+            if (found.blurry) getString(R.string.scan_blurry) else null,
             when (sides.size) {
                 0 -> null
-                4 -> getString(R.string.too_close)
-                else -> getString(R.string.cut_off, sides.joinToString(", "))
+                4 -> getString(R.string.scan_too_close)
+                else -> getString(R.string.scan_cut_off, sides.joinToString(", "))
             },
         )
         say(false)
@@ -113,7 +113,7 @@ class EditActivity : Activity() {
 
     /** The warnings come first, and the corners after them. */
     private fun say(set: Boolean) {
-        val lines = warnings + listOfNotNull(if (set) getString(R.string.corners_set) else null)
+        val lines = warnings + listOfNotNull(if (set) getString(R.string.scan_corners_set) else null)
         if (lines.isNotEmpty()) findViewById<TextView>(R.id.message).text = lines.joinToString("\n")
     }
 

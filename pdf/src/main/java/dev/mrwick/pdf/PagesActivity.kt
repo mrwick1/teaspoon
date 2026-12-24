@@ -55,6 +55,9 @@ import dev.mrwick.pdfium.openImage
 import dev.mrwick.pdfium.openPdf
 import dev.mrwick.pdfium.shrink
 import dev.mrwick.photos.isImage
+import dev.mrwick.scan.Draft
+import dev.mrwick.scan.scan
+import dev.mrwick.scan.scanScreen
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.GridDrag
 import dev.mrwick.ui.R as Ui
@@ -70,6 +73,7 @@ private const val ADD = 0
 private const val SAVE = 1
 private const val PHOTO = 2
 private const val EXPORT = 3
+private const val SCAN = 4
 
 private const val FIRST = "first"
 private const val PASSWORD = "password"
@@ -99,6 +103,7 @@ class PagesActivity : Activity() {
     private val pages = Pages()
     private val sources = ArrayList<Opened.Pdf>()
     private val images = HashSet<Int>() // The places in [sources] of the images.
+    private val scan by lazy { Draft.of(this) }
     private val saved by lazy { Recents(this) }
     private val waiting = ArrayDeque<Uri>() // Files to open, one after the other. Each can ask for a password.
     private var opening: Uri? = null
@@ -158,7 +163,7 @@ class PagesActivity : Activity() {
             grid.announceForAccessibility(getString(Ui.string.turned))
         }
         click(R.id.delete) { pages.deleteSelected() }
-        findViewById<View>(R.id.add).setOnClickListener { startActivityForResult(chooseFiles, ADD) }
+        findViewById<View>(R.id.add).setOnClickListener { askAdd() }
         findViewById<View>(R.id.save).setOnClickListener { chooseKind() }
         findViewById<View>(R.id.edit_first).setOnClickListener { edit(pages.all.firstOrNull()) }
         findViewById<View>(R.id.edit_selected).setOnClickListener { edit(pages.toSave.firstOrNull()) }
@@ -271,6 +276,29 @@ class PagesActivity : Activity() {
 
     private fun tell(text: String) = Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
 
+    private fun askAdd() {
+        val ask = Ask(this, R.string.add, getString(R.string.add_text), yes = R.string.add_scan, no = R.string.add_files) {
+            forgetScan()
+            startActivityForResult(scanScreen(this), SCAN)
+        }
+        ask.findViewById<View>(Ui.id.ask_no).setOnClickListener {
+            ask.dismiss()
+            startActivityForResult(chooseFiles, ADD)
+        }
+        ask.show()
+    }
+
+    /** Clears the draft if this screen has its pages. If not, it is a scan that you did not finish. */
+    private fun forgetScan() {
+        if (sources.any { scan.isIn(it.uri) }) scan.clear()
+    }
+
+    private fun add(uris: List<Uri>) {
+        waiting += uris
+        if (opening == null && waiting.isNotEmpty()) openNext()
+        refresh()
+    }
+
     // The screen
 
     private fun refresh() {
@@ -340,6 +368,8 @@ class PagesActivity : Activity() {
         }
     }
 
+    private fun onlyPictures(page: Page) = page.source in images || scan.made(sources[page.source].uri)
+
     private fun ratio(page: Page) = ratio(sources[page.source].sizes, page.index)
 
     /** Height by width. A broken page can have a size of zero. */
@@ -354,7 +384,7 @@ class PagesActivity : Activity() {
         val key = page.source to page.index
         val doc = sources[page.source].doc
         val picture = pictures[key] ?: render(doc, page.index, ratio(page), 120).also { pictures.put(key, it) }
-        if (page.source in images) Pdfium.forget(doc) // A long list of photos would fill the memory.
+        if (onlyPictures(page)) Pdfium.forget(doc) // A long list of photos would fill the memory.
         runOnUiThread { if (cell.page?.id == page.id) cell.picture = picture }
     }
 
@@ -387,7 +417,7 @@ class PagesActivity : Activity() {
         Pdfium.render(
             doc, page.index, picture, (-part.left * scale).roundToInt(), (-part.top * scale).roundToInt(), (size.width * scale).roundToInt(), (size.height * scale).roundToInt()
         )
-        if (page.source in images) Pdfium.forget(doc)
+        if (onlyPictures(page)) Pdfium.forget(doc)
         return picture
     }
 
@@ -512,7 +542,7 @@ class PagesActivity : Activity() {
                 Intent.EXTRA_TITLE,
                 when {
                     used.size > 1 -> getString(R.string.name_combined)
-                    used[0] in images -> name
+                    used[0] in images || scan.made(sources[used[0]].uri) -> name
                     chosen.size < pages.all.size -> getString(R.string.name_pages, name)
                     changed -> getString(R.string.name_edited, name)
                     password != null -> getString(R.string.name_locked, name)
@@ -525,13 +555,8 @@ class PagesActivity : Activity() {
     }
 
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
-        if (request == ADD) {
-            return byName(data?.chosen().orEmpty()) {
-                waiting += it
-                if (opening == null && waiting.isNotEmpty()) openNext()
-                refresh()
-            }
-        }
+        if (request == ADD) return byName(data?.chosen().orEmpty(), ::add)
+        if (request == SCAN) return add(listOfNotNull(data?.scan))
         val to = data?.data ?: return
         if (request == PHOTO) return editor.usePhoto(to)
         if (request == EXPORT) return editor.export(to)
@@ -704,6 +729,7 @@ class PagesActivity : Activity() {
             progress = null
             if (done) {
                 lastSaved = list
+                if (list == pages.all) forgetScan()
                 newest = readerScreen(this, to, list.indexOfFirst { it.id == lastEdited }.takeIf { it >= 0 }, password)
                 setResult(RESULT_OK, newest)
             }
@@ -736,8 +762,8 @@ class PagesActivity : Activity() {
 
     // Leave
 
-    // Several files in one list are a change too: you came to combine them.
-    private val changed get() = restored || pages.canUndo || sources.size > 1
+    // Several files in one list are a change too: you came to combine them. A scan is in no file of yours yet.
+    private val changed get() = restored || pages.canUndo || sources.size > 1 || sources.any { scan.made(it.uri) }
 
     private fun leave() {
         if (!changed || pages.all == lastSaved) return finish()
@@ -752,6 +778,10 @@ class PagesActivity : Activity() {
     override fun onDestroy() {
         super.onDestroy()
         Pdfium.thread.execute { sources.forEach { Pdfium.close(it.doc) } }
-        disk.execute { sources.forEach { it.file.close() } }
+        val scans = if (isFinishing) sources.map { it.uri }.filter(scan::made) else emptyList()
+        disk.execute {
+            sources.forEach { it.file.close() }
+            scans.forEach(scan::delete)
+        }
     }
 }

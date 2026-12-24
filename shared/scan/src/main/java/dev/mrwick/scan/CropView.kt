@@ -1,4 +1,4 @@
-package dev.mrwick.scanner
+package dev.mrwick.scan
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -21,7 +21,7 @@ import dev.mrwick.ui.R as Ui
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private val names = listOf(R.string.corner_1, R.string.corner_2, R.string.corner_3, R.string.corner_4)
+private val names = listOf(R.string.scan_corner_1, R.string.scan_corner_2, R.string.scan_corner_3, R.string.scan_corner_4)
 
 /** A photo with a handle on each corner of the paper. A tap selects a corner, and [nudge] moves the selected one. */
 class CropView(context: Context, attributes: AttributeSet?) : FrameLayout(context, attributes) {
@@ -99,7 +99,7 @@ class CropView(context: Context, attributes: AttributeSet?) : FrameLayout(contex
             // As you see it, so after the turns.
             val (across, down) = FloatArray(2).also { matrix(WHOLE, turned(turns, 100f, 100f)).mapPoints(it, floatArrayOf(corners[i * 2], corners[i * 2 + 1])) }
                 .map { it.roundToInt() }
-            handle.contentDescription = resources.getString(R.string.corner_place, resources.getString(names[(i + turns) % 4]), across, down)
+            handle.contentDescription = resources.getString(R.string.scan_corner_place, resources.getString(names[(i + turns) % 4]), across, down)
         }
         invalidate()
     }
