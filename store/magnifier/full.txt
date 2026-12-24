@@ -1,0 +1,37 @@
+Some print is too small to read: a food pack, a medicine leaflet, a menu, a label. Point your phone at it and read it in large letters.
+
+1. Open the app. The first time, it asks if it can use the camera.
+2. Hold the phone over the text.
+3. Zoom until you can read it.
+
+READ IT YOUR WAY
+• Zoom from 1 to 10 times, with the slider, the + and − buttons or two fingers.
+• Pick the colors that you read best: normal, black on white, white on black, or yellow on black.
+• Turn on the light in a dark place, if your phone has one.
+• Tap the picture to make it sharp in that place.
+
+FREEZE IT
+• Press Freeze, and the picture stands still. Now you can move it and zoom in, without a steady hand.
+• This helps with text that is hard to reach, such as a label behind a machine. Hold the phone there, freeze, and read it in your hand.
+
+MADE TO BE EASY
+• One screen with large buttons.
+• The app remembers your zoom and colors for the next time.
+• The screen stays on while you read.
+• It works with large text and with the TalkBack screen reader.
+
+NO ADS, NO TRACKING
+• The app needs one permission, the camera, to show you the text. It never saves a picture.
+• It has no internet permission, so it can't send anything anywhere. Android shows the permissions, so you can check.
+• No account. Nothing to pay for inside the app.
+
+SMALL AND SIMPLE
+• The download is less than 0.1 MB.
+• It works without internet, on Android 8 and newer.
+
+GOOD TO KNOW
+• The app only shows text in a larger size. It does not read text aloud, and it does not save or share the picture.
+• Some phones can't focus on things that are very near. If the text is not sharp, hold the phone a little farther away and zoom in.
+
+The code is public: https://github.com/mrwick1/teaspoon
+Privacy policy: https://teaspoon.mrwick.dev/privacy.html
