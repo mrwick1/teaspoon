@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.os.Bundle
 import android.util.AttributeSet
@@ -44,6 +45,9 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         /** Runs on [Pdfium.thread]. */
         fun text(page: Page): PageText
         fun light(boxes: List<RectF>)
+
+        /** You drew a line. [points] hold an x and a y for each point. */
+        fun draw(points: FloatArray)
         fun tapField(field: Field)
 
         /** A tap that is not on a mark. It can be next to the page. */
@@ -80,6 +84,15 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
             if (on) loadText() else if (new == 0) showText(null)
         }
 
+    /** You draw with it now, or null. It is as wide as on the page, in points. */
+    var pen: Paint? = null
+        set(new) {
+            field = new
+            showBoxes()
+        }
+    private val trail = ArrayList<Float>() // The line that you draw now, in points on the page.
+    private val trailPath = Path()
+
     /** Null until we know it. */
     var text: PageText? = null
         private set
@@ -105,10 +118,12 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         lineViews.forEach(::removeView)
         lineViews.clear()
         new?.lines?.forEach { (words, box) -> lineViews += LineView(words, box).also(::addView) }
-        // A box to fill in does nothing now.
-        fieldViews.forEach { it.visibility = if (marker == 0) VISIBLE else INVISIBLE }
+        showBoxes()
         place()
     }
+
+    /** A box to fill in does nothing while you highlight or draw. */
+    private fun showBoxes() = fieldViews.forEach { it.visibility = if (marker == 0 && pen == null) VISIBLE else INVISIBLE }
 
     private val density = resources.displayMetrics.density
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
@@ -154,6 +169,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
                 is Words -> mark.thing.text
                 is Signature -> resources.getString(R.string.signature)
                 is Highlight -> resources.getString(R.string.highlighted)
+                is Line -> resources.getString(R.string.drawing)
             }
         }
         place()
@@ -164,7 +180,8 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         if (new.map { it.index } != fields.map { it.index }) {
             fieldViews.forEach(::removeView)
             fieldViews.clear()
-            new.forEach { fieldViews += FieldView(it).also(::addView).apply { visibility = if (marker == 0) VISIBLE else INVISIBLE } }
+            new.forEach { fieldViews += FieldView(it).also(::addView) }
+            showBoxes()
         }
         fields = new
         new.forEachIndexed { i, it -> fieldViews[i].show(it, i) }
@@ -328,6 +345,13 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         for (it in fields) canvas.drawRect(it.box.left * size.width, it.box.top * size.height, it.box.right * size.width, it.box.bottom * size.height, brand)
         page.marks.indices.forEach { mark(it).draw(canvas) }
         light?.draw(canvas)
+        pen?.takeIf { trail.isNotEmpty() }?.let {
+            canvas.drawPath(trailPath, it)
+            // The path ends in the middle of the last step. Go on to the finger.
+            val last = trail.size - 2
+            val before = maxOf(0, last - 2)
+            canvas.drawLine((trail[before] + trail[last]) / 2, (trail[before + 1] + trail[last + 1]) / 2, trail[last] + 0.01f, trail[last + 1], it)
+        }
         canvas.restore()
         brand.color = context.getColor(Ui.color.brand)
         brand.style = Paint.Style.STROKE
@@ -347,7 +371,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
 
     // Touch
 
-    private enum class Drag { NONE, PAGE, MOVE, SIZE, LIGHT }
+    private enum class Drag { NONE, PAGE, MOVE, SIZE, LIGHT, DRAW }
 
     private var drag = Drag.NONE
     private var touched = -1
@@ -387,7 +411,10 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
                 downX = event.x
                 downY = event.y
                 touched = find(event.x, event.y)
+                forgetTrail()
+                val (x, y) = pagePoint(event.x, event.y)
                 drag = when {
+                    pen != null && selected < 0 && x in 0f..size.width && y in 0f..size.height -> Drag.DRAW
                     onHandle(event.x, event.y) -> Drag.SIZE
                     marker != 0 && selected < 0 && canLight(event.x, event.y) -> Drag.LIGHT
                     touched >= 0 && page!!.marks[touched].thing !is Highlight -> Drag.MOVE
@@ -398,12 +425,13 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
                 pinched = true
                 moving = null
                 light = null
+                forgetTrail()
                 fingersX = (event.getX(0) + event.getX(1)) / 2
                 fingersY = (event.getY(0) + event.getY(1)) / 2
                 drag = Drag.NONE
                 place()
             }
-            MotionEvent.ACTION_MOVE -> if (!pinched) {
+            MotionEvent.ACTION_MOVE -> if (drag == Drag.DRAW) follow(event) else if (!pinched) {
                 if (!started && hypot(event.x - downX, event.y - downY) > slop) {
                     started = true
                     lastX = downX
@@ -425,12 +453,17 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
                 place()
             }
             MotionEvent.ACTION_UP -> {
-                if (started) drag(event.x, event.y) // Android can guess the points before this one.
+                if (drag == Drag.DRAW) follow(event) else if (started) drag(event.x, event.y) // Android can guess the points before this one.
                 val new = moving
                 val lit = light
                 light = null
                 when {
                     pinched -> Unit
+                    drag == Drag.DRAW -> {
+                        val points = trail.toFloatArray()
+                        forgetTrail()
+                        listener.draw(points)
+                    }
                     new != null -> listener.change(selected, new)
                     lit != null -> listener.light(boxes(lit))
                     started -> Unit
@@ -447,10 +480,36 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
             MotionEvent.ACTION_CANCEL -> {
                 moving = null
                 light = null
+                forgetTrail()
                 place()
             }
         }
         return true
+    }
+
+    private fun forgetTrail() {
+        trail.clear()
+        trailPath.rewind()
+    }
+
+    /** Adds the way of the finger since the last event to the line. */
+    private fun follow(event: MotionEvent) {
+        fun add(screenX: Float, screenY: Float) {
+            val (x, y) = pagePoint(screenX, screenY)
+            if (trail.isEmpty()) trailPath.moveTo(x, y) else {
+                val oldX = trail[trail.size - 2]
+                val oldY = trail[trail.size - 1]
+                // More points than this make the line no better, only bigger.
+                if (hypot(x - oldX, y - oldY) * scale < 1.5f * density) return
+                trailPath.quadTo(oldX, oldY, (oldX + x) / 2, (oldY + y) / 2)
+            }
+            trail += x
+            trail += y
+        }
+        if (trail.isEmpty()) add(downX, downY)
+        for (i in 0 until event.historySize) add(event.getHistoricalX(i), event.getHistoricalY(i))
+        add(event.x, event.y)
+        invalidate()
     }
 
     private fun drag(x: Float, y: Float) {
@@ -474,7 +533,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
                 moving = new.copy(x = cornerX + (old.x - cornerX) * real, y = cornerY + (old.y - cornerY) * real).inside(size)
             }
             Drag.LIGHT -> light = lit(x, y)?.let { Highlight.on(it, marker) }
-            Drag.NONE -> return
+            Drag.NONE, Drag.DRAW -> return
         }
         lastX = x
         lastY = y
@@ -525,6 +584,8 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         fun hit(place: Int): Boolean {
             val mark = page!!.marks[place]
             if (mark.thing is Highlight) return boxes(mark).any { it.also(toView::mapRect).contains(x, y) }
+            // You can circle a word and still tap inside the circle.
+            if (mark.thing is Line && place != selected) return pagePoint(x, y).let { (x, y) -> mark.thing.away((x - mark.box.left) / mark.scale, (y - mark.box.top) / mark.scale) * mark.scale * scale } < 20 * density
             return markViews[place].run { x >= left && x < right && y >= top && y < bottom }
         }
         return if (selected >= 0 && hit(selected)) selected else (markViews.size - 1 downTo 0).firstOrNull(::hit) ?: -1
@@ -532,7 +593,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
 
     /** The box at this place or very near to it, because a box to tick is smaller than a finger. */
     private fun findField(x: Float, y: Float): Field? {
-        if (marker != 0) return null
+        if (marker != 0 || pen != null) return null
         return fields.minByOrNull { away(box(it), x, y) }?.takeIf { away(box(it), x, y) < 12 * density }
     }
 
@@ -637,7 +698,7 @@ fun Mark.inside(page: SizeF) = copy(x = x.coerceIn(0f, page.width), y = y.coerce
 
 /** [part] times as big, but never too small to see or much bigger than the page. */
 fun Mark.resized(part: Float, page: SizeF): Mark {
-    val least = 4 / min(thing.width, thing.height)
+    val least = min(scale, 4 / if (thing is Line) max(thing.width, thing.height) else min(thing.width, thing.height)) // A line can be very thin.
     val most = 1.5f * max(page.width, page.height) / max(thing.width, thing.height)
     return copy(scale = (scale * part).coerceIn(least, max(least, most)))
 }

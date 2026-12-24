@@ -17,8 +17,10 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import kotlin.math.ceil
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Something that you can put on a page, in its own units. */
 sealed class Thing {
@@ -58,12 +60,7 @@ class Signature(val bytes: ByteArray) : Thing() {
     private var inked: Bitmap? = null
     private var ink = 0
     private val path = Path()
-    private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = PEN
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
+    private val pen = pen(PEN)
     override val width: Float
     override val height: Float
 
@@ -148,6 +145,52 @@ class Highlight(val boxes: List<RectF>) : Thing() {
     }
 }
 
+/** A line that you drew with a pen of [wide] units. [points] hold an x and a y for each point and start at 0, 0. */
+class Line(val points: FloatArray, val wide: Float) : Thing() {
+    private val pen = pen(wide)
+    private val path = Path().apply { addLine(points); offset(wide / 2, wide / 2) }
+    override val width = points.filterIndexed { i, _ -> i % 2 == 0 }.max() + wide
+    override val height = points.filterIndexed { i, _ -> i % 2 == 1 }.max() + wide
+
+    override fun onDraw(canvas: Canvas, color: Int) {
+        pen.color = color
+        canvas.drawPath(path, pen)
+    }
+
+    /** How far this place is from the line, both in units. */
+    fun away(x: Float, y: Float): Float {
+        val inX = x - wide / 2
+        val inY = y - wide / 2
+        return points.indices.step(2).minOf { i ->
+            val before = max(0, i - 2)
+            val fromX = points[before]
+            val fromY = points[before + 1]
+            val stepX = points[i] - fromX
+            val stepY = points[i + 1] - fromY
+            val long = stepX * stepX + stepY * stepY
+            val part = if (long == 0f) 0f else (((inX - fromX) * stepX + (inY - fromY) * stepY) / long).coerceIn(0f, 1f)
+            hypot(inX - fromX - part * stepX, inY - fromY - part * stepY)
+        }
+    }
+
+    companion object {
+        /** [points] are in points from the top left corner of the page. */
+        fun on(points: FloatArray, wide: Float, color: Int): Mark {
+            val left = points.filterIndexed { i, _ -> i % 2 == 0 }.min()
+            val top = points.filterIndexed { i, _ -> i % 2 == 1 }.min()
+            val thing = Line(FloatArray(points.size) { points[it] - if (it % 2 == 0) left else top }, wide)
+            return Mark(thing, left + (thing.width - wide) / 2, top + (thing.height - wide) / 2, 1f, 0, color)
+        }
+    }
+}
+
+fun pen(wide: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    style = Paint.Style.STROKE
+    strokeWidth = wide
+    strokeCap = Paint.Cap.ROUND
+    strokeJoin = Paint.Join.ROUND
+}
+
 /** Makes one box of the [words] that are next to each other on a line. */
 fun joined(words: List<RectF>): List<RectF> {
     val lines = ArrayList<RectF>()
@@ -220,6 +263,15 @@ fun marksToBytes(pages: List<Page>): ByteArray {
                 writeInt(thing.boxes.size)
                 for (box in thing.boxes) listOf(box.left, box.top, box.right, box.bottom).forEach(::writeFloat)
             }
+            is Line -> {
+                // Android ends the app if this gets too big, so a number takes 2 bytes and not 4.
+                val unit = max(thing.width, thing.height) / 0xFFFF
+                writeByte(3)
+                writeFloat(thing.wide)
+                writeFloat(unit)
+                writeInt(thing.points.size)
+                thing.points.forEach { writeShort((it / unit).roundToInt()) }
+            }
         }
         for (page in pages) for (mark in page.marks) {
             listOf(page.id, things.indexOf(mark.thing), mark.turns, mark.color).forEach(::writeInt)
@@ -235,7 +287,12 @@ fun marksFromBytes(bytes: ByteArray, pages: List<Page>): List<Page> = DataInputS
         when (readByte().toInt()) {
             0 -> Words(readUTF(), readFloat())
             1 -> Signature(ByteArray(readInt()).also(::readFully))
-            else -> Highlight(List(readInt()) { RectF(readFloat(), readFloat(), readFloat(), readFloat()) })
+            2 -> Highlight(List(readInt()) { RectF(readFloat(), readFloat(), readFloat(), readFloat()) })
+            else -> {
+                val wide = readFloat()
+                val unit = readFloat()
+                Line(FloatArray(readInt()) { readUnsignedShort() * unit }, wide)
+            }
         }
     }
     val marks = HashMap<Int, List<Mark>>()
