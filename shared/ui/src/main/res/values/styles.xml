@@ -42,7 +42,7 @@
         <item name="android:minHeight">48dp</item>
         <item name="android:textColor">@color/text</item>
     </style>
-    <!-- One of a few things that you can choose. See Choices in docs/look.md. -->
+    <!-- One of a few things that you can choose. -->
     <style name="Choice" parent="QuietButton">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>

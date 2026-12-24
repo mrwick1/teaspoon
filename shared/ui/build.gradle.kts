@@ -1,4 +1,4 @@
-// The look of every Teaspoon app: docs/look.md.
+// The look of every Teaspoon app.
 plugins { id("com.android.library") }
 
 android { namespace = "dev.mrwick.ui" }

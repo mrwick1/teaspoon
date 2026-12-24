@@ -7,7 +7,7 @@ Small Android apps. Each one does one job.
 - No internet permission. Android shows this, so you can check it yourself.
 - A short [privacy policy](docs/privacy.md). It says what each app keeps on your phone, and how to delete it.
 - Small downloads that open fast, also on a cheap or old phone.
-- Made for everyone, also with a screen reader or large text. Each release must [pass a test](docs/decisions.md#20-the-rules-for-every-app) for this.
+- Made for everyone, also with a screen reader or large text. Each release must pass a test for this.
 
 | App | Job | State |
 |---|---|---|
@@ -25,8 +25,6 @@ The apps share these parts:
 - [shared/pdfium](shared/pdfium): the PDF engine, and the code that opens a PDF with it. It is most of the download size, so only an app that needs it uses it.
 
 The website is https://teaspoon.mrwick.dev. Its files are in [site](site). The Google Play pages are in [store](store).
-
-We build this in the open. [Status](docs/status.md) says where each part is and what is left. [Decisions](docs/decisions.md) says what we chose and why. [Log](docs/log.md) says what we built and measured. [Google Play](docs/google-play.md) says what we answer in the forms of the store.
 
 ## Build
 

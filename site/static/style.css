@@ -1,4 +1,4 @@
-/* The colors are those of the apps. See shared/ui and docs/look.md. */
+/* The colors are those of the apps. See shared/ui. */
 @font-face { font-family: Gabarito; src: url(gabarito.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
 :root { color-scheme: light dark; --background: #e4e6e9; --surface: #fff; --text: #1d2023; --quiet: #4f565c; --line: #b4bbc1; --link: #1b62b9; --ads: #c8322b; }
 @media (prefers-color-scheme: dark) {
