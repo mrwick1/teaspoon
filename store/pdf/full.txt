@@ -14,6 +14,11 @@ FILL IN AND SIGN
 • Highlight text in yellow, green or pink.
 • Draw on a page with a finger, for example to circle a word.
 
+CHANGE TEXT
+• Tap a line of text in the PDF, and change it. Fix a date, a name or a wrong word.
+• The new text has the font of the PDF. If the PDF does not have the letters that you need, the app uses a similar font of your phone and tells you.
+• Only that line changes. The app checks that the rest of the page stays the same.
+
 SCAN
 • Take photos of a paper with the camera app of your phone. The app finds the corners and makes the page straight.
 • Make a scan black and white, so it is easier to read.
@@ -41,7 +46,8 @@ SMALL AND SIMPLE
 • It works with large text. With the TalkBack screen reader, you hear the page paragraph by paragraph.
 
 GOOD TO KNOW
-• It can't change text that is already in a PDF.
+• You change text one line at a time. The lines below do not move, so a much longer text does not fit.
+• It can't change the text in a scan, because a scan is a picture. Some PDFs have text that it can't change.
 • Search can't find words in a scan, because a scan is a picture.
 • The signature is a picture of your signature, not a digital certificate.
 • If you forget the password of a PDF, nobody can open it, and we can't help.
