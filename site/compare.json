@@ -108,6 +108,45 @@
     "other": [
      "camera"
     ]
+   },
+   {
+    "id": "com.foxit.mobile.pdf.lite",
+    "name": "Foxit PDF Editor",
+    "installs": "10,000,000+",
+    "ads": false,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera",
+     "microphone"
+    ]
+   },
+   {
+    "id": "com.gitlab.mudlej.MjPdfReader",
+    "name": "MJ PDF",
+    "installs": "100,000+",
+    "ads": false,
+    "paid": false,
+    "internet": true,
+    "other": []
+   },
+   {
+    "id": "app.classeve.folio",
+    "name": "Folio PDF Reader",
+    "installs": "5,000+",
+    "ads": false,
+    "paid": false,
+    "internet": false,
+    "other": []
+   },
+   {
+    "id": "org.fossify.documents",
+    "name": "Fossify Documents",
+    "installs": "500+",
+    "ads": false,
+    "paid": false,
+    "internet": false,
+    "other": []
    }
   ],
   "Scanner apps": [
@@ -179,6 +218,51 @@
     "other": [
      "camera"
     ]
+   },
+   {
+    "id": "com.thegrizzlylabs.geniusscan.free",
+    "name": "Genius Scan - PDF Scanner",
+    "installs": "10,000,000+",
+    "ads": false,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera",
+     "location"
+    ]
+   },
+   {
+    "id": "com.akylas.documentscanner",
+    "name": "OSS PDF Document Scanner, OCR",
+    "installs": "100,000+",
+    "ads": false,
+    "paid": false,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   },
+   {
+    "id": "org.fairscan.app",
+    "name": "FairScan – PDF Scanner & OCR",
+    "installs": "50,000+",
+    "ads": false,
+    "paid": false,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   },
+   {
+    "id": "de.schliweb.makeacopy",
+    "name": "MakeACopy Offline OCR Scanner",
+    "installs": "10,000+",
+    "ads": false,
+    "paid": false,
+    "internet": false,
+    "other": [
+     "camera"
+    ]
    }
   ],
   "Photo size apps": [
@@ -237,6 +321,284 @@
     "paid": false,
     "internet": false,
     "other": []
+   }
+  ],
+  "Word apps": [
+   {
+    "id": "com.microsoft.office.word",
+    "name": "Microsoft Word: Edit Documents",
+    "installs": "1,000,000,000+",
+    "ads": false,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera",
+     "microphone",
+     "contacts"
+    ]
+   },
+   {
+    "id": "com.google.android.apps.docs.editors.docs",
+    "name": "Google Docs",
+    "installs": "1,000,000,000+",
+    "ads": false,
+    "paid": false,
+    "internet": true,
+    "other": [
+     "microphone",
+     "contacts"
+    ]
+   },
+   {
+    "id": "cn.wps.moffice_eng",
+    "name": "WPS Office-PDF, Word, Sheet",
+    "installs": "500,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera",
+     "microphone",
+     "location"
+    ]
+   },
+   {
+    "id": "com.mobisystems.office",
+    "name": "MobiOffice: Word, Sheets, PDF",
+    "installs": "100,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": []
+   },
+   {
+    "id": "word.office.docxviewer.document.docx.reader",
+    "name": "Docx Reader - Office Viewer",
+    "installs": "50,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": []
+   },
+   {
+    "id": "com.officedocument.word.docx.document.viewer",
+    "name": "Word Document: DOCX, PDF, XLSX",
+    "installs": "50,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   },
+   {
+    "id": "at.tomtasche.reader",
+    "name": "OpenDocument Reader - view ODT",
+    "installs": "5,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": []
+   },
+   {
+    "id": "com.collabora.libreoffice",
+    "name": "Collabora Office",
+    "installs": "1,000,000+",
+    "ads": false,
+    "paid": false,
+    "internet": true,
+    "other": []
+   },
+   {
+    "id": "com.onlyoffice.documents",
+    "name": "ONLYOFFICE Documents",
+    "installs": "1,000,000+",
+    "ads": false,
+    "paid": false,
+    "internet": true,
+    "other": [
+     "camera",
+     "contacts"
+    ]
+   },
+   {
+    "id": "app.classeve.folio",
+    "name": "Folio PDF Reader",
+    "installs": "5,000+",
+    "ads": false,
+    "paid": false,
+    "internet": false,
+    "other": []
+   },
+   {
+    "id": "org.fossify.documents",
+    "name": "Fossify Documents",
+    "installs": "500+",
+    "ads": false,
+    "paid": false,
+    "internet": false,
+    "other": []
+   }
+  ],
+  "Passport photo apps": [
+   {
+    "id": "np.com.njs.autophotos",
+    "name": "Passport Photo Maker – VISA/ID",
+    "installs": "10,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   },
+   {
+    "id": "online.passportphoto.visa.id.app",
+    "name": "Passport Photo Maker & Editor",
+    "installs": "10,000,000+",
+    "ads": true,
+    "paid": false,
+    "internet": true,
+    "other": [
+     "camera",
+     "microphone",
+     "location"
+    ]
+   },
+   {
+    "id": "jp.gr.java_conf.siranet.idphoto",
+    "name": "ID Photo application",
+    "installs": "10,000,000+",
+    "ads": true,
+    "paid": false,
+    "internet": true,
+    "other": []
+   },
+   {
+    "id": "com.zmobileapps.passportphoto",
+    "name": "Passport Size Photo Editor",
+    "installs": "5,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   },
+   {
+    "id": "com.smartphoneid",
+    "name": "US Passport Photo",
+    "installs": "1,000,000+",
+    "ads": false,
+    "paid": false,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   },
+   {
+    "id": "idphoto.passportphoto.maker",
+    "name": "Passport Photo & IDPhoto Maker",
+    "installs": "1,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   },
+   {
+    "id": "com.passportphotosnap.app",
+    "name": "Passport Photo Snap",
+    "installs": "1,000+",
+    "ads": false,
+    "paid": false,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   }
+  ],
+  "Magnifier apps": [
+   {
+    "id": "com.rvappstudios.magnifyingglass",
+    "name": "Magnifying Glass + Flashlight",
+    "installs": "10,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   },
+   {
+    "id": "com.binghuo.magnifier.magnifyingglass",
+    "name": "Magnifying Glass",
+    "installs": "10,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera",
+     "microphone"
+    ]
+   },
+   {
+    "id": "mmapps.mobile.magnifier",
+    "name": "Magnifier Plus with Flashlight",
+    "installs": "10,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   },
+   {
+    "id": "com.app2u.magnifier",
+    "name": "Magnifier + Flashlight",
+    "installs": "10,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera",
+     "location"
+    ]
+   },
+   {
+    "id": "com.hantor.CozyMag",
+    "name": "Magnifier & Microscope [Cozy]",
+    "installs": "10,000,000+",
+    "ads": true,
+    "paid": false,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   },
+   {
+    "id": "de.stoehr.loviapps.wezoom",
+    "name": "weZoom Magnifying Glass",
+    "installs": "100,000+",
+    "ads": false,
+    "paid": false,
+    "internet": false,
+    "other": [
+     "camera"
+    ]
+   },
+   {
+    "id": "com.google.android.apps.accessibility.magnifier",
+    "name": "Magnifier",
+    "installs": "1+",
+    "ads": false,
+    "paid": false,
+    "internet": true,
+    "other": [
+     "camera",
+     "microphone"
+    ]
    }
   ]
  }
