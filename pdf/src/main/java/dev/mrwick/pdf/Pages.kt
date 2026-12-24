@@ -1,15 +1,17 @@
 package dev.mrwick.pdf
 
 import dev.mrwick.pdfium.Answer
+import dev.mrwick.pdfium.TextEdit
 import dev.mrwick.ui.GridDrag
 
 /**
  * One page of the new PDF: page [index] of the file [source], with [turns] quarter turns to the right. [marks] are the things
  * you put on it. [answers] are what you filled in on the whole form [source]. All its pages have the same ones, because a
- * box can show up on more than one page.
+ * box can show up on more than one page. [edits] are the changes of the text that is in the file.
  */
 data class Page(
     val id: Int, val source: Int, val index: Int, val turns: Int = 0, val marks: List<Mark> = emptyList(), val answers: List<Answer> = emptyList(),
+    val edits: List<TextEdit> = emptyList(),
 )
 
 /** The pages of the new PDF in order, the selected ones, and each state before. */

@@ -29,6 +29,7 @@ import android.widget.TextView
 import android.widget.Toast
 import dev.mrwick.files.disk
 import dev.mrwick.pdfium.Answer
+import dev.mrwick.pdfium.Changed
 import dev.mrwick.pdfium.Field
 import dev.mrwick.pdfium.canWrite
 import dev.mrwick.pdfium.choose
@@ -70,6 +71,8 @@ class EditScreen(
     private val picture: (Page, RectF, Float) -> Bitmap,
     private val fields: (Page) -> List<Field>,
     private val readText: (Page) -> PageText,
+    private val lines: (Page) -> List<Pair<String, RectF>>,
+    private val changeLine: (Page, Int, String, (Changed) -> Unit) -> Unit,
     private val fill: () -> Unit,
     private val choosePhoto: (Intent) -> Unit,
     private val chooseFolder: (Intent) -> Unit,
@@ -243,8 +246,9 @@ class EditScreen(
                 mark != null -> R.string.mark_help
                 lighting -> if (sheet.text?.words?.isEmpty() == true) R.string.highlight_scan else R.string.highlight_help
                 drawing -> R.string.draw_help
-                sheet.fields.isEmpty() -> R.string.edit_help
-                else -> R.string.form_help
+                sheet.fields.isNotEmpty() -> R.string.form_help
+                sheet.lines.isNullOrEmpty() -> R.string.edit_help
+                else -> R.string.lines_help
             }
         )
         val now = mark?.color ?: if (lighting) marker else color
@@ -288,9 +292,9 @@ class EditScreen(
         val old = pages.all
         pages.undo()
         // The step can be on another page. Show that one.
-        val (now, before) = pages.all.zip(old).run { find { (now, before) -> now.marks != before.marks } ?: find { (now, before) -> now != before } } ?: return select(-1)
+        val (now, before) = pages.all.zip(old).run { find { (now, before) -> now.marks != before.marks || now.edits != before.edits } ?: find { (now, before) -> now != before } } ?: return select(-1)
         val answer = before.answers.getOrNull(now.answers.size)
-        id = (if (now.marks != before.marks || answer == null) now else pages.all.find { it.source == now.source && it.index == answer.page } ?: now).id
+        id = (if (now.marks != before.marks || now.edits != before.edits || answer == null) now else pages.all.find { it.source == now.source && it.index == answer.page } ?: now).id
         select(-1)
     }
 
@@ -308,6 +312,12 @@ class EditScreen(
     override fun showFields() = show()
 
     override fun text(page: Page) = readText(page)
+
+    override fun lines(page: Page) = lines.invoke(page)
+
+    override fun tapLine(place: Int, x: Float, y: Float) {
+        if (selected >= 0) select(-1) else askLine(place, x, y)
+    }
 
     override fun light(boxes: List<RectF>) {
         val page = page ?: return
@@ -527,12 +537,60 @@ class EditScreen(
         val mark = page?.marks?.getOrNull(place) ?: return
         val old = mark.thing as? Words ?: return
         askText(R.string.text_title, R.string.change, old.text) { text ->
-            val new = Words(text, old.wrap)
+            val new = Words(text, old.wrap, old.font)
             // The start of the text stays where it is.
             val (x, y) = turnStep((new.width - old.width) * mark.scale / 2, (new.height - old.height) * mark.scale / 2, mark.turns)
             if (page?.marks?.getOrNull(place) == mark) change(place, mark.copy(thing = new, x = mark.x + x, y = mark.y + y).inside(size(page!!)!!))
         }
     }
+
+    /** Asks for the new text of a line that is in the file. The card stays open until the page has it. */
+    private fun askLine(place: Int, x: Float, y: Float) {
+        val page = page ?: return
+        val (old) = sheet.lines?.getOrNull(place) ?: return
+        val ask = Ask(activity, R.string.line_title, activity.getString(R.string.line_text), R.string.change) {}
+        val input = ask.input(R.string.text_hint, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
+        input.maxLines = 5
+        input.filters = arrayOf(InputFilter.LengthFilter(2000))
+        input.setText(old)
+        input.setSelection(input.length())
+        ask.text.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        ask.yes.setOnClickListener {
+            val new = input.text.toString().replace(Regex("\\s+"), " ").trim()
+            if (new == old) return@setOnClickListener ask.dismiss()
+            ask.yes.isEnabled = false // One try at a time.
+            changeLine(page, place, new) { result ->
+                ask.yes.isEnabled = true
+                if (!ask.isShowing || this.page != page) return@changeLine
+                when (result) {
+                    is Changed.Done -> {
+                        ask.dismiss()
+                        val mark = result.look?.takeIf { new.isNotEmpty() }?.let { Words.like(it, new, old) { left -> room(page, it.turns, left) } }
+                        pages.change(pages.all.map { if (it.id == id) it.copy(edits = result.edits, marks = it.marks + listOfNotNull(mark)) else it })
+                        show()
+                        if (mark != null) tell(R.string.other_font)
+                    }
+                    Changed.TooLong -> ask.text.setText(R.string.line_long)
+                    Changed.Failed -> ask.text.setText(R.string.line_failed)
+                }
+            }
+        }
+        ask.add(textButton(R.string.write_here) {
+            ask.dismiss()
+            askText(x to y)
+        })
+        ask.setCanceledOnTouchOutside(false) // One wrong tap would lose what you wrote.
+        ask.show()
+    }
+
+    /** How much space there is for a line that starts at [left], with [turns] of the letters. */
+    private fun room(page: Page, turns: Int, left: Float) = size(page)!!.let {
+        when (turns) {
+            0 -> it.width - left
+            1 -> it.height - left
+            else -> -left // The numbers along the line go down to 0.
+        }
+    } * 0.97f
 
     private fun askText(title: Int, yes: Int, text: String, done: (String) -> Unit) {
         lateinit var ask: Ask

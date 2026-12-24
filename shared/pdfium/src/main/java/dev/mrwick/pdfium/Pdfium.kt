@@ -108,6 +108,19 @@ object Pdfium {
     /** Draws picture [number] of page [index] so that it fills the ARGB_8888 [bitmap], which must not be larger. Use [shrink]. */
     external fun picture(doc: Long, index: Int, number: Int, bitmap: Bitmap): Boolean
 
+    /**
+     * The text of page [index] in pieces, as the file has it. Use [ChangedPage]. Returns null if there is none. If not:
+     * - an IntArray with 3 numbers for each letter: its Unicode, the number of its piece, and 1 if there is a gap before it,
+     * - a DoubleArray with x and y of each letter, in points from the top left corner of the page as you see it,
+     * - a DoubleArray with 13 numbers for each piece: its matrix (6), the size of the font, the number of the font, the
+     *   height above and below the line, the flags of the font, the color, and the way to draw it,
+     * - an array with the name of each font.
+     */
+    external fun pieces(doc: Long, index: Int): Array<Any>?
+
+    /** The width of each letter in the font of the piece with the same place in [pieces], for a font of size 1000. [letters] are Unicode. */
+    external fun widths(doc: Long, index: Int, pieces: IntArray, letters: IntArray): FloatArray
+
     /** Android tags pointers in the top byte, so a valid handle can be negative. Errors are small. */
     fun isError(doc: Long) = doc in -100..0
 }

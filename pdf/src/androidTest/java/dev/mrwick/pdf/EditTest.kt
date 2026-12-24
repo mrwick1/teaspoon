@@ -469,6 +469,130 @@ class EditTest {
         assertTrue(nodes("Your name, Ada").isNotEmpty())
     }
 
+    // Text that is in the file
+
+    /** Two pages. The first one has three lines and a box to fill in. Opens it in the editor. */
+    private fun openLetter() {
+        phone.runOnMainSync { screen.finish() }
+        val text = "BT /F1 16 Tf 50 500 Td (Meeting on Monday) Tj 0 -40 Td (See you there) Tj 0 -40 Td (Bring a pen) Tj ET"
+        val objects = listOf(
+            "<</Type/Catalog/Pages 2 0 R/AcroForm<</DR<</Font<</Helv 5 0 R>>>>/Fields[6 0 R]>>>>", "<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>",
+            "<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 600]/Resources<</Font<</F1 5 0 R>>>>/Contents 7 0 R/Annots[6 0 R]>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 600]>>",
+            "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
+            "<</Type/Annot/Subtype/Widget/F 4/P 3 0 R/DA(/Helv 0 Tf 0 g)/FT/Tx/T(name)/TU(Your name)/Rect[100 200 300 220]>>", "<</Length ${text.length}>> stream\n$text\nendstream",
+        )
+        val file = File(context.cacheDir, "letter.pdf")
+        file.writeText("%PDF-1.7\n" + objects.withIndex().joinToString("") { (i, it) -> "${i + 1} 0 obj $it endobj\n" } + "trailer <</Root 1 0 R>>\n")
+        open(file)
+        click(R.id.edit_first)
+        waitForLines("Meeting on Monday", "See you there", "Bring a pen")
+    }
+
+    /** The lines come from the PDF on the screen, so this also checks that it has the change. */
+    private fun waitForLines(vararg lines: String) = waitFor("lines ${lines.asList()}") { (sheet as EditView).lines?.map { it.first } == lines.asList() }
+
+    @Test
+    fun changesTextInTheFileAndSavesIt() {
+        openLetter()
+        touch(at(100f, 95f))
+        write("Meeting on Friday", "Change")
+        waitForLines("Meeting on Friday", "See you there", "Bring a pen")
+        touch(at(100f, 175f))
+        write("Bring two pens", "Change")
+        waitForLines("Meeting on Friday", "See you there", "Bring two pens")
+        touch(at(200f, 390f))
+        write("Ada", "Done")
+        assertEquals("no marks", 0, marksAfterDone().size)
+        val (text, fields) = read(save()) { (Pdfium.text(it, 0)!![0] as String) to Pdfium.fields(it, 0) }
+        assertEquals(listOf("Meeting on Friday", "See you there", "Bring two pens"), text.split('\n').map(String::trim).take(3))
+        assertEquals("Ada", fields.single().value)
+    }
+
+    @Test
+    fun undoesAChangeOfText() {
+        openLetter()
+        touch(at(100f, 95f))
+        write("Meeting on Friday", "Change")
+        waitForLines("Meeting on Friday", "See you there", "Bring a pen")
+        click(R.id.page_after)
+        click(R.id.undo_mark) // Goes back to the page of the change.
+        waitForLines("Meeting on Monday", "See you there", "Bring a pen")
+        assertEquals(View.INVISIBLE, screen.findViewById<View>(R.id.undo_mark).visibility)
+    }
+
+    /** The phone writes the line, and both the empty line and the new text are one step. */
+    @Test
+    fun writesALineWithNewLettersInAFontOfThePhone() {
+        openLetter()
+        touch(at(100f, 95f))
+        write("Встреча", "Change")
+        waitForLines("See you there", "Bring a pen")
+        val mark = marksAfterDone().single()
+        assertEquals("Встреча", (mark.thing as Words).text)
+        near("left", 50f, mark.box.left)
+        near("letters", 16f, mark.scale * Words.SIZE, 2.5f)
+        near("place", 95f, mark.y, 5f)
+        read(save()) {
+            assertEquals(5, Pdfium.find(it, 0, "Встреча")!!.size)
+            assertEquals(0, Pdfium.find(it, 0, "Monday")!!.size)
+        }
+        waitForSaved()
+        click(R.id.undo)
+        assertEquals(0, page().marks.size + page().edits.size)
+    }
+
+    private fun waitForSaved() {
+        press("Done")
+        waitForScreen()
+    }
+
+    @Test
+    fun keepsTheCardOpenForALineThatIsTooLong() {
+        openLetter()
+        touch(at(100f, 95f))
+        type("Meeting on Monday ".repeat(5))
+        press("Change")
+        waitFor("still open") { !screen.hasWindowFocus() }
+        val end = SystemClock.uptimeMillis() + 10_000
+        while (nodes("too long").isEmpty()) assertTrue("says why", SystemClock.uptimeMillis() < end)
+        press("Cancel")
+        waitForScreen()
+        assertEquals(0, page().edits.size)
+    }
+
+    @Test
+    fun writesNextToOrOnTopOfText() {
+        openLetter()
+        touch(at(100f, 95f))
+        press("Write new text here")
+        write("New")
+        near("place", 100f, marksAfterDone().single().box.left)
+    }
+
+    @Test
+    fun keepsTheChangesWhenTheActivityStartsAgain() {
+        openLetter()
+        touch(at(100f, 135f))
+        write("See you soon", "Change")
+        val monitor = Instrumentation.ActivityMonitor(PagesActivity::class.java.name, null, false)
+        phone.addMonitor(monitor)
+        phone.runOnMainSync { screen.recreate() }
+        screen = phone.waitForMonitorWithTimeout(monitor, 10_000)!!
+        phone.removeMonitor(monitor)
+        waitFor("again") { sheet.isShown }
+        waitForLines("Meeting on Monday", "See you soon", "Bring a pen")
+    }
+
+    /** Never touches the screen. */
+    @Test
+    fun aScreenReaderChangesALine() {
+        openLetter()
+        press("See you there")
+        write("See you", "Change")
+        waitForLines("Meeting on Monday", "See you", "Bring a pen")
+        assertTrue(nodes("See you").any { it.isClickable })
+    }
+
     private fun photo(draw: (Canvas, Paint) -> Unit): File {
         val picture = Bitmap.createBitmap(1200, 900, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(picture)

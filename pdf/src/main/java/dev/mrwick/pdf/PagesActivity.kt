@@ -44,8 +44,12 @@ import dev.mrwick.files.disk
 import dev.mrwick.files.nameOf
 import dev.mrwick.files.sharePdf
 import dev.mrwick.pdfium.Answer
+import dev.mrwick.pdfium.Changed
+import dev.mrwick.pdfium.ChangedPage
 import dev.mrwick.pdfium.Opened
 import dev.mrwick.pdfium.Pdfium
+import dev.mrwick.pdfium.TextEdit
+import dev.mrwick.pdfium.changeText
 import dev.mrwick.pdfium.fields
 import dev.mrwick.pdfium.fill
 import dev.mrwick.pdfium.forgetPassword
@@ -129,14 +133,14 @@ class PagesActivity : Activity() {
     private lateinit var gridScreen: View
     private lateinit var editor: EditScreen
     private val adapter = Adapter()
-    private val pictures = object : LruCache<Pair<Int, Int>, Bitmap>(12 * 1024 * 1024) {
-        override fun sizeOf(key: Pair<Int, Int>, value: Bitmap) = value.byteCount
+    private val pictures = object : LruCache<Shot, Bitmap>(12 * 1024 * 1024) {
+        override fun sizeOf(key: Shot, value: Bitmap) = value.byteCount
     }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         gridScreen = layoutInflater.inflate(R.layout.pages, null)
-        editor = EditScreen(this, pages, ::size, ::picture, ::fields, ::readText, ::fill, { startActivityForResult(it, PHOTO) }, { startActivityForResult(it, EXPORT) }, ::closeEditor)
+        editor = EditScreen(this, pages, ::size, ::picture, ::fields, ::readText, ::lines, ::changeLine, ::fill, { startActivityForResult(it, PHOTO) }, { startActivityForResult(it, EXPORT) }, ::closeEditor)
         setScreen(FrameLayout(this).apply { addView(gridScreen); addView(editor.view) })
         title.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE // Says how many pages you selected.
         grid = findViewById(R.id.grid)
@@ -382,7 +386,7 @@ class PagesActivity : Activity() {
             val page = order[place]
             cell.show(page, place, ratio(page), sources[page.source].sizes[page.index * 2], page.id in pages.selected)
             cell.alpha = if (page.id in dragged) 0.3f else 1f
-            cell.picture = pictures[page.source to page.index]
+            cell.picture = pictures[Shot(page)]
             if (cell.picture == null) draw(cell, page)
             return cell
         }
@@ -401,9 +405,9 @@ class PagesActivity : Activity() {
     private fun draw(cell: PageCell, page: Page) = Pdfium.thread.execute {
         // The cell can show another page by now, after a fast scroll.
         if (isDestroyed || cell.page?.id != page.id) return@execute
-        val key = page.source to page.index
-        val doc = sources[page.source].doc
-        val picture = pictures[key] ?: render(doc, page.index, ratio(page), 120).also { pictures.put(key, it) }
+        val key = Shot(page)
+        val (doc, index) = doc(page)
+        val picture = pictures[key] ?: render(doc, index, ratio(page), 120).also { pictures.put(key, it) }
         if (onlyPictures(page)) Pdfium.forget(doc) // A long list of photos would fill the memory.
         runOnUiThread { if (cell.page?.id == page.id) cell.picture = picture }
     }
@@ -428,14 +432,52 @@ class PagesActivity : Activity() {
         return size.takeIf { ratio(page) == it.height / it.width && it.width >= 1 && it.height >= 1 }
     }
 
+    /** What a picture of a page shows. The answers can change below it, see [fill]. */
+    private data class Shot(val source: Int, val index: Int, val edits: List<TextEdit>) {
+        constructor(page: Page) : this(page.source, page.index, page.edits)
+    }
+
+    /** Pages in a PDF of their own, with the changes of their text. The last one is the newest. Only for the thread of PDFium. */
+    private val copies = LinkedHashMap<Page, ChangedPage>()
+
+    private fun copy(page: Page): ChangedPage {
+        val key = Page(0, page.source, page.index, answers = page.answers, edits = page.edits)
+        val copy = copies.remove(key) ?: ChangedPage(sources[page.source].doc, page.index, cacheDir, page.edits)
+        copies[key] = copy
+        if (copies.size > 2) copies.remove(copies.keys.first())!!.close()
+        return copy
+    }
+
+    /** The document that shows [page] with its changes, and the place of the page in it. */
+    private fun doc(page: Page): Pair<Long, Int> {
+        if (page.edits.isNotEmpty()) try {
+            return copy(page).doc to 0
+        } catch (e: Exception) { // No space on the phone. The old text is better than nothing, and a save says that it cannot work.
+        }
+        return sources[page.source].doc to page.index
+    }
+
+    /** The lines of text that you can change. */
+    private fun lines(page: Page): List<Pair<String, RectF>> {
+        if (isDestroyed || size(page) == null || onlyPictures(page) || Pdfium.words(sources[page.source].doc, page.index) == null) return emptyList()
+        return try { copy(page).lines.map { it.text to it.box } } catch (e: Exception) { emptyList() }
+    }
+
+    /** Gives line number [place] of [lines] a new text. */
+    private fun changeLine(page: Page, place: Int, text: String, done: (Changed) -> Unit) = Pdfium.thread.execute {
+        if (isDestroyed) return@execute
+        val changed = try { copy(page).run { change(lines[place], text) } } catch (e: Exception) { Changed.Failed }
+        runOnUiThread { if (!isDestroyed) done(changed) }
+    }
+
     private fun picture(page: Page, part: RectF, scale: Float): Bitmap {
         val picture = Bitmap.createBitmap(ceil(part.width() * scale).toInt(), ceil(part.height() * scale).toInt(), Bitmap.Config.ARGB_8888)
         picture.eraseColor(Color.WHITE)
         val size = size(page)
         if (isDestroyed || size == null) return picture
-        val doc = sources[page.source].doc
+        val (doc, index) = doc(page)
         Pdfium.render(
-            doc, page.index, picture, (-part.left * scale).roundToInt(), (-part.top * scale).roundToInt(), (size.width * scale).roundToInt(), (size.height * scale).roundToInt()
+            doc, index, picture, (-part.left * scale).roundToInt(), (-part.top * scale).roundToInt(), (size.width * scale).roundToInt(), (size.height * scale).roundToInt()
         )
         if (onlyPictures(page)) Pdfium.forget(doc)
         return picture
@@ -446,13 +488,13 @@ class PagesActivity : Activity() {
     private fun readText(page: Page): PageText {
         val size = size(page)
         if (isDestroyed || size == null || page.source in images) return PageText(emptyList(), emptyList())
-        val doc = sources[page.source].doc
+        val (doc, index) = doc(page)
         fun boxes(numbers: FloatArray) = List(numbers.size / 4) { i ->
             RectF(numbers[i * 4] * size.width, numbers[i * 4 + 1] * size.height, numbers[i * 4 + 2] * size.width, numbers[i * 4 + 3] * size.height)
         }
         fun seen(box: RectF) = box.intersects(0f, 0f, size.width, size.height) // Some files have text next to the page.
-        val words = Pdfium.words(doc, page.index)?.let(::boxes).orEmpty().filter(::seen)
-        val lines = Pdfium.text(doc, page.index)?.let { (text, numbers) -> (text as String).split('\n').map(String::trim).zip(boxes(numbers as FloatArray)) }
+        val words = Pdfium.words(doc, index)?.let(::boxes).orEmpty().filter(::seen)
+        val lines = Pdfium.text(doc, index)?.let { (text, numbers) -> (text as String).split('\n').map(String::trim).zip(boxes(numbers as FloatArray)) }
         return PageText(words, lines.orEmpty().filter { seen(it.second) })
     }
 
@@ -464,7 +506,7 @@ class PagesActivity : Activity() {
             Pdfium.thread.execute {
                 if (isDestroyed) return@execute
                 Pdfium.fill(sources[page.source].doc, page.answers)
-                pictures.snapshot().keys.filter { it.first == page.source }.forEach(pictures::remove)
+                pictures.snapshot().keys.filter { it.source == page.source }.forEach(pictures::remove)
                 runOnUiThread { adapter.notifyDataSetChanged() }
             }
         }
@@ -620,11 +662,14 @@ class PagesActivity : Activity() {
         // Not straight into the new file: you can choose a file to replace, and it can be one that we still read.
         val part = File.createTempFile("save", ".pdf", cacheDir)
         val over = File.createTempFile("marks", ".pdf", cacheDir)
+        val edits = list.filter { it.edits.isNotEmpty() }.groupBy { it.source }
         val marked = list.filter { page -> page.marks.any { it.thing !is Highlight } }
         Pdfium.thread.execute {
             var picture: Bitmap? = null
             var marks = 0L
+            val changed = ArrayList<Pair<Long, File>>()
             val written = try {
+                for ((source, pages) in edits) changed += withChanges(docs[source], pages).also { docs[source] = it.first }
                 if (marked.isNotEmpty()) {
                     drawMarks(marked, over)
                     marks = Pdfium.open(ParcelFileDescriptor.open(over, MODE_READ_ONLY).detachFd())
@@ -641,6 +686,10 @@ class PagesActivity : Activity() {
                 false
             }
             if (marks != 0L) Pdfium.close(marks)
+            for ((doc, file) in changed) {
+                Pdfium.close(doc)
+                file.delete()
+            }
             over.delete()
             // A file that you know has the size that you know. PDFium can make it a little bigger.
             val alone = sources.singleOrNull()?.takeIf { base == 0 && 0 !in images }
@@ -657,6 +706,26 @@ class PagesActivity : Activity() {
                 }
                 disk.execute { finishSave(list, ready, to, picture, unlocked, password, note) }
             }
+        }
+    }
+
+    /** A copy of [doc] with the text changes of [pages], and its file. */
+    private fun withChanges(doc: Long, pages: List<Page>): Pair<Long, File> {
+        val whole = File.createTempFile("whole", ".pdf", cacheDir)
+        val new = File.createTempFile("changed", ".pdf", cacheDir)
+        try {
+            ParcelFileDescriptor.open(whole, MODE_CREATE or MODE_TRUNCATE or MODE_READ_WRITE).use { check(Pdfium.saveUnlocked(doc, it.fd)) }
+            changeText(whole, new, pages.associate { it.index to it.edits })
+            val open = Pdfium.open(ParcelFileDescriptor.open(new, MODE_READ_ONLY).detachFd())
+            check(!Pdfium.isError(open))
+            // The form knows what you filled in only if you fill it in again.
+            Pdfium.fill(open, pages[0].answers)
+            return open to new
+        } catch (e: Exception) {
+            new.delete()
+            throw e
+        } finally {
+            whole.delete()
         }
     }
 
@@ -798,7 +867,10 @@ class PagesActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        Pdfium.thread.execute { sources.forEach { Pdfium.close(it.doc) } }
+        Pdfium.thread.execute {
+            copies.values.forEach { it.close() }
+            sources.forEach { Pdfium.close(it.doc) }
+        }
         val own = if (isFinishing) sources.map { it.uri } else emptyList()
         disk.execute {
             sources.forEach { it.file.close() }

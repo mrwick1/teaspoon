@@ -46,6 +46,12 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         fun text(page: Page): PageText
         fun light(boxes: List<RectF>)
 
+        /** The lines of text in the file that you can change. Runs on [Pdfium.thread]. */
+        fun lines(page: Page): List<Pair<String, RectF>>
+
+        /** A tap on one of the [lines]. */
+        fun tapLine(place: Int, x: Float, y: Float)
+
         /** You drew a line. [points] hold an x and a y for each point. */
         fun draw(points: FloatArray)
         fun tapField(field: Field)
@@ -89,6 +95,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         set(new) {
             field = new
             showBoxes()
+            showLines()
         }
     private val trail = ArrayList<Float>() // The line that you draw now, in points on the page.
     private val trailPath = Path()
@@ -98,6 +105,10 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         private set
     private var light: Mark? = null // The highlight during a drag.
     private val lineViews = ArrayList<LineView>()
+
+    /** The lines that you can change. Null until we know them. */
+    var lines: List<Pair<String, RectF>>? = null
+        private set
 
     private fun loadText() {
         showText(null)
@@ -115,10 +126,18 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
     private fun showText(new: PageText?) {
         text = new
         light = null
+        showLines()
+        showBoxes()
+        place()
+    }
+
+    /** While you highlight, a screen reader finds the lines to highlight. If you do not draw, it finds the ones to change. */
+    private fun showLines() {
         lineViews.forEach(::removeView)
         lineViews.clear()
-        new?.lines?.forEach { (words, box) -> lineViews += LineView(words, box).also(::addView) }
-        showBoxes()
+        val new = if (marker != 0) text?.lines else if (pen == null) lines else null
+        // Each view takes memory, and a page can have thousands of lines.
+        if (context.getSystemService(AccessibilityManager::class.java).isEnabled) new?.forEachIndexed { i, (words, box) -> lineViews += LineView(words, box, i).also(::addView) }
         place()
     }
 
@@ -160,6 +179,11 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         }
         while (markViews.size < new.marks.size) MarkView(markViews.size).also { markViews += it; addView(it) }
         while (markViews.size > new.marks.size) removeView(markViews.removeAt(markViews.size - 1))
+        if (old?.id != new.id || old.edits != new.edits) {
+            lines = null
+            linesOf = null
+            showLines()
+        }
         if (old?.id != new.id) {
             showFields(emptyList())
             if (marker != 0) loadText()
@@ -173,7 +197,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
             }
         }
         place()
-        if ((whole == null || old?.answers != new.answers) && width > 0) load()
+        if ((whole == null || old?.answers != new.answers || old.edits != new.edits) && width > 0) load()
     }
 
     private fun showFields(new: List<Field>) {
@@ -295,8 +319,20 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
                 showFields(new)
                 listener.showFields()
             }
+            if (linesOf?.id != page.id || linesOf?.edits != page.edits) {
+                val found = listener.lines(page)
+                post {
+                    if (this.page?.id != page.id || this.page?.edits != page.edits) return@post
+                    linesOf = page
+                    lines = found
+                    showLines()
+                    listener.showFields()
+                }
+            }
         }
     }
+
+    @Volatile private var linesOf: Page? = null // The page of [lines].
 
     /** Skips the work if it is [stale] when its turn comes. */
     private fun load(part: RectF, scale: Float, stale: () -> Boolean, done: (Bitmap, RectF) -> Unit) {
@@ -472,7 +508,9 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
                     drag == Drag.LIGHT -> lit(event.x, event.y)?.let(listener::light)
                     else -> {
                         val field = findField(event.x, event.y)
-                        if (field != null) listener.tapField(field) else pagePoint(event.x, event.y).let { (x, y) -> listener.tapPage(x, y) }
+                        val (x, y) = pagePoint(event.x, event.y)
+                        val line = if (marker != 0 || pen != null) -1 else lines?.indexOfFirst { it.second.contains(x, y) } ?: -1
+                        if (field != null) listener.tapField(field) else if (line >= 0) listener.tapLine(line, x, y) else listener.tapPage(x, y)
                     }
                 }
                 sharpen()
@@ -638,8 +676,8 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         }
     }
 
-    /** Draws nothing. Not everyone can drag over text, so a screen reader can highlight a line with a double tap. */
-    private inner class LineView(words: String, val box: RectF) : View(context) {
+    /** Draws nothing. Not everyone can drag over text, so a screen reader can highlight or change a line with a double tap. */
+    private inner class LineView(words: String, val box: RectF, private val place: Int) : View(context) {
         init {
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
             contentDescription = words
@@ -648,11 +686,15 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
             super.onInitializeAccessibilityNodeInfo(info)
             info.isClickable = true
-            info.addAction(AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, resources.getString(R.string.highlight)))
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, resources.getString(if (marker != 0) R.string.highlight else R.string.change)))
         }
 
         override fun performAccessibilityAction(action: Int, extras: Bundle?): Boolean {
             if (action != AccessibilityNodeInfo.ACTION_CLICK) return super.performAccessibilityAction(action, extras)
+            if (marker == 0) {
+                listener.tapLine(place, box.left, box.bottom)
+                return true
+            }
             listener.light(listOf(box))
             @Suppress("DEPRECATION") // No text on the screen changes, so a live region has nothing to say.
             announceForAccessibility(resources.getString(R.string.highlighted))

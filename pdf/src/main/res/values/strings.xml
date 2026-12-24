@@ -79,6 +79,7 @@
     <string name="page_before">Page before</string>
     <string name="page_after">Page after</string>
     <string name="edit_help">Tap the page where you want to write.</string>
+    <string name="lines_help">Tap text to change it, or tap an empty place to write.</string>
     <string name="form_help">Tap a box to fill it in, or tap the page to write.</string>
     <string name="fill_title">Fill in this box</string>
     <string name="choose_title">Choose for this box</string>
@@ -93,6 +94,12 @@
     <string name="text">Text</string>
     <string name="sign">Sign</string>
     <string name="text_title">Write on the page</string>
+    <string name="line_title">Change this text</string>
+    <string name="line_text">Only this line changes. The lines below it stay where they are.</string>
+    <string name="line_long">This is too long for the line. Make it shorter.</string>
+    <string name="line_failed">This line can\'t change without a change to the rest of the page. You can write new text next to it.</string>
+    <string name="other_font">The PDF doesn\'t have all of these letters, so this line has a font of your phone.</string>
+    <string name="write_here">Write new text here</string>
     <string name="text_hint">Your text</string>
     <string name="put">Add</string>
     <string name="highlight">Highlight</string>

@@ -90,8 +90,9 @@ internal class PdfFile(file: File) {
     /**
      * Writes the file to [out]. [change] gets the number of each object, and returns what writes the new content,
      * or null to keep the old object. [encrypt] is what is in one more object, which says how the file is locked.
+     * [more] are other new objects, and the first one has the number [next].
      */
-    fun copy(out: OutputStream, encrypt: String? = null, change: (Int) -> ((Writer) -> Unit)?) {
+    fun copy(out: OutputStream, encrypt: String? = null, more: List<(Writer) -> Unit> = emptyList(), change: (Int) -> ((Writer) -> Unit)?) {
         val moved = HashMap<Int, Long>()
         val writer = Writer(out)
         fun keep(from: Int, to: Int) = writer.put(data.duplicate().apply { position(from); limit(to) })
@@ -113,8 +114,15 @@ internal class PdfFile(file: File) {
             rows.append(moved[number]?.let { place(it) + row.substring(10) } ?: row)
         }
         var trailer = text(rest, data.limit())
+        more.forEachIndexed { i, write ->
+            rows.append("${next + i} 1\r\n${place(writer.written)} 00000 n\r\n")
+            writer.put("${next + i} 0 obj\r\n")
+            write(writer)
+            writer.put("\r\nendobj\r\n")
+        }
+        if (more.isNotEmpty()) trailer = size.replaceFirst(trailer, "/Size ${next + more.size}")
         if (encrypt != null) {
-            val number = size.find(trailer)!!.groupValues[1].toInt()
+            val number = next + more.size
             rows.append("$number 1\r\n${place(writer.written)} 00000 n\r\n")
             writer.put("$number 0 obj\r\n$encrypt\r\nendobj\r\n")
             // A locked file must have an ID.
@@ -126,10 +134,41 @@ internal class PdfFile(file: File) {
         writer.put(trailer.replaceAfterLast("startxref", "\r\n$start\r\n%%EOF\r\n"))
     }
 
+    private val trailer = text(rows { _, _ -> }, data.limit())
+
+    /** The number of the first new object. */
+    val next = size.find(trailer)!!.groupValues[1].toInt()
+
+    /** The numbers of the pages, in their order. */
+    fun pages(): List<Int> {
+        val pages = ArrayList<Int>()
+        val seen = HashSet<Int>()
+        fun walk(number: Int) {
+            val entries = dictionary(number).entries ?: return
+            val kids = entries["Kids"]
+            if (kids == null) pages += number else if (seen.add(number)) references(kids).forEach(::walk)
+        }
+        val root = dictionary(references(Regex("/Root\\s+\\d+ \\d+ R").find(trailer)!!.value).single()).entries!!
+        walk(references(root.getValue("Pages")).single())
+        return pages
+    }
+
+    /** The numbers of the objects with what is on the page [number], in their order. */
+    fun contents(number: Int): List<Int> {
+        val value = dictionary(number).entries!!["Contents"] ?: return emptyList()
+        val found = references(value)
+        // One object can hold the list.
+        val only = found.singleOrNull() ?: return found
+        return if (dictionary(only).entries == null) references(text(only)) else found
+    }
+
+    private fun references(value: String) = reference.findAll(value).map { it.groupValues[1].toInt() }.filter { it in places }.toList()
+
     private fun place(at: Long) = at.toString().padStart(10, '0')
 
     private companion object {
         val size = Regex("/Size +(\\d+)")
+        val reference = Regex("(\\d+)\\s+\\d+\\s+R")
     }
 }
 
