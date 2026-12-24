@@ -23,6 +23,8 @@ The apps share these parts:
 - [shared/photos](shared/photos): the code that reads a photo, cleans it up and turns photos into a PDF.
 - [shared/pdfium](shared/pdfium): the PDF engine, and the code that opens a PDF with it. It is most of the download size, so only an app that needs it uses it.
 
+The website is https://teaspoon.mrwick.dev. Its files are in [site](site).
+
 We build this in the open. [Decisions](docs/decisions.md) says what we chose and why. [Log](docs/log.md) says what we built and measured.
 
 ## Build

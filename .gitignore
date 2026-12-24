@@ -4,3 +4,4 @@ build/
 local.properties
 /shared/pdfium/prebuilt/
 THREAD.md
+/site/out/
