@@ -37,7 +37,7 @@ class Draft private constructor(private val folder: File) {
         private set
 
     /** The camera app writes here. */
-    val camera = File(folder, "camera.jpg")
+    val camera = File(folder.parentFile, "camera.jpg") // The same as Context.cameraPhoto.
 
     init {
         folder.mkdirs()

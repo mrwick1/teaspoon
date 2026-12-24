@@ -1,0 +1,14 @@
+<!-- One thing to choose in a list: its name, and a short detail below it. A tap is the answer. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?android:attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:minHeight="56dp"
+    android:orientation="vertical"
+    android:paddingVertical="8dp">
+
+    <TextView android:id="@+id/name" style="@style/Body" android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+    <TextView android:id="@+id/detail" style="@style/Quiet" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" />
+</LinearLayout>

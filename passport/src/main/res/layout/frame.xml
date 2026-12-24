@@ -1,0 +1,50 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <LinearLayout style="@style/Bar" android:gravity="center_vertical" android:paddingHorizontal="4dp">
+        <include layout="@layout/bar_title" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@id/parts"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <dev.mrwick.passport.FrameView android:id="@+id/frame" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:contentDescription="@string/photo_in_frame" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/surface"
+            android:elevation="3dp"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <!-- What to do, what may be wrong, and then what happened. With large text it scrolls, so the photo keeps its space. -->
+            <ScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_weight="0">
+                <TextView android:id="@+id/message" style="@style/Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" android:gravity="center" android:paddingHorizontal="12dp" android:paddingBottom="4dp" />
+            </ScrollView>
+
+            <LinearLayout android:id="@+id/moves" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center">
+                <ImageButton android:id="@+id/left" style="@style/BarButton" android:contentDescription="@string/move_left" android:src="@drawable/left" />
+                <ImageButton android:id="@+id/right" style="@style/BarButton" android:contentDescription="@string/move_right" android:src="@drawable/right" />
+                <ImageButton android:id="@+id/up" style="@style/BarButton" android:contentDescription="@string/move_up" android:src="@drawable/up" />
+                <ImageButton android:id="@+id/down" style="@style/BarButton" android:contentDescription="@string/move_down" android:src="@drawable/down" />
+                <ImageButton android:id="@+id/farther" style="@style/BarButton" android:contentDescription="@string/farther" android:src="@drawable/minus" />
+                <ImageButton android:id="@+id/closer" style="@style/BarButton" android:contentDescription="@string/closer" android:src="@drawable/plus" />
+            </LinearLayout>
+
+            <!-- After you save, Share takes the place of the arrows, and Save becomes Done. -->
+            <Button android:id="@+id/share" style="@style/QuietButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/share" android:visibility="gone" />
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:baselineAligned="false">
+                <Button android:id="@+id/sheet" style="@style/QuietButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="12dp" android:layout_weight="1" android:text="@string/sheet" />
+                <Button android:id="@+id/save" style="@style/MainButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

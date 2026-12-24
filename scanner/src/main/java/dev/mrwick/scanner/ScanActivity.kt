@@ -1,8 +1,6 @@
 package dev.mrwick.scanner
 
 import android.app.Activity
-import android.content.ActivityNotFoundException
-import android.content.ClipData
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -11,7 +9,6 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
-import android.provider.MediaStore
 import android.util.LruCache
 import android.view.View
 import android.view.ViewGroup
@@ -28,6 +25,8 @@ import dev.mrwick.files.deliver
 import dev.mrwick.files.disk
 import dev.mrwick.files.nameOf
 import dev.mrwick.files.sharePdf
+import dev.mrwick.files.sharedFile
+import dev.mrwick.files.takePhoto
 import dev.mrwick.photos.imagesToPdf
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.GridDrag
@@ -205,15 +204,7 @@ class ScanActivity : Activity() {
     // Add photos
 
     private fun takePhoto() {
-        draft.camera.delete()
-        val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, FilesProvider.CAMERA)
-            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        intent.clipData = ClipData.newRawUri(null, FilesProvider.CAMERA)
-        try {
-            startActivityForResult(intent, CAMERA)
-        } catch (e: ActivityNotFoundException) {
-            tell(getString(R.string.no_camera))
-        }
+        if (!takePhoto(CAMERA)) tell(getString(R.string.no_camera))
     }
 
     private fun choosePhotos() = startActivityForResult(
@@ -329,7 +320,7 @@ class ScanActivity : Activity() {
                 if (isDestroyed) return@runOnUiThread
                 refresh()
                 if (picture == null) tell(getString(R.string.cannot_save))
-                else if (!sharePdf(FilesProvider.shared(name))) tell(getString(Ui.string.cannot_share))
+                else if (!sharePdf(sharedFile(name))) tell(getString(Ui.string.cannot_share))
             }
         }
     }

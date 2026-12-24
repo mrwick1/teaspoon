@@ -1,0 +1,95 @@
+<resources>
+    <string name="app_name">Teaspoon Passport Photo</string>
+    <string name="short_name">Passport</string>
+    <string name="new_photo">New photo</string>
+    <string name="empty">Make a passport photo in the right size. The app cuts and resizes your photo, and never changes your face. The photos you save show up here.</string>
+    <string name="saved_heading">Saved</string>
+    <string name="clear_title">Clear this list?</string>
+    <string name="clear_text">This empties the list. It does not delete the photos that you saved.</string>
+    <string name="cannot_open">No app can open this photo, or it was moved or deleted.</string>
+
+    <string name="size_title">What is the photo for?</string>
+    <string name="india">India passport</string>
+    <string name="us">US passport or visa</string>
+    <string name="uk">UK passport</string>
+    <string name="uk_about">How to send your photo</string>
+    <string name="other_countries">Other countries</string>
+    <string name="bank_exam">Bank exam (IBPS)</string>
+    <string name="own">Your own size</string>
+    <string name="own_about">In mm or pixels</string>
+    <string name="mm">%1$d × %2$d mm</string>
+    <string name="two_inches">2 × 2 inches</string>
+    <string name="pixels">%1$d × %2$d pixels</string>
+
+    <string name="us_warning">The US says that you must not change a photo with an app. This app only cuts and resizes it, but they can still refuse it. To renew online, send the whole photo. Their website cuts it for you.</string>
+    <string name="other_countries_warning">Many countries want this size, but not all of them. Read the rules of your country first.</string>
+    <string name="uk_title">Do not cut a photo for the UK</string>
+    <string name="uk_text">The UK refuses photos that you cut or changed. If you apply online, send the whole photo from your camera. If you apply on paper, use a photo booth or a photo shop.</string>
+    <string name="uk_rules">Read the rules</string>
+    <string name="no_browser">No app can open the rules.</string>
+
+    <string name="own_title">Which size do you need?</string>
+    <string name="own_text">From 10 to 150 mm, or from 50 to 3000 pixels.</string>
+    <string name="own_width">Width</string>
+    <string name="own_height">Height</string>
+    <string name="own_kb">Most KB, if there is a limit</string>
+    <string name="own_mm_unit">mm</string>
+    <string name="own_pixels_unit">pixels</string>
+    <string name="own_use">Use this size</string>
+    <string name="own_mm">%1$d × %2$d mm</string>
+    <string name="own_pixels">%1$d × %2$d pixels</string>
+
+    <string name="photo_title">Now the photo</string>
+    <string name="tips">Stand in front of a plain white wall, in even light. Look straight at the camera, with your mouth closed. Let somebody take the photo from 1.5 metres away.</string>
+    <string name="take">Take a photo</string>
+    <string name="choose">Choose a photo</string>
+    <string name="no_camera">There is no camera app on this phone.</string>
+    <string name="no_photo">Can\'t open this photo. It may be damaged, or the phone is full.</string>
+
+    <string name="line_hair">Top of hair</string>
+    <string name="line_chin">Chin</string>
+    <string name="photo_in_frame">Your photo in the frame</string>
+    <string name="opening">Looking for the head…</string>
+    <string name="check">Check the chin and the top of the hair. Move or zoom the photo if you need to.</string>
+    <string name="no_face">Move and zoom the photo until the chin and the top of the hair are on the lines.</string>
+    <string name="head_good">The head looks right.</string>
+    <string name="head_big">The head looks too big. Zoom out.</string>
+    <string name="head_small">The head looks too small. Zoom in.</string>
+    <string name="head_low">The head looks too low. Move the photo up.</string>
+    <string name="head_high">The head looks too high. Move the photo down.</string>
+    <string name="head_left">The head is too far to the left. Move the photo to the right.</string>
+    <string name="head_right">The head is too far to the right. Move the photo to the left.</string>
+    <string name="no_room">There is too little room around the head. Take the photo again from farther away.</string>
+    <string name="blurry">The head is far away, so the photo may look blurry. Go closer.</string>
+    <string name="wall_dark">The wall looks dark. Use a white wall and more light.</string>
+    <string name="wall_uneven">The wall does not look plain. Use a plain wall, without shadows.</string>
+    <string name="wall_colored">The wall looks colored. Most offices want white.</string>
+
+    <string name="move_left">Move the photo left</string>
+    <string name="move_right">Move the photo right</string>
+    <string name="move_up">Move the photo up</string>
+    <string name="move_down">Move the photo down</string>
+    <string name="closer">Zoom in</string>
+    <string name="farther">Zoom out</string>
+
+    <string name="save">Save photo</string>
+    <string name="saving">Saving…</string>
+    <string name="sheet">Print sheet</string>
+    <string name="file_name">%1$s %2$s</string>
+    <string name="sheet_name">%1$s, sheet %2$s, %3$s</string>
+    <string name="saved_photo">Saved the photo (%1$s). %2$s</string>
+    <string name="saved_sheet">Saved the sheet (%1$s). Print it at 100 %%, not fitted to the page. %2$s</string>
+    <string name="saved_in">Look in %1$s.</string>
+    <string name="saved_in_folder">Look in the folder that you chose.</string>
+    <string name="paper_title">Which paper?</string>
+    <string name="paper_text">You get a picture with copies of the photo. A print shop can print it.</string>
+    <string name="paper_photo">4 × 6 inches</string>
+    <string name="paper_a4">A4</string>
+    <plurals name="paper_copies"><item quantity="one">%1$d photo</item><item quantity="other">%1$d photos</item></plurals>
+    <string name="paper_small">This photo is too big for these papers.</string>
+    <string name="folder_title">Where do you want your photos?</string>
+    <string name="folder_text">Choose a folder. The app saves all passport photos there from now on.</string>
+    <string name="folder_choose">Choose folder</string>
+    <string name="too_big">Can\'t make the photo that small. Allow more KB, or choose fewer pixels.</string>
+    <string name="cannot_save">Can\'t save the photo. The phone may be out of space.</string>
+</resources>
