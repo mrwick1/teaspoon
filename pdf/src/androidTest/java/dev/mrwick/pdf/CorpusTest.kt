@@ -47,6 +47,8 @@ class CorpusTest {
         var slowest = 0L
         var failed = 0
         var blank = 0
+        var photos = 0
+        var photoTime = 0L
         for (page in 0 until min(pages, 5)) {
             val ratio = (sizes[page * 2 + 1] / sizes[page * 2]).let { if (it.isFinite() && it > 0) it else 1.4f }
             val height = min(1080.0 * ratio, 7400.0).roundToInt().coerceAtLeast(1)
@@ -54,12 +56,13 @@ class CorpusTest {
             slowest = maxOf(slowest, measureTimeMillis { if (!Pdfium.render(doc, page, bitmap, 0, 0, 1080, height)) failed++ })
             val pixels = IntArray(1080 * height).also { bitmap.getPixels(it, 0, 1080, 0, 0, 1080, height) }
             if (pixels.all { it == pixels[0] }) blank++
+            photoTime = maxOf(photoTime, measureTimeMillis { photos += photos(Pdfium.pictureBoxes(doc, page), bitmap).size })
             bitmap.recycle()
         }
         val find = measureTimeMillis { for (page in 0 until min(pages, 5)) Pdfium.find(doc, page, "the") }
         val text = measureTimeMillis { for (page in 0 until min(pages, 5)) paragraphs(Pdfium.text(doc, page)) }
         val saved = ParcelFileDescriptor.open(out, MODE_CREATE or MODE_TRUNCATE or MODE_READ_WRITE).use { Pdfium.saveUnlocked(doc, it.fd) }
         Pdfium.close(doc)
-        return "ok pages=$pages open=$open draw=$slowest find=$find text=$text failed=$failed blank=$blank saved=$saved"
+        return "ok pages=$pages open=$open draw=$slowest find=$find text=$text photos=$photos photoTime=$photoTime failed=$failed blank=$blank saved=$saved"
     }
 }
