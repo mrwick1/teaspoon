@@ -1,0 +1,55 @@
+title: Teaspoon PDF: a free PDF reader for Android without ads
+description: Read, fill in, sign, scan and combine PDFs on Android. No ads, no account and no internet permission. About 3.6 MB.
+app: pdf
+images: pdf pdf-sign
+alt: A travel guide open in Teaspoon PDF. | A form in Teaspoon PDF, filled in and signed.
+
+# Read, fill in and sign a PDF
+
+Teaspoon PDF is a free PDF reader for Android phones. It has no ads, no account and no internet permission. You can also fill in a form, sign it, scan paper, and combine or shrink PDF files.
+
+| | |
+|---|---|
+| Price | Free. No in-app payments. |
+| Ads and tracking | None |
+| Internet permission | None. The app can't send your files anywhere. |
+| Other permissions | None |
+| Download | About 3.6 MB |
+| Runs on | Android 8 and newer |
+| Code | [Public, GPL 3](https://github.com/mrwick1/teaspoon/tree/main/pdf) |
+| Where to get it | Coming to Google Play |
+
+## What it does
+
+- Opens a PDF on the page where you stopped, and shows your last 20 files.
+- Finds a word in the text. It has dark pages for the night.
+- Fills in the boxes of a form, or writes anywhere on a page.
+- Signs with a finger or with a photo of your signature.
+- Highlights text and draws on a page.
+- Scans paper: you take a photo, and the app finds the corners.
+- Starts a new PDF with a blank page.
+- Combines PDFs and photos. It moves, turns and deletes pages.
+- Makes a big PDF smaller. It locks a PDF with a password, or takes off a password that you know.
+
+## What it can't do
+
+- It can't change text that is already in a PDF.
+- It can't find words in a scan, because a scan is a picture.
+- The signature is a picture, not a digital certificate.
+- It does not turn a PDF into a Word file.
+
+## Questions
+
+### Can I sign a PDF on my phone without an account?
+
+Yes. Open the PDF, tap the pen, and draw your signature. The app saves a new PDF and adds no watermark.
+
+### Do my files leave my phone?
+
+Not through this app. It has no internet permission, so Android does not let it go online. A file leaves your phone only when you share it.
+
+### Does it work on an old phone?
+
+It needs Android 8 from 2017 or newer. We test it on an emulated phone with 1 GB of memory, where the reader starts in about 0.6 seconds.
+
+[Compare it with 12 other PDF apps](/compare-pdf-readers)
