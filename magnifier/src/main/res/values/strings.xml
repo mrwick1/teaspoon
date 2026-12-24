@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">Teaspoon Magnifier</string>
+    <string name="short_name">Magnifier</string>
+    <string name="heading">Magnifier</string>
+    <string name="why">Point your phone at small print and read it in large letters. The app needs the camera for this. It never saves a picture.</string>
+    <string name="use_camera">Use the camera</string>
+    <string name="open_settings">Open settings</string>
+    <string name="refused">The camera is off for this app. In the settings, open Permissions and allow the camera.</string>
+    <string name="try_again">Try again</string>
+    <string name="cannot_start">Can\'t use the camera now. Another app may use it.</string>
+
+    <string name="camera">Camera picture</string>
+    <string name="focus">focus</string>
+    <string name="frozen">Frozen picture</string>
+    <string name="move_left">Look more to the left</string>
+    <string name="move_right">Look more to the right</string>
+    <string name="move_up">Look higher</string>
+    <string name="move_down">Look lower</string>
+
+    <string name="zoom">Zoom</string>
+    <string name="zoom_times">%s times</string>
+    <string name="closer">Zoom in</string>
+    <string name="farther">Zoom out</string>
+
+    <string name="sample">Aa</string>
+    <string name="color_normal">Normal colors</string>
+    <string name="color_black_on_white">Black on white</string>
+    <string name="color_white_on_black">White on black</string>
+    <string name="color_yellow_on_black">Yellow on black</string>
+
+    <string name="light">Light</string>
+    <string name="freeze">Freeze</string>
+    <string name="freezing">Hold still…</string>
+    <string name="unfreeze">Unfreeze</string>
+    <string name="cannot_freeze">Can\'t freeze the picture. Try again.</string>
+</resources>

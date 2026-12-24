@@ -9,8 +9,9 @@ Teaspoon Apps makes these Android apps:
 - Teaspoon Scanner
 - Teaspoon Photo Size
 - Teaspoon Passport Photo
+- Teaspoon Magnifier
 
-This policy covers all five.
+This policy covers all six.
 
 ## The short answer
 
@@ -25,6 +26,7 @@ An app reads only a file that you choose, or that you send to it from another ap
 - PDF and PDF Tools read PDFs. PDF Tools also reads photos.
 - Photo Size reads the photos that you choose.
 - Scanner and Passport Photo read photos that you take with the camera app of the phone, and photos that you choose.
+- Magnifier reads no files. It shows what the camera sees.
 
 ## What the apps keep on the phone
 
@@ -37,7 +39,7 @@ An app keeps this in its own private storage. No other app can read it. We canno
 - **Your signatures.** Only PDF Tools keeps them.
 - **A scan that is not finished.** Only Scanner keeps it. This holds your photos and the page edges that you set.
 - **The photo that you work on.** Only Passport Photo keeps it. It deletes the photo when you leave the screen. The app looks for the head on the phone itself. It does not know who the person is, and it keeps nothing about the face.
-- **Your choices**, such as tiles or a list. Passport Photo also keeps the last size that you typed. Photo Size and Passport Photo on Android 9 and older also keep the folder that you chose for new photos.
+- **Your choices**, such as tiles or a list. Passport Photo also keeps the last size that you typed. Photo Size and Passport Photo on Android 9 and older also keep the folder that you chose for new photos. Magnifier keeps the last zoom and colors, and that you refused the camera.
 
 An app also makes short-lived copies of your files while it works. It deletes each copy when the work ends. The share copy of Scanner and the small photos of Photo Size stay until the next time that you share or choose photos. Android can empty this storage at any time.
 
@@ -70,7 +72,11 @@ Those other apps have their own privacy policies. We do not see what they do wit
 
 ## The camera
 
-Scanner and Passport Photo have no camera permission. They ask the camera app of your phone to take a photo, and the camera app gives the photo back. No other Teaspoon app uses the camera.
+Scanner and Passport Photo have no camera permission. They ask the camera app of your phone to take a photo, and the camera app gives the photo back. 
+
+Magnifier has the camera permission, because it shows a live picture. Android asks you first. The app uses the camera only while it is open on the screen. When you press Freeze, it takes one photo and keeps it only in memory. It never writes a picture to the phone, and it never records sound or video. The photo goes away when you press Unfreeze or close the app.
+
+The other Teaspoon apps do not use the camera.
 
 ## Security
 

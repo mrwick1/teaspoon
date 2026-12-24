@@ -1,0 +1,6 @@
+<resources>
+    <item name="look_left" type="id" />
+    <item name="look_right" type="id" />
+    <item name="look_up" type="id" />
+    <item name="look_down" type="id" />
+</resources>
