@@ -39,6 +39,7 @@ class ScanToPagesTest {
     fun clear() {
         Recents(context).clear()
         phone.runOnMainSync { draft.clear() }
+        draft.camera.delete()
         scans.deleteRecursively()
     }
 
