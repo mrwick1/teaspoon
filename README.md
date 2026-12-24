@@ -11,12 +11,16 @@ Small Android apps. Each one does one job.
 
 | App | Job | State |
 |---|---|---|
-| [Teaspoon PDF](pdf) | Read a PDF, scan a paper, fill in a form, write, sign, draw or highlight on a page, combine PDFs and photos, move, turn or delete pages, make a PDF smaller, and lock or unlock it | In progress |
-| [Teaspoon Scanner](scanner) | Take photos of papers and make one PDF | In progress |
-| [Teaspoon Photo Size](photo) | Make photos smaller than a size that you choose | In progress |
-| [Teaspoon Passport Photo](passport) | Cut a photo to the size for a passport, a visa or an exam, and make a sheet to print | In progress |
-| [Teaspoon Magnifier](magnifier) | Read small print in large letters and strong colors, with the camera | In progress |
-| [Teaspoon Documents](documents) | Read a Word file (.docx) in large text, and change its text | In progress |
+| [Teaspoon PDF](pdf) ([page](https://teaspoon.mrwick.dev/pdf)) | Read a PDF, scan a paper, fill in a form, write, sign, draw or highlight on a page, combine PDFs and photos, move, turn or delete pages, make a PDF smaller, and lock or unlock it | In progress |
+| [Teaspoon Scanner](scanner) ([page](https://teaspoon.mrwick.dev/scanner)) | Take photos of papers and make one PDF | In progress |
+| [Teaspoon Photo Size](photo) ([page](https://teaspoon.mrwick.dev/photo-size)) | Make photos smaller than a size that you choose | In progress |
+| [Teaspoon Passport Photo](passport) ([page](https://teaspoon.mrwick.dev/passport-photo)) | Cut a photo to the size for a passport, a visa or an exam, and make a sheet to print | In progress |
+| [Teaspoon Magnifier](magnifier) ([page](https://teaspoon.mrwick.dev/magnifier)) | Read small print in large letters and strong colors, with the camera | In progress |
+| [Teaspoon Documents](documents) ([page](https://teaspoon.mrwick.dev/documents)) | Read a Word file (.docx) in large text, and change its text | In progress |
+
+The apps are free and run on Android 8 and newer. They are not on Google Play yet.
+
+We also compare them with other apps, and say when another app is the better choice: [PDF readers](https://teaspoon.mrwick.dev/compare-pdf-readers), [Word apps](https://teaspoon.mrwick.dev/compare-word-apps), [scanners](https://teaspoon.mrwick.dev/compare-scanner-apps), [photo size](https://teaspoon.mrwick.dev/compare-photo-size-apps), [passport photos](https://teaspoon.mrwick.dev/compare-passport-photo-apps) and [magnifiers](https://teaspoon.mrwick.dev/compare-magnifier-apps).
 
 The apps share these parts:
 

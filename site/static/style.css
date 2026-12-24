@@ -43,6 +43,7 @@ main h2 { font-size: 44px; }
 .pdf .icon { color: #c8322b; } .documents .icon { color: #3d4db3; } .scanner .icon { color: #1f6fd1; } .photo .icon { color: #b0520a; } .passport .icon { color: #08727c; } .magnifier .icon { color: #a62a6b; }
 .apps h3 { font-size: 30px; margin-top: 18px; }
 .apps p { margin-top: 10px; }
+.apps a { color: #fff; text-decoration-thickness: 2px; } .apps a:focus-visible { outline-color: #fff; }
 
 .rules { padding-top: 104px; }
 dl { margin-top: 24px; }
@@ -76,6 +77,16 @@ tbody th { width: 28%; min-width: 150px; }
 .yes { font-weight: 700; }
 .ours th, .ours td { background: var(--surface); font-weight: 700; }
 .ours th { padding-left: 12px; }
+
+.product .hero { padding-top: 32px; }
+.product h1 { font-size: clamp(38px, 5vw, 64px); margin-top: 20px; }
+.product .screens img:only-child { max-width: 300px; }
+.product .text, .compare .text { padding-bottom: 32px; }
+.text h2 { font-size: 34px; margin: 52px 0 12px; }
+.text h3 { font-size: 22px; margin-top: 28px; }
+.lead + .scroll { margin-top: 40px; }
+.text table { min-width: 0; margin-top: 20px; } .text th, .text td { padding: 10px 16px 10px 0; }
+.facts-table { margin-top: 56px; } .facts-table td:first-child { width: 32%; color: var(--quiet); }
 
 footer { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; border-top: 1px solid var(--line); padding: 20px 0 48px; color: var(--quiet); }
 footer a { display: inline-block; padding: 10px 0; }
