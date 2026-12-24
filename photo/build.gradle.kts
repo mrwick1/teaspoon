@@ -4,8 +4,8 @@ android {
     namespace = "dev.mrwick.photosize"
     defaultConfig {
         applicationId = "com.teaspoonapps.photosize"
-        versionCode = 5
-        versionName = "0.5"
+        versionCode = 6
+        versionName = "0.6"
     }
     splits { abi { isEnable = false } } // There is no native code, so one APK fits all phones.
 }
