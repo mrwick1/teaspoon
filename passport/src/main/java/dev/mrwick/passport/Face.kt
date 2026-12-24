@@ -10,7 +10,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-// How far it is from the middle of the eyes, in distances between the eyes. See decision 43 for how we measured this.
+// How far it is from the middle of the eyes, in distances between the eyes. See decision 44 for how we measured this.
 private const val TO_CROWN = 1.66f
 private const val TO_CHIN = 1.81f
 

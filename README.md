@@ -15,6 +15,7 @@ Small Android apps. Each one does one job.
 | [Teaspoon PDF Tools](tools) | Combine PDFs and photos, move, turn or delete pages, fill in forms, write, sign, draw or highlight on a page, make a PDF smaller, and lock or unlock it | In progress |
 | [Teaspoon Scanner](scanner) | Take photos of papers and make one PDF | In progress |
 | [Teaspoon Photo Size](photo) | Make photos smaller than a size that you choose | In progress |
+| [Teaspoon Passport Photo](passport) | Cut a photo to the size for a passport, a visa or an exam, and make a sheet to print | In progress |
 
 The apps share these parts:
 
@@ -32,12 +33,12 @@ We build this in the open. [Decisions](docs/decisions.md) says what we chose and
 You need JDK 17, Android SDK 36, NDK 27.1.12297006 and CMake 3.22.1.
 
     shared/pdfium/fetch-pdfium.sh
-    ./gradlew :pdf:assembleRelease :tools:assembleRelease :scanner:assembleRelease :photo:assembleRelease
+    ./gradlew :pdf:assembleRelease :tools:assembleRelease :scanner:assembleRelease :photo:assembleRelease :passport:assembleRelease
 
 These APKs have the debug key, so they are only for tests. For Google Play, give the build the upload key and make bundles:
 
     export TEASPOON_UPLOAD_KEY=<path of the key file> TEASPOON_UPLOAD_PASSWORD=<password>
-    ./gradlew --no-configuration-cache :pdf:bundleRelease :tools:bundleRelease :scanner:bundleRelease :photo:bundleRelease
+    ./gradlew --no-configuration-cache :pdf:bundleRelease :tools:bundleRelease :scanner:bundleRelease :photo:bundleRelease :passport:bundleRelease
 
 PDFium comes from [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries). The script pins the version and checks each download.
 

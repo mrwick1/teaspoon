@@ -38,7 +38,7 @@
     <plurals name="tap_to_open"><item quantity="one">Tap the photo to open it.</item><item quantity="other">Tap a photo to open it.</item></plurals>
     <string name="folder_title">Where do you want your photos?</string>
     <string name="folder_text">Choose a folder. The app saves all smaller photos there from now on.</string>
-    <string name="folder_choose">Choose a folder</string>
+    <string name="folder_choose">Choose folder</string>
     <string name="cannot_save">Can\'t save all photos. The phone may be out of space.</string>
     <string name="cannot_share">No app can share these photos.</string>
 </resources>

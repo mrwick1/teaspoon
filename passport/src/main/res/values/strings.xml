@@ -50,7 +50,7 @@
     <string name="line_chin">Chin</string>
     <string name="photo_in_frame">Your photo in the frame</string>
     <string name="opening">Looking for the head…</string>
-    <string name="check">The head is between the lines. Check the chin and the top of the hair. Move or zoom the photo if you need to.</string>
+    <string name="check">Check the chin and the top of the hair. Move or zoom the photo if you need to.</string>
     <string name="no_face">Move and zoom the photo until the chin and the top of the hair are on the lines.</string>
     <string name="head_good">The head looks right.</string>
     <string name="head_big">The head looks too big. Zoom out.</string>
@@ -60,7 +60,7 @@
     <string name="head_left">The head is too far to the left. Move the photo to the right.</string>
     <string name="head_right">The head is too far to the right. Move the photo to the left.</string>
     <string name="no_room">There is too little room around the head. Take the photo again from farther away.</string>
-    <string name="blurry">The head is small in this photo, so it will look blurry. Go closer.</string>
+    <string name="blurry">The head is far away, so the photo may look blurry. Go closer.</string>
     <string name="wall_dark">The wall looks dark. Use a white wall and more light.</string>
     <string name="wall_uneven">The wall does not look plain. Use a plain wall, without shadows.</string>
     <string name="wall_colored">The wall looks colored. Most offices want white.</string>
@@ -89,7 +89,7 @@
     <string name="paper_small">This photo is too big for these papers.</string>
     <string name="folder_title">Where do you want your photos?</string>
     <string name="folder_text">Choose a folder. The app saves all passport photos there from now on.</string>
-    <string name="folder_choose">Choose a folder</string>
+    <string name="folder_choose">Choose folder</string>
     <string name="too_big">Can\'t make the photo that small. Allow more KB, or choose fewer pixels.</string>
     <string name="cannot_save">Can\'t save the photo. The phone may be out of space.</string>
 </resources>

@@ -8,8 +8,9 @@ Teaspoon Apps makes these Android apps:
 - Teaspoon PDF Tools
 - Teaspoon Scanner
 - Teaspoon Photo Size
+- Teaspoon Passport Photo
 
-This policy covers all four.
+This policy covers all five.
 
 ## The short answer
 
@@ -23,7 +24,7 @@ An app reads only a file that you choose, or that you send to it from another ap
 
 - PDF and PDF Tools read PDFs. PDF Tools also reads photos.
 - Photo Size reads the photos that you choose.
-- Scanner reads photos that you take with the camera app of the phone, and photos that you choose.
+- Scanner and Passport Photo read photos that you take with the camera app of the phone, and photos that you choose.
 
 ## What the apps keep on the phone
 
@@ -35,7 +36,8 @@ An app keeps this in its own private storage. No other app can read it. We canno
 - **A copy of a file.** Only the PDF app does this, and only when another app lets it read the file once. The copies are at most 50 MB together.
 - **Your signatures.** Only PDF Tools keeps them.
 - **A scan that is not finished.** Only Scanner keeps it. This holds your photos and the page edges that you set.
-- **Your choices**, such as tiles or a list. Photo Size on Android 9 and older also keeps the folder that you chose for new photos.
+- **The photo that you work on.** Only Passport Photo keeps it. It deletes the photo when you leave the screen. The app looks for the head on the phone itself. It does not know who the person is, and it keeps nothing about the face.
+- **Your choices**, such as tiles or a list. Passport Photo also keeps the last size that you typed. Photo Size and Passport Photo on Android 9 and older also keep the folder that you chose for new photos.
 
 An app also makes short-lived copies of your files while it works. It deletes each copy when the work ends. The share copy of Scanner and the small photos of Photo Size stay until the next time that you share or choose photos. Android can empty this storage at any time.
 
@@ -61,14 +63,14 @@ A file leaves an app only when you ask for it.
 
 - You press Share. Android then shows the apps that can take the file, and you choose one.
 - You press Print. Android then sends the PDF to the printer service that you choose.
-- You save a new file in a place that you choose. Photo Size saves new photos in Pictures/Teaspoon, or in the folder that you choose on Android 9 and older.
-- You press "Read all" in the privacy card. The browser of your phone then opens this policy. The apps themselves do not use the internet.
+- You save a new file in a place that you choose. Photo Size and Passport Photo save new photos in Pictures/Teaspoon, or in the folder that you choose on Android 9 and older.
+- You press "Read all" in the privacy card, or "Read the rules" for a UK photo in Passport Photo. The browser of your phone then opens that page. The apps themselves do not use the internet.
 
 Those other apps have their own privacy policies. We do not see what they do with the file.
 
 ## The camera
 
-Scanner has no camera permission. It asks the camera app of your phone to take a photo, and the camera app gives the photo back. No other Teaspoon app uses the camera.
+Scanner and Passport Photo have no camera permission. They ask the camera app of your phone to take a photo, and the camera app gives the photo back. No other Teaspoon app uses the camera.
 
 ## Security
 
