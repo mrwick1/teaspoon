@@ -1,0 +1,243 @@
+{
+ "date": "2026-12-24",
+ "searches": [
+  "pdf reader",
+  "pdf viewer",
+  "pdf editor merge",
+  "combine pdf",
+  "pdf tools",
+  "document scanner",
+  "scan to pdf",
+  "compress photo size kb",
+  "reduce photo size",
+  "image resizer kb"
+ ],
+ "apps": 164,
+ "ads": 82,
+ "internet": 156,
+ "neither": 7,
+ "groups": {
+  "PDF apps": [
+   {
+    "id": "com.adobe.reader",
+    "name": "Acrobat Reader: PDF Converter",
+    "installs": "500,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera",
+     "microphone",
+     "contacts"
+    ]
+   },
+   {
+    "id": "cn.wps.moffice_eng",
+    "name": "WPS Office-PDF, Word, Sheet",
+    "installs": "500,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera",
+     "microphone",
+     "location"
+    ]
+   },
+   {
+    "id": "pdf.pdfreader.viewer.editor.free",
+    "name": "PDF Reader - Easy PDF",
+    "installs": "100,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   },
+   {
+    "id": "all.documentreader.filereader.office.viewer",
+    "name": "Document Reader: PDF, DOC, XLS",
+    "installs": "100,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   },
+   {
+    "id": "pdf.reader.pdfviewer.pdfeditor",
+    "name": "PDF Reader - Editor & Viewer",
+    "installs": "50,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   },
+   {
+    "id": "org.readera",
+    "name": "ReadEra – book reader pdf epub",
+    "installs": "50,000,000+",
+    "ads": false,
+    "paid": false,
+    "internet": true,
+    "other": []
+   },
+   {
+    "id": "com.xodo.pdf.reader",
+    "name": "PDF Reader & Editor: Xodo",
+    "installs": "10,000,000+",
+    "ads": false,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera",
+     "microphone"
+    ]
+   },
+   {
+    "id": "com.ilovepdf.www",
+    "name": "iLovePDF: PDF Editor & Scanner",
+    "installs": "10,000,000+",
+    "ads": false,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   }
+  ],
+  "Scanner apps": [
+   {
+    "id": "com.adobe.scan.android",
+    "name": "Adobe Scan: PDF & Doc Scanner",
+    "installs": "100,000,000+",
+    "ads": false,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera",
+     "microphone",
+     "contacts"
+    ]
+   },
+   {
+    "id": "pdf.tap.scanner",
+    "name": "PDF Scanner app - TapScanner",
+    "installs": "100,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   },
+   {
+    "id": "com.cv.docscanner",
+    "name": "Document Scanner - PDF Creator",
+    "installs": "100,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   },
+   {
+    "id": "pdfscanner.scan.pdf.scanner.free",
+    "name": "PDF Scanner - ACE Scanner",
+    "installs": "50,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   },
+   {
+    "id": "com.cambyte.okenscan",
+    "name": "OKEN - CamScanner, PDF scanner",
+    "installs": "50,000,000+",
+    "ads": true,
+    "paid": false,
+    "internet": true,
+    "other": [
+     "camera",
+     "contacts"
+    ]
+   },
+   {
+    "id": "com.google.android.apps.photos.scanner",
+    "name": "PhotoScan by Google Photos",
+    "installs": "50,000,000+",
+    "ads": false,
+    "paid": false,
+    "internet": false,
+    "other": [
+     "camera"
+    ]
+   }
+  ],
+  "Photo size apps": [
+   {
+    "id": "com.simplemobilephotoresizer",
+    "name": "Photo & Picture Resizer",
+    "installs": "10,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": []
+   },
+   {
+    "id": "com.mobso.photoreducer.lite",
+    "name": "Compress image size in kb & mb",
+    "installs": "10,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": []
+   },
+   {
+    "id": "de.vsmedia.imagesize",
+    "name": "Image Size - Photo Resizer",
+    "installs": "10,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": [
+     "camera"
+    ]
+   },
+   {
+    "id": "com.appsuite.photo.compressor.reduce.size",
+    "name": "Reduce Photo Size - Downsize",
+    "installs": "5,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": []
+   },
+   {
+    "id": "com.psoffritti.compress.image",
+    "name": "Compress Image - MB to KB",
+    "installs": "1,000,000+",
+    "ads": true,
+    "paid": true,
+    "internet": true,
+    "other": []
+   },
+   {
+    "id": "com.mp4android.photoresizerhd",
+    "name": "Photo Resizer HD: Compress KB",
+    "installs": "1,000,000+",
+    "ads": false,
+    "paid": false,
+    "internet": false,
+    "other": []
+   }
+  ]
+ }
+}
