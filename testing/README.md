@@ -49,3 +49,7 @@ testing/talkback.py 5554 off
 - The first time, TalkBack opens its own lesson. Press Back.
 - `adb shell input swipe` does not work here, because its touches do not go through TalkBack. The script sends touches through the emulator.
 - Turn TalkBack off before you run the device tests.
+
+## Memory pages of 16 KB
+
+New phones can have memory pages of 16 KB, and Google Play refuses an app that does not fit them. `testing/check-bundle.py` checks a bundle or an APK. To run an app on such a phone, use the emulator image `system-images;android-36;google_apis_ps16k;x86_64`. There, `adb shell getconf PAGE_SIZE` must say 16384.

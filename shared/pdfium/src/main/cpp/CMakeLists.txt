@@ -14,3 +14,6 @@ set_target_properties(pdfium PROPERTIES
 add_library(teaspoon SHARED teaspoon.c)
 target_compile_options(teaspoon PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(teaspoon pdfium jnigraphics m z)
+
+# Phones with memory pages of 16 KB need this, and Google Play refuses an app without it. From NDK 28 it is the default.
+target_link_options(teaspoon PRIVATE -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384)
