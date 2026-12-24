@@ -25,10 +25,15 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import dev.mrwick.files.Recents
+import dev.mrwick.files.chooseFolder
 import dev.mrwick.files.chosen
 import dev.mrwick.files.disk
 import dev.mrwick.files.fingerprint
+import dev.mrwick.files.folder
 import dev.mrwick.files.nameOf
+import dev.mrwick.files.needsFolder
+import dev.mrwick.files.savePhoto
+import dev.mrwick.files.savedIn
 import dev.mrwick.files.share
 import dev.mrwick.photos.Photo
 import dev.mrwick.photos.WHOLE

@@ -12,6 +12,7 @@ import dev.mrwick.files.Recents
 import dev.mrwick.files.byName
 import dev.mrwick.files.chosen
 import dev.mrwick.files.clipOf
+import dev.mrwick.files.viewPhoto
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.Row
@@ -63,10 +64,8 @@ class MainActivity : Activity() {
 }
 
 /** Shows [photo] in the photo app of the phone. */
-fun Activity.openPhoto(photo: Uri) = try {
-    startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(photo, "image/jpeg").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-} catch (e: RuntimeException) { // No app for photos, or the photo is gone.
-    Toast.makeText(applicationContext, R.string.cannot_open, Toast.LENGTH_LONG).show()
+fun Activity.openPhoto(photo: Uri) {
+    if (!viewPhoto(photo)) Toast.makeText(applicationContext, R.string.cannot_open, Toast.LENGTH_LONG).show()
 }
 
 /** Android's photo picker, or the file picker on phones that do not have it. Both give us only the photos that you choose. */

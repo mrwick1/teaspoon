@@ -42,6 +42,17 @@
         <item name="android:minHeight">48dp</item>
         <item name="android:textColor">@color/text</item>
     </style>
+    <!-- One of a few things that you can choose. See Choices in docs/look.md. -->
+    <style name="Choice" parent="QuietButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_margin">4dp</item>
+        <item name="android:background">@drawable/choice</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+        <item name="android:textColor">@color/choice_text</item>
+    </style>
     <style name="TextButton">
         <item name="android:textAllCaps">false</item>
         <item name="android:background">?android:attr/selectableItemBackground</item>

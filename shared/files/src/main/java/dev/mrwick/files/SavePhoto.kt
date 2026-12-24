@@ -1,4 +1,4 @@
-package dev.mrwick.photosize
+package dev.mrwick.files
 
 import android.app.Activity
 import android.content.ContentValues
@@ -9,7 +9,6 @@ import android.os.Build
 import android.os.Environment.DIRECTORY_PICTURES
 import android.provider.DocumentsContract
 import android.provider.MediaStore
-import dev.mrwick.files.delete
 import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
@@ -77,4 +76,12 @@ private fun Activity.newInFolder(name: String): Uri? {
     val folder = folder!!
     val parent = DocumentsContract.buildDocumentUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
     return DocumentsContract.createDocument(contentResolver, parent, "image/jpeg", name)
+}
+
+/** Shows [photo] in the photo app of the phone. Returns false if there is none, or the photo is gone. */
+fun Activity.viewPhoto(photo: Uri) = try {
+    startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(photo, "image/jpeg").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    true
+} catch (e: RuntimeException) {
+    false
 }

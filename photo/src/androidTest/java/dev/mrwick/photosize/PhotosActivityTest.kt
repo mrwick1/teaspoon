@@ -11,6 +11,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.mrwick.files.Recents
 import dev.mrwick.files.clipOf
+import dev.mrwick.files.needsFolder
+import dev.mrwick.files.savePhoto
 import java.io.File
 import java.util.concurrent.FutureTask
 import org.junit.After
