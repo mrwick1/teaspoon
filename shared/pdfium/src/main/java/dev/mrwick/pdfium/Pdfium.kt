@@ -99,6 +99,12 @@ object Pdfium {
      */
     external fun pictures(doc: Long, index: Int, least: Int): DoubleArray
 
+    /**
+     * Where the pictures on page [index] are, in the order in which the page draws them. 4 numbers for the part of each
+     * one that you can see: left, top, right and bottom from 0 to 1 across the page.
+     */
+    external fun pictureBoxes(doc: Long, index: Int): FloatArray
+
     /** Draws picture [number] of page [index] so that it fills the ARGB_8888 [bitmap], which must not be larger. Use [shrink]. */
     external fun picture(doc: Long, index: Int, number: Int, bitmap: Bitmap): Boolean
 

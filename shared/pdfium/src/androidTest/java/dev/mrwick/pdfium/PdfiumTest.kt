@@ -127,4 +127,35 @@ class PdfiumTest {
         file.writeText("hello")
         assertTrue(Pdfium.isError(open()))
     }
+
+    /** One gray dot, drawn as a picture in the square from 0 to 1. */
+    private val dot = "BI /W 1 /H 1 /CS /G /BPC 8 ID x EI"
+
+    @Test
+    fun findsPicturesOnATurnedPageAndInGroups() {
+        val content = "q 100 0 0 50 120 220 cm $dot Q /Group Do"
+        // The group moves its content by 50, 50. You see only a part of the picture in it.
+        val group = "q 0 0 60 60 re W n 200 0 0 200 20 20 cm $dot Q"
+        file.writeText(
+            """
+            %PDF-1.4
+            1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj
+            2 0 obj <</Type /Pages /Count 1 /Kids [3 0 R]>> endobj
+            3 0 obj <</Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /CropBox [20 20 220 420] /Rotate 90
+            /Contents 4 0 R /Resources <</XObject <</Group 5 0 R>>>>>> endobj
+            4 0 obj <</Length ${content.length}>> stream
+            """.trimIndent() + "\n$content\nendstream endobj\n" +
+                "5 0 obj <</Type /XObject /Subtype /Form /BBox [0 0 400 400] /Matrix [1 0 0 1 50 50] /Length ${group.length}>> stream\n" +
+                "$group\nendstream endobj\ntrailer <</Root 1 0 R>>\n"
+        )
+        val doc = open()
+        assertFalse(Pdfium.isError(doc))
+        assertArrayEquals(floatArrayOf(380f, 200f), Pdfium.pageSizes(doc), 0f) // The crop cannot be larger than the page.
+        val x = 380f
+        val y = 200f
+        // A quarter turn to the right: up on the paper is right on the screen, and right on the paper is down.
+        val wanted = floatArrayOf(200 / x, 100 / y, 250 / x, 200 / y, 50 / x, 50 / y, 90 / x, 90 / y)
+        assertArrayEquals(wanted, Pdfium.pictureBoxes(doc, 0), 0.001f)
+        Pdfium.close(doc)
+    }
 }

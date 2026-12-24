@@ -9,6 +9,7 @@
 #include <fpdf_progressive.h>
 #include <fpdf_save.h>
 #include <fpdf_text.h>
+#include <fpdf_transformpage.h>
 #include <fpdfview.h>
 #include <jni.h>
 #include <math.h>
@@ -800,8 +801,9 @@ done:
 }
 
 static FS_MATRIX times(FS_MATRIX a, FS_MATRIX b) {
-    FS_MATRIX to = {a.a * b.a + a.b * b.c, a.a * b.b + a.b * b.d, a.c * b.a + a.d * b.c, a.c * b.b + a.d * b.d, 0, 0};
-    return to; // Only sizes matter here, so the place stays 0.
+    FS_MATRIX to = {a.a * b.a + a.b * b.c, a.a * b.b + a.b * b.d, a.c * b.a + a.d * b.c, a.c * b.b + a.d * b.d,
+                    a.e * b.a + a.f * b.c + b.e, a.e * b.b + a.f * b.d + b.f};
+    return to;
 }
 
 // Calls [found] for each picture of the page, also in groups of objects, until it returns 0.
@@ -866,6 +868,94 @@ JNIEXPORT jdoubleArray JNICALL Java_dev_mrwick_pdfium_Pdfium_pictures(JNIEnv *en
     jdoubleArray result = (*env)->NewDoubleArray(env, found.count * 7);
     if (result && found.count) (*env)->SetDoubleArrayRegion(env, result, 0, found.count * 7, found.values);
     free(found.values);
+    return result;
+}
+
+static void stretch(FS_RECTF *box, FS_MATRIX m, float x, float y) {
+    float to_x = m.a * x + m.c * y + m.e, to_y = m.b * x + m.d * y + m.f;
+    box->left = fminf(box->left, to_x);
+    box->right = fmaxf(box->right, to_x);
+    box->bottom = fminf(box->bottom, to_y);
+    box->top = fmaxf(box->top, to_y);
+}
+
+static void cut(FS_RECTF *box, const FS_RECTF *to) {
+    box->left = fmaxf(box->left, to->left);
+    box->right = fminf(box->right, to->right);
+    box->bottom = fmaxf(box->bottom, to->bottom);
+    box->top = fminf(box->top, to->top);
+}
+
+static const FS_RECTF NOTHING = {INFINITY, -INFINITY, -INFINITY, INFINITY}; // left, top, right, bottom
+
+// Makes [box] smaller, to the part of [object] that its clip path lets you see.
+static void clip(FS_RECTF *box, FPDF_PAGEOBJECT object, FS_MATRIX matrix) {
+    FPDF_CLIPPATH path = FPDFPageObj_GetClipPath(object);
+    int count = path ? FPDFClipPath_CountPaths(path) : 0;
+    for (int i = 0; i < count; i++) {
+        FS_RECTF seen = NOTHING;
+        int points = FPDFClipPath_CountPathSegments(path, i);
+        for (int k = 0; k < points; k++) {
+            float x, y;
+            if (FPDFPathSegment_GetPoint(FPDFClipPath_GetPathSegment(path, i, k), &x, &y)) stretch(&seen, matrix, x, y);
+        }
+        if (points > 0) cut(box, &seen);
+    }
+}
+
+typedef struct {
+    jfloat *values;
+    int used, room;
+} Boxes;
+
+static void picture_boxes(FPDF_PAGE page, FPDF_PAGEOBJECT group, FS_MATRIX matrix, FS_RECTF seen, int depth, Boxes *to) {
+    const int grid = 1000000;
+    int count = group ? FPDFFormObj_CountObjects(group) : FPDFPage_CountObjects(page);
+    for (int i = 0; i < count; i++) {
+        FPDF_PAGEOBJECT object = group ? FPDFFormObj_GetObject(group, (unsigned long) i) : FPDFPage_GetObject(page, i);
+        int type = object ? FPDFPageObj_GetType(object) : FPDF_PAGEOBJ_UNKNOWN;
+        FS_MATRIX own;
+        if ((type != FPDF_PAGEOBJ_IMAGE && type != FPDF_PAGEOBJ_FORM) || !FPDFPageObj_GetMatrix(object, &own)) continue;
+        own = times(own, matrix);
+        FS_RECTF box = seen;
+        clip(&box, object, matrix);
+        if (type == FPDF_PAGEOBJ_FORM) {
+            if (depth < 20) picture_boxes(page, object, own, box, depth + 1, to);
+            continue;
+        }
+        FS_RECTF all = NOTHING; // A picture fills the square from 0 to 1 of its matrix.
+        for (int k = 0; k < 4; k++) stretch(&all, own, (float) (k & 1), (float) (k >> 1));
+        cut(&box, &all);
+        if (!(box.left < box.right && box.bottom < box.top)) continue;
+        if (to->used + 4 > to->room) {
+            int room = to->room * 2 + 40;
+            jfloat *more = realloc(to->values, sizeof(jfloat) * (size_t) room);
+            if (!more) return;
+            to->values = more;
+            to->room = room;
+        }
+        int x1, y1, x2, y2;
+        FPDF_PageToDevice(page, 0, 0, grid, grid, 0, box.left, box.top, &x1, &y1);
+        FPDF_PageToDevice(page, 0, 0, grid, grid, 0, box.right, box.bottom, &x2, &y2);
+        to->values[to->used++] = (jfloat) (x1 < x2 ? x1 : x2) / grid;
+        to->values[to->used++] = (jfloat) (y1 < y2 ? y1 : y2) / grid;
+        to->values[to->used++] = (jfloat) (x1 < x2 ? x2 : x1) / grid;
+        to->values[to->used++] = (jfloat) (y1 < y2 ? y2 : y1) / grid;
+    }
+}
+
+JNIEXPORT jfloatArray JNICALL Java_dev_mrwick_pdfium_Pdfium_pictureBoxes(JNIEnv *env, jobject self, jlong doc, jint index) {
+    (void) self;
+    Boxes boxes = {0};
+    FS_RECTF seen;
+    FPDF_PAGE page = fresh_page((Doc *) (intptr_t) doc, index);
+    if (page) {
+        if (FPDF_GetPageBoundingBox(page, &seen)) picture_boxes(page, NULL, (FS_MATRIX) {1, 0, 0, 1, 0, 0}, seen, 0, &boxes);
+        FPDF_ClosePage(page);
+    }
+    jfloatArray result = (*env)->NewFloatArray(env, boxes.used);
+    if (result && boxes.used) (*env)->SetFloatArrayRegion(env, result, 0, boxes.used, boxes.values);
+    free(boxes.values);
     return result;
 }
 

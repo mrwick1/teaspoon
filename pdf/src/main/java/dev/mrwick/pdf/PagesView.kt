@@ -72,6 +72,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
     private class Sharp(val bitmap: Bitmap, var x: Double = 0.0, var y: Double = 0.0, var zoom: Double = 0.0)
 
     private val bitmaps = HashMap<Int, Bitmap>()
+    private val photos = HashMap<Int, List<RectF>>() // Only for dark pages. See [photos].
     private var sharp: Sharp? = null
     private var spare: Sharp? = null
     private var drawing = false // True while the PDFium thread works for this view.
@@ -93,7 +94,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
     /** The matches to mark. */
     var finder: Finder? = null
 
-    /** Shows white paper as black. The colors keep their hue. */
+    /** Shows white paper as black. The colors keep their hue, and photos do not change. */
     var dark = false
         set(value) {
             field = value
@@ -105,6 +106,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
 
     private val white = Paint().apply { color = Color.WHITE }
     private val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val real = Paint(Paint.FILTER_BITMAP_FLAG) // For photos on dark pages.
     private val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(android.R.color.white)
@@ -250,20 +252,21 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
 
     private val spot = Rect()
     private val sharpSpot = RectF()
+    private val photoSpot = Rect()
 
     override fun onDraw(canvas: Canvas) {
         if (count == 0 || closed) return
         for (page in pageAt(y)..pageAt(y + height)) {
             place(page, x, y, zoom, spot)
             val bitmap = bitmaps[page]
-            if (bitmap == null) canvas.drawRect(spot, white) else canvas.drawBitmap(bitmap, null, spot, smooth)
+            if (bitmap == null) canvas.drawRect(spot, white) else drawPicture(canvas, bitmap, RectF(spot))
         }
         sharp?.let {
             val scale = zoom / it.zoom
             val left = (it.x * scale - x).toFloat()
             val top = (it.y * scale - y).toFloat()
             sharpSpot.set(left, top, left + (it.bitmap.width * scale).toFloat(), top + (it.bitmap.height * scale).toFloat())
-            canvas.drawBitmap(it.bitmap, null, sharpSpot, smooth)
+            drawPicture(canvas, it.bitmap, sharpSpot)
         }
         drawMarks(canvas)
         drawPill(canvas)
@@ -271,11 +274,28 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
         drawNext()
     }
 
+    private fun drawPicture(canvas: Canvas, bitmap: Bitmap, to: RectF) {
+        canvas.drawBitmap(bitmap, null, to, smooth)
+        if (!dark) return
+        for (page in visiblePages) {
+            place(page, x, y, zoom, photoSpot)
+            for (photo in photos[page] ?: continue) {
+                canvas.save()
+                val inside = canvas.clipRect(
+                    photoSpot.left + photo.left * photoSpot.width(), photoSpot.top + photo.top * photoSpot.height(),
+                    photoSpot.left + photo.right * photoSpot.width(), photoSpot.top + photo.bottom * photoSpot.height()
+                )
+                if (inside) canvas.drawBitmap(bitmap, null, to, real)
+                canvas.restore()
+            }
+        }
+    }
+
     /** Starts the most useful piece of PDF drawing, if none is running. Each result calls onDraw again. */
     private fun drawNext() {
         val first = pageAt(y)
         val last = pageAt(y + height)
-        val missing = (first..last).firstOrNull { it !in bitmaps }
+        val missing = (first..last).firstOrNull(::isMissing)
         if (drawing) {
             // You went on to another page. A slow phone must not finish the old one first.
             if (missing != null && drawingPage !in first..last) stopDrawing()
@@ -292,12 +312,15 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
         } else {
             sharp = null
         }
-        intArrayOf(last + 1, first - 1).firstOrNull { it in 0 until count && it !in bitmaps }?.let(::drawPage)
+        intArrayOf(last + 1, first - 1).firstOrNull { it in 0 until count && isMissing(it) }?.let(::drawPage)
     }
+
+    private fun isMissing(page: Int) = page !in bitmaps || dark && page !in photos
 
     /** Frees the other pages at once, because Android can wait long before it cleans them up. */
     private fun keepPages(pages: IntRange) {
         bitmaps.entries.removeAll { (page, bitmap) -> (page !in pages).also { if (it) bitmap.recycle() } }
+        photos.keys.retainAll(bitmaps.keys)
     }
 
     private fun drawPage(page: Int) {
@@ -307,9 +330,19 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
         val w = (width * scale).roundToInt().coerceAtLeast(1)
         val h = (fullHeight * scale).roundToInt().coerceAtLeast(1)
         drawingPage = page
+        val findPhotos = dark
         onPdfiumThread({
-            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { Pdfium.render(doc, page, it, 0, 0, w, h) }
-        }) { if (!stopped && !closed && width == forWidth) bitmaps[page] = it else it.recycle() }
+            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val drawn = Pdfium.render(doc, page, bitmap, 0, 0, w, h)
+            bitmap to if (!findPhotos) null else if (drawn) photos(Pdfium.pictureBoxes(doc, page), bitmap) else emptyList()
+        }) { (bitmap, found) ->
+            if (!stopped && !closed && width == forWidth) {
+                bitmaps.put(page, bitmap)?.recycle()
+                if (found != null) photos[page] = found
+            } else {
+                bitmap.recycle()
+            }
+        }
     }
 
     private fun drawSharp(first: Int, last: Int) {
