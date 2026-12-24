@@ -25,7 +25,7 @@ The apps share these parts:
 
 The website is https://teaspoon.mrwick.dev. Its files are in [site](site).
 
-We build this in the open. [Decisions](docs/decisions.md) says what we chose and why. [Log](docs/log.md) says what we built and measured.
+We build this in the open. [Decisions](docs/decisions.md) says what we chose and why. [Log](docs/log.md) says what we built and measured. [Google Play](docs/google-play.md) says what we answer in the forms of the store.
 
 ## Build
 
