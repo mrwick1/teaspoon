@@ -1,4 +1,4 @@
-package dev.mrwick.pdftools
+package dev.mrwick.pdf
 
 import android.app.Activity
 import android.app.Instrumentation
@@ -207,7 +207,7 @@ class PagesActivityTest {
         click(R.id.save)
         assertTrue(node(choice).performAction(AccessibilityNodeInfo.ACTION_CLICK))
         waitFor("choose") { node(choice).isChecked }
-        fun part(id: String) = phone.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByViewId("com.teaspoonapps.pdftools:id/$id")?.singleOrNull()
+        fun part(id: String) = phone.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByViewId("com.teaspoonapps.pdf:id/$id")?.singleOrNull()
         assertTrue(part("ask_yes")!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))
         if (password != null) {
             node("Choose a password")

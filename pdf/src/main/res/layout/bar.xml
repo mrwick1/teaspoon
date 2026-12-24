@@ -9,6 +9,7 @@
         android:paddingHorizontal="4dp">
 
         <include layout="@layout/bar_title" />
+        <ImageButton android:id="@+id/write" style="@style/BarButton" android:contentDescription="@string/write" android:src="@drawable/write" />
         <ImageButton android:id="@+id/search" style="@style/BarButton" android:contentDescription="@string/search" android:src="@drawable/search" />
         <ImageButton android:id="@+id/more" style="@style/BarButton" android:contentDescription="@string/more" android:src="@drawable/more" />
     </LinearLayout>

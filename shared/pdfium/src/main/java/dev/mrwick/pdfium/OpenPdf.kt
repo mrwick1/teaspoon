@@ -19,11 +19,13 @@ import java.io.File
 sealed interface Opened {
     /**
      * An open document. The caller must close [doc] on [Pdfium.thread], and [file]. [key] is the
-     * fingerprint, [sizes] comes from [Pdfium.pageSizes], and [locked] means that it needed a password.
+     * fingerprint, [sizes] comes from [Pdfium.pageSizes], and [password] is null if it needed none.
      */
     class Pdf(
-        val uri: Uri, val name: String, val key: String, val file: ParcelFileDescriptor, val doc: Long, val sizes: FloatArray, val locked: Boolean
-    ) : Opened
+        val uri: Uri, val name: String, val key: String, val file: ParcelFileDescriptor, val doc: Long, val sizes: FloatArray, val password: String?
+    ) : Opened {
+        val locked get() = password != null
+    }
 
     /** The file was moved or deleted, or its app does not let us read it. */
     object Missing : Opened
@@ -35,12 +37,12 @@ sealed interface Opened {
     object Cancelled : Opened
 }
 
-/** Opens a PDF and asks for the password if it needs one. Calls [done] on the main thread, but not after the activity ends. */
-fun Activity.openPdf(uri: Uri, recents: Recents, done: (Opened) -> Unit) = disk.execute {
+/** Opens a PDF and asks for the password if it needs one and [password] is not right. Calls [done] on the main thread, but not after the activity ends. */
+fun Activity.openPdf(uri: Uri, recents: Recents, password: String? = null, done: (Opened) -> Unit) = disk.execute {
     try {
         val file = seekable(contentResolver.openFileDescriptor(uri, "r")!!, cacheDir)
         val key = fingerprint(file)
-        Opening(this, uri, recents.all().find { it.key == key }?.name ?: nameOf(uri), key, file, done).open(null)
+        Opening(this, uri, recents.all().find { it.key == key }?.name ?: nameOf(uri), key, file, done).open(password)
     } catch (e: Exception) { // The app that owns the file can throw anything.
         runOnUiThread { if (!isDestroyed) done(Opened.Missing) }
     }
@@ -60,7 +62,7 @@ fun Activity.openImage(uri: Uri, done: (Opened) -> Unit) = disk.execute {
                 val doc = Pdfium.open(file.dup().detachFd())
                 val sizes = if (Pdfium.isError(doc)) FloatArray(0) else Pdfium.pageSizes(doc)
                 runOnUiThread {
-                    if (sizes.isNotEmpty() && !isDestroyed) done(Opened.Pdf(uri, name, "", file, doc, sizes, false))
+                    if (sizes.isNotEmpty() && !isDestroyed) done(Opened.Pdf(uri, name, "", file, doc, sizes, null))
                     else {
                         if (!Pdfium.isError(doc)) Pdfium.thread.execute { Pdfium.close(doc) }
                         file.close()
@@ -111,7 +113,7 @@ private class Opening(
                     }
                     else -> {
                         onOpen()
-                        done(Opened.Pdf(uri, name, key, file, doc, sizes, password != null))
+                        done(Opened.Pdf(uri, name, key, file, doc, sizes, password))
                     }
                 }
             }

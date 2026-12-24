@@ -5,13 +5,12 @@
 Teaspoon Apps makes these Android apps:
 
 - Teaspoon PDF
-- Teaspoon PDF Tools
 - Teaspoon Scanner
 - Teaspoon Photo Size
 - Teaspoon Passport Photo
 - Teaspoon Magnifier
 
-This policy covers all six.
+This policy covers all five.
 
 ## The short answer
 
@@ -23,7 +22,7 @@ The apps have no account, no ads and no analytics.
 
 An app reads only a file that you choose, or that you send to it from another app. It never looks through your files by itself.
 
-- PDF and PDF Tools read PDFs. PDF Tools also reads photos.
+- PDF reads the PDFs and photos that you choose.
 - Photo Size reads the photos that you choose.
 - Scanner and Passport Photo read photos that you take with the camera app of the phone, and photos that you choose.
 - Magnifier reads no files. It shows what the camera sees.
@@ -36,7 +35,7 @@ An app keeps this in its own private storage. No other app can read it. We canno
 - **A small picture** of a page or of the photo, for the list. In the PDF app, it shows the page where you stopped.
 - **The page where you stopped.** Only the PDF app keeps this.
 - **A copy of a file.** Only the PDF app does this, and only when another app lets it read the file once. The copies are at most 50 MB together.
-- **Your signatures.** Only PDF Tools keeps them.
+- **Your signatures.** Only the PDF app keeps them.
 - **A scan that is not finished.** Only Scanner keeps it. This holds your photos and the page edges that you set.
 - **The photo that you work on.** Only Passport Photo keeps it. It deletes the photo when you leave the screen. The app looks for the head on the phone itself. It does not know who the person is, and it keeps nothing about the face.
 - **Your choices**, such as tiles or a list. Passport Photo also keeps the last size that you typed. Photo Size and Passport Photo on Android 9 and older also keep the folder that you chose for new photos. Magnifier keeps the last zoom and colors, and that you refused the camera.
@@ -53,7 +52,7 @@ The apps keep this data until you delete it.
 
 - **A file in the list:** press the remove button on its row. This also deletes its picture, its copy and the place where you stopped.
 - **The whole list:** press "Clear all".
-- **A signature:** in PDF Tools, open the list of signatures and press the remove button next to it.
+- **A signature:** in the PDF app, open the list of signatures and press the remove button next to it.
 - **A scan that is not finished:** in Scanner, press "Delete all pages". Scanner also deletes the scan when it saves the PDF.
 - **Everything:** clear the storage of the app in the settings of Android, or uninstall it.
 

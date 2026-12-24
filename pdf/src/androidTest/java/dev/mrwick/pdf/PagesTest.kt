@@ -1,4 +1,4 @@
-package dev.mrwick.pdftools
+package dev.mrwick.pdf
 
 import android.graphics.RectF
 import androidx.test.ext.junit.runners.AndroidJUnit4

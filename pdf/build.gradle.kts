@@ -4,13 +4,14 @@ android {
     namespace = "dev.mrwick.pdf"
     defaultConfig {
         applicationId = "com.teaspoonapps.pdf"
-        versionCode = 12
-        versionName = "0.9"
+        versionCode = 13
+        versionName = "0.10"
     }
 }
 
 dependencies {
     implementation(project(":shared:ui"))
     implementation(project(":shared:files"))
+    implementation(project(":shared:photos"))
     implementation(project(":shared:pdfium"))
 }

@@ -1,7 +1,8 @@
-package dev.mrwick.pdftools
+package dev.mrwick.pdf
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -36,6 +37,7 @@ import android.widget.Toast
 import dev.mrwick.files.Recents
 import dev.mrwick.files.byName
 import dev.mrwick.files.chosen
+import dev.mrwick.files.clipOf
 import dev.mrwick.files.delete
 import dev.mrwick.files.deliver
 import dev.mrwick.files.disk
@@ -69,6 +71,21 @@ private const val SAVE = 1
 private const val PHOTO = 2
 private const val EXPORT = 3
 
+private const val FIRST = "first"
+private const val PASSWORD = "password"
+
+/** Android's file picker, for one or more PDFs and images. */
+val chooseFiles: Intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+    .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/*")).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+
+/** Opens the pages of [uris], or the editor on page [first]. [password] is the one of a single PDF. After a save, the result is the intent that opens the new PDF. */
+fun pagesScreen(context: Context, uris: List<Uri>, first: Int? = null, password: String? = null): Intent {
+    val intent = Intent(context, PagesActivity::class.java).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra(PASSWORD, password)
+    if (first != null) intent.putExtra(FIRST, first)
+    intent.clipData = clipOf(uris)
+    return intent
+}
+
 /** Below this, "Save" does not ask how big the PDF can be. */
 private const val SMALL_FILE = 200_000
 
@@ -93,6 +110,10 @@ class PagesActivity : Activity() {
     private var password: String? = null // For the new PDF.
     private var saveTo: Uri? = null // The file picker can answer before the PDFs are open again.
     private var lastSaved: List<Page>? = null
+    private var newest: Intent? = null // Opens the PDF that you saved last.
+    private var lastEdited = -1 // The id of a page.
+    private var editFirst = false // Open the editor when the file is open.
+    private val fromReader get() = intent.hasExtra(FIRST) // You came for one page, not for the grid.
     private val filled = HashMap<Int, List<Answer>>() // What the open forms show now.
 
     private lateinit var grid: GridView
@@ -141,8 +162,14 @@ class PagesActivity : Activity() {
         findViewById<View>(R.id.save).setOnClickListener { chooseKind() }
         findViewById<View>(R.id.edit_first).setOnClickListener { edit(pages.all.firstOrNull()) }
         findViewById<View>(R.id.edit_selected).setOnClickListener { edit(pages.toSave.firstOrNull()) }
-        if (state == null) waiting += intent.chosen()
-        else {
+        if (state == null) {
+            waiting += intent.chosen()
+            editFirst = fromReader
+            if (editFirst) gridScreen.visibility = View.INVISIBLE // No flash of the grid before the editor.
+        } else {
+            @Suppress("DEPRECATION") // The new call needs Android 13.
+            newest = state.getParcelable("newest")
+            if (newest != null) setResult(RESULT_OK, newest)
             val files = state.uris("files")
             val list = state.getIntArray("pages")!!.asList().chunked(4) { (id, source, index, turns) ->
                 Page(id, source, index, turns, answers = state.getIntArray("answers $source")?.asList().orEmpty().chunked(2).zip(state.getStringArray("values $source").orEmpty()) { (page, field), it -> Answer(page, field, it) })
@@ -184,6 +211,7 @@ class PagesActivity : Activity() {
         out.putInt("editing", old?.editing ?: editor.id)
         out.putIntArray("selected", (old?.selected ?: pages.selected).toIntArray())
         out.putBoolean("changed", changed)
+        out.putParcelable("newest", newest)
         out.putInt("size", size.ordinal)
         out.putString("password", password) // Without it, a save after a new start would not lock the PDF. Android keeps this in memory only.
     }
@@ -208,11 +236,16 @@ class PagesActivity : Activity() {
         opening = uri
         val spinner = findViewById<View>(R.id.spinner)
         // No flash on a fast open.
-        if (uri != null) spinner.postDelayed({ if (opening != null && sources.isEmpty()) spinner.visibility = View.VISIBLE }, 300)
+        if (uri != null) spinner.postDelayed({ if (opening != null && sources.isEmpty()) { spinner.visibility = View.VISIBLE; gridScreen.visibility = View.VISIBLE } }, 300)
         else spinner.visibility = View.GONE
         if (uri == null) {
             if (sources.isEmpty()) return finish()
             refresh()
+            if (editFirst) {
+                editFirst = false
+                gridScreen.visibility = View.VISIBLE
+                edit(pages.all.getOrNull(intent.getIntExtra(FIRST, 0)))
+            }
             saveTo?.let { save(pages.toSave, it) }
             saveTo = null
             return
@@ -233,7 +266,7 @@ class PagesActivity : Activity() {
             refresh()
             openNext()
         }
-        if (image) openImage(uri, done) else openPdf(uri, saved, done)
+        if (image) openImage(uri, done) else openPdf(uri, saved, if (sources.isEmpty()) intent.getStringExtra(PASSWORD) else null, done)
     }
 
     private fun tell(text: String) = Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
@@ -390,10 +423,12 @@ class PagesActivity : Activity() {
     private fun edit(page: Page?) {
         if (page == null) return
         if (!editor.open(page)) return tell(getString(R.string.cannot_edit))
+        lastEdited = page.id
         gridScreen.visibility = View.GONE
     }
 
     private fun closeEditor() {
+        if (fromReader && !changed) return finish()
         gridScreen.visibility = View.VISIBLE
         refresh()
     }
@@ -407,7 +442,7 @@ class PagesActivity : Activity() {
         if (place + step !in pages.all.indices) return false
         pages.change(pages.moved(setOf(id), place + step))
         refresh()
-        cell.announceForAccessibility(getString(R.string.page, place + step + 1))
+        cell.announceForAccessibility(getString(R.string.page_number, place + step + 1))
         return true
     }
 
@@ -574,7 +609,7 @@ class PagesActivity : Activity() {
                     unlocked -> rewrite(smallest, list.size, null, ::forgetPassword)
                     else -> smallest
                 }
-                disk.execute { finishSave(list, ready, to, picture, unlocked, password != null, note) }
+                disk.execute { finishSave(list, ready, to, picture, unlocked, password, note) }
             }
         }
     }
@@ -657,7 +692,8 @@ class PagesActivity : Activity() {
     }
 
     /** [part] is null if something went wrong. */
-    private fun finishSave(list: List<Page>, part: File?, to: Uri, picture: Bitmap?, unlocked: Boolean, locked: Boolean, note: String?) {
+    private fun finishSave(list: List<Page>, part: File?, to: Uri, picture: Bitmap?, unlocked: Boolean, password: String?, note: String?) {
+        val locked = password != null
         // The owner of a locked file did not want it to be readable in a list.
         val done = part != null && deliver(part, to, list.size, saved, if (unlocked || locked) null else picture, locked)
         if (part == null) delete(to)
@@ -666,17 +702,32 @@ class PagesActivity : Activity() {
         runOnUiThread {
             saving = false
             progress = null
-            if (done) lastSaved = list
+            if (done) {
+                lastSaved = list
+                newest = readerScreen(this, to, list.indexOfFirst { it.id == lastEdited }.takeIf { it >= 0 }, password)
+                setResult(RESULT_OK, newest)
+            }
             when {
                 !done -> tell(getString(R.string.cannot_save))
                 isFinishing || isDestroyed -> tell(getString(Ui.string.saved))
                 else -> Ask(
                     this, Ui.string.saved, listOfNotNull(name, note, if (locked) getString(R.string.saved_locked) else if (unlocked) getString(R.string.saved_unlocked) else null).joinToString("\n\n"),
                     yes = Ui.string.share, no = Ui.string.done,
-                ) { share(to) }.show()
+                ) { share(to) }.apply {
+                    add(TextView(this@PagesActivity, null, 0, Ui.style.TextButton).apply {
+                        setText(R.string.open_saved)
+                        setOnClickListener { dismiss(); openSaved() }
+                    })
+                }.show()
             }
             if (!isDestroyed) refresh()
         }
+    }
+
+    /** The screen that started this one opens the new PDF. If you came from another app, this one does it. */
+    private fun openSaved() {
+        if (callingActivity?.packageName != packageName) startActivity(newest)
+        finish()
     }
 
     private fun share(uri: Uri) {

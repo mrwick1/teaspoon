@@ -1,4 +1,4 @@
-package dev.mrwick.pdftools
+package dev.mrwick.pdf
 
 import dev.mrwick.pdfium.Answer
 import dev.mrwick.ui.GridDrag

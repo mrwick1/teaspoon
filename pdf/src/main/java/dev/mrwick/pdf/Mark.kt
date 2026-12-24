@@ -1,4 +1,4 @@
-package dev.mrwick.pdftools
+package dev.mrwick.pdf
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory

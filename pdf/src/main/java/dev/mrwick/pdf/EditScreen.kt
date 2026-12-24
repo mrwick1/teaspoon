@@ -1,4 +1,4 @@
-package dev.mrwick.pdftools
+package dev.mrwick.pdf
 
 import android.app.Activity
 import android.content.Context
@@ -216,7 +216,7 @@ class EditScreen(
         val place = pages.all.indexOf(page)
         val mark = page.marks.getOrNull(selected)
         view.findViewById<TextView>(Ui.id.title).run {
-            val new = activity.getString(R.string.page_of, place + 1, pages.all.size)
+            val new = activity.getString(R.string.page, place + 1, pages.all.size)
             if (text.toString() != new) text = new // A screen reader says each change.
         }
         fun show(id: Int, on: Boolean, off: Int = View.GONE) {

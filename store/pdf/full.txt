@@ -1,26 +1,44 @@
-You only want to read a PDF. No ads, no account, no "try premium". Open it and read.
+Someone sends you a PDF. Open it and read. If it is a form, fill it in, sign it and send it back. You need no printer.
 
-WHAT IT DOES
+READ
 • It opens a PDF on the page where you stopped.
 • It shows your last 20 PDFs, each with a picture of that page.
 • Search finds a word and marks it on the pages.
 • Dark pages are easier on your eyes at night.
 • You can print a PDF or share it.
-• It opens PDFs that have a password. It never saves the password.
+
+FILL IN AND SIGN
+• Tap the pen to write on the page you read.
+• Tap a box in a form and type.
+• Draw your signature with a finger, or use a photo of it. It stays on your phone.
+• Highlight text in yellow, green or pink.
+• Draw on a page with a finger, for example to circle a word.
+
+PAGES
+• Combine PDFs and photos into one PDF.
+• Move, turn and delete pages.
+• Save only the pages you need.
+
+SAVE
+• Make a big PDF smaller, so it is easier to send. Only the pictures change. The text stays sharp.
+• Lock a PDF with a password. If you know the password of a PDF, you can also take it off.
+• The app saves a new PDF. Your own file does not change, unless you choose to replace it.
 
 NO ADS, NO TRACKING
 • The app has no internet permission, so it can't send your files anywhere. Android shows the permissions, so you can check.
-• No account. Nothing to pay for inside the app.
-• It sees only the PDFs you open. One tap clears the list.
+• No account. No watermark. Nothing to pay for inside the app.
+• It sees only the files you choose.
 
 SMALL AND SIMPLE
-• The download is about 3.5 MB.
+• The download is about 3.6 MB.
 • It works without internet, on Android 8 and newer. We test it with 1 GB of memory.
 • It works with large text. With the TalkBack screen reader, you hear the page paragraph by paragraph.
 
 GOOD TO KNOW
-• This app only reads. To sign, fill in a form or combine PDFs, use Teaspoon PDF Tools.
+• It can't change text that is already in a PDF.
 • Search can't find words in a scan, because a scan is a picture.
+• The signature is a picture of your signature, not a digital certificate.
+• If you forget the password of a PDF, nobody can open it, and we can't help.
 
 The code is public: https://github.com/mrwick1/teaspoon
 Privacy policy: https://teaspoon.mrwick.dev/privacy.html
