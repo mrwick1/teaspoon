@@ -76,21 +76,30 @@ class Store(private val activity: Activity) {
 
     // Older versions
 
+    /** The version from before the last save. */
     fun backup(uri: Uri): File? = folder(backups, uri).takeIf(File::exists)
 
-    /** Makes the old version a draft. It is only in the file of the person after they press Save. */
-    fun goBack(open: Open) = synchronized(lock) {
+    /** The version from before the first save. Null if that is the same one. */
+    fun original(uri: Uri): File? {
+        val last = backup(uri) ?: return null
+        return first(last).takeIf { it.exists() && key(it) != key(last) }
+    }
+
+    private fun first(last: File) = File(last.path + ".first")
+
+    /** Makes the [old] version a draft. It is only in the file of the person after they press Save. */
+    fun goBack(open: Open, old: File) = synchronized(lock) {
         val folder = folder(drafts, open.uri)
         folder.deleteRecursively()
         folder.mkdirs()
-        backup(open.uri)!!.copyTo(File(folder, "base"))
+        old.copyTo(File(folder, "base"))
         whole(File(folder, "info")) { it.writeText(JSONObject().put("key", open.key).put("uri", open.uri.toString()).toString()) }
     }
 
     /** Forgets all that we keep for a document. The file of the person stays. */
     fun forget(uri: Uri) = synchronized(lock) {
         drop(uri)
-        folder(backups, uri).delete()
+        folder(backups, uri).let { it.delete(); first(it).delete() }
     }
 
     fun forgetAll() = synchronized(lock) {
@@ -178,7 +187,7 @@ class Store(private val activity: Activity) {
 
     /**
      * Writes the document over its own file. The version from before your changes goes to [backups]
-     * first. If something goes wrong halfway, that version goes back in the file.
+     * first, and the very first one stays there. If something goes wrong halfway, that version goes back in the file.
      */
     fun save(open: Open, pieces: List<Piece>, recents: Recents): Saved {
         val new = File.createTempFile("save", null, activity.cacheDir)
@@ -192,8 +201,12 @@ class Store(private val activity: Activity) {
             }
             if (key(old) != open.key) return Saved.CHANGED // Another app wrote in it since you opened it.
             synchronized(lock) {
-                whole(folder(backups, open.uri)) { old.copyTo(it, overwrite = true) }
-                backups.listFiles()!!.sortedByDescending(File::lastModified).drop(20).forEach(File::delete)
+                val last = folder(backups, open.uri)
+                // Version 0.1 kept only the last one. Then that is the oldest that we have.
+                if (!first(last).exists()) whole(first(last)) { (if (last.exists()) last else old).copyTo(it, overwrite = true) }
+                whole(last) { old.copyTo(it, overwrite = true) }
+                // Both versions of the 20 documents that you saved last.
+                backups.listFiles()!!.groupBy { it.name.substringBefore('.') }.values.sortedByDescending { it.maxOf(File::lastModified) }.drop(20).flatten().forEach(File::delete)
             }
             val key = key(new)
             if (!write(new, open.uri, key)) {
