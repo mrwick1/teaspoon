@@ -1,6 +1,6 @@
 # Testing on emulators
 
-How to get the two test phones from [decision 20](../docs/decisions.md#20-the-rules-for-every-app). You still need a real phone before a release.
+How to get the two test phones that each release needs: a weak one and a strong one. You still need a real phone before a release.
 
 ## Weak phone
 
