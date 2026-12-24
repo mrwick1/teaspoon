@@ -20,5 +20,11 @@
     <string name="turned">Turned to the right</string>
     <string name="move_earlier">Move one place earlier</string>
     <string name="move_later">Move one place later</string>
+    <string name="search">Search</string>
+    <string name="search_close">Close search</string>
+    <string name="next">Next match</string>
+    <string name="previous">Previous match</string>
+    <string name="no_match">None</string>
+    <string name="more">More</string>
     <plurals name="pages"><item quantity="one">%d page</item><item quantity="other">%d pages</item></plurals>
 </resources>

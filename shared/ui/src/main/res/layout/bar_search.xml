@@ -1,0 +1,35 @@
+<!-- The search in a document. It takes the place of the title in the bar. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/search_row"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center_vertical"
+    android:paddingHorizontal="4dp"
+    android:visibility="gone">
+
+    <ImageButton android:id="@+id/search_close" style="@style/BarButton" android:contentDescription="@string/search_close" android:src="@drawable/close" />
+
+    <EditText
+        android:id="@+id/query"
+        style="@style/Body"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginHorizontal="4dp"
+        android:layout_weight="1"
+        android:background="@null"
+        android:imeOptions="actionSearch|flagNoExtractUi"
+        android:importantForAutofill="no"
+        android:inputType="text|textNoSuggestions"
+        android:textColorHint="@color/text_quiet" />
+
+    <TextView
+        android:id="@+id/found"
+        style="@style/Quiet"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
+        android:fontFeatureSettings="tnum" />
+
+    <ImageButton android:id="@+id/previous" style="@style/BarButton" android:contentDescription="@string/previous" android:src="@drawable/up" />
+    <ImageButton android:id="@+id/next" style="@style/BarButton" android:contentDescription="@string/next" android:src="@drawable/down" />
+</LinearLayout>

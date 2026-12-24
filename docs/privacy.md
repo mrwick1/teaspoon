@@ -9,8 +9,9 @@ Teaspoon Apps makes these Android apps:
 - Teaspoon Photo Size
 - Teaspoon Passport Photo
 - Teaspoon Magnifier
+- Teaspoon Documents
 
-This policy covers all five.
+This policy covers all six.
 
 ## The short answer
 
@@ -20,12 +21,13 @@ The apps have no account, no ads and no analytics.
 
 ## What the apps read
 
-An app reads only a file that you choose, or that you send to it from another app. It never looks through your files by itself.
+An app reads only a file that you choose, or that you send to it from another app. Documents can also look in one folder, but only after you choose it. No app looks through your other files.
 
 - PDF reads the PDFs and photos that you choose.
 - Photo Size reads the photos that you choose.
 - Scanner and Passport Photo read photos that you take with the camera app of the phone, and photos that you choose.
 - Magnifier reads no files. It shows what the camera sees.
+- Documents reads the Word files that you choose. If you choose a folder, it lists the Word files in it and in the folders inside it.
 
 ## What the apps keep on the phone
 
@@ -33,12 +35,14 @@ An app keeps this in its own private storage. No other app can read it. We canno
 
 - **A list of recent files.** It holds the name, the address, the number of pages and the size of each file. Each app has its own list. The list holds at most 20 files.
 - **A small picture** of a page or of the photo, for the list. In the PDF app, it shows the page where you stopped.
-- **The page where you stopped.** Only the PDF app keeps this.
-- **A copy of a file.** Only the PDF app does this, and only when another app lets it read the file once. The copies are at most 50 MB together.
+- **The place where you stopped.** Only the PDF app and Documents keep this.
+- **A copy of a file.** Only the PDF app and Documents do this, and only when another app lets it read the file once. The copies of one app are at most 50 MB together.
+- **Changes that you did not save.** Only Documents keeps them, with a copy of the document, so you do not lose them if the app closes. It deletes them when you save them or throw them away.
+- **The version from before your last save.** Only Documents keeps this, so you can go back. It keeps one for each document, and at most 20.
 - **Your signatures.** Only the PDF app keeps them.
 - **A scan that is not finished.** Only Scanner keeps it. This holds your photos and the page edges that you set.
 - **The photo that you work on.** Only Passport Photo keeps it. It deletes the photo when you leave the screen. The app looks for the head on the phone itself. It does not know who the person is, and it keeps nothing about the face.
-- **Your choices**, such as tiles or a list. Passport Photo also keeps the last size that you typed. Photo Size and Passport Photo on Android 9 and older also keep the folder that you chose for new photos. Magnifier keeps the last zoom and colors, and that you refused the camera.
+- **Your choices**, such as tiles or a list. Passport Photo also keeps the last size that you typed. Photo Size and Passport Photo on Android 9 and older also keep the folder that you chose for new photos. Documents keeps the folder that you chose and the size of the text. Magnifier keeps the last zoom and colors, and that you refused the camera.
 
 An app also makes short-lived copies of your files while it works. It deletes each copy when the work ends. The share copy of Scanner and the small photos of Photo Size stay until the next time that you share or choose photos. Android can empty this storage at any time.
 
@@ -50,7 +54,7 @@ The apps do not allow backups, so Android does not copy this data to Google or t
 
 The apps keep this data until you delete it.
 
-- **A file in the list:** press the remove button on its row. This also deletes its picture, its copy and the place where you stopped.
+- **A file in the list:** press the remove button on its row. This also deletes its picture, its copy and the place where you stopped. In Documents, it also deletes the changes that you did not save and the version from before your last save.
 - **The whole list:** press "Clear all".
 - **A signature:** in the PDF app, open the list of signatures and press the remove button next to it.
 - **A scan that is not finished:** in Scanner, press "Delete all pages". Scanner also deletes the scan when it saves the PDF.
@@ -64,8 +68,9 @@ A file leaves an app only when you ask for it.
 
 - You press Share. Android then shows the apps that can take the file, and you choose one.
 - You press Print. Android then sends the PDF to the printer service that you choose.
+- You press Save in Documents. This writes your changes in the file that you opened.
 - You save a new file in a place that you choose. Photo Size and Passport Photo save new photos in Pictures/Teaspoon, or in the folder that you choose on Android 9 and older.
-- You press "Read all" in the privacy card, or "Read the rules" for a UK photo in Passport Photo. The browser of your phone then opens that page. The apps themselves do not use the internet.
+- You press "Read all" in the privacy card, or "Read the rules" for a UK photo in Passport Photo, or you open a link in a document. Documents shows you the address first. The browser of your phone then opens that page. The apps themselves do not use the internet.
 
 Those other apps have their own privacy policies. We do not see what they do with the file.
 

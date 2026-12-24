@@ -33,18 +33,21 @@ fun Activity.takePhoto(request: Int): Boolean {
     }
 }
 
+/** The type of a Word file. */
+const val DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
 /** The address of a file in the folder "share" of the cache, for the app that you share it with. */
 fun Context.sharedFile(name: String) = address("share/${Uri.encode(name)}")
 
 private fun Context.address(path: String): Uri = Uri.parse("content://$packageName.files/$path")
 
-/** Lets the camera app write one photo, and the app that you share with read one PDF. The app puts it in its manifest, with the authority "<id of the app>.files". */
+/** Lets the camera app write one photo, and the app that you share with read one file. The app puts it in its manifest, with the authority "<id of the app>.files". */
 class FilesProvider : ContentProvider() {
     private fun camera(uri: Uri) = uri.path == "/camera.jpg"
     private fun shared(uri: Uri) = File(File(context!!.cacheDir, "share"), File(uri.lastPathSegment!!).name)
 
     override fun onCreate() = true
-    override fun getType(uri: Uri) = if (camera(uri)) "image/jpeg" else "application/pdf"
+    override fun getType(uri: Uri) = if (camera(uri)) "image/jpeg" else if (shared(uri).name.endsWith(".docx")) DOCX else "application/pdf"
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor =
         if (camera(uri)) ParcelFileDescriptor.open(context!!.cameraPhoto, ParcelFileDescriptor.parseMode(mode))
