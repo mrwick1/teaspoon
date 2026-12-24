@@ -1,5 +1,6 @@
 package dev.mrwick.pdf
 
+import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -39,10 +40,11 @@ sealed class Thing {
 
 /** Text with letters of [Words.SIZE] units. A line gets no longer than [wrap]. [font] is a sum of [Words.SERIF] and so on. */
 class Words(val text: String, val wrap: Float, val font: Int = 0) : Thing() {
+    @SuppressLint("WrongConstant") // The bold and italic parts of [font] are a style.
     private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
         textSize = SIZE
         // The start is the usual font of the phone.
-        if (font != 0) typeface = Typeface.create(if (font and MONO != 0) Typeface.MONOSPACE else if (font and SERIF != 0) Typeface.SERIF else Typeface.SANS_SERIF, font and (BOLD or ITALIC))
+        if (font != 0) typeface = Typeface.create(if (font and MONO != 0) Typeface.MONOSPACE else if (font and SERIF != 0) Typeface.SERIF else Typeface.SANS_SERIF, font and Typeface.BOLD_ITALIC)
     }
     private val layout = min(wrap, Layout.getDesiredWidth(text, paint)).let {
         StaticLayout.Builder.obtain(text, 0, text.length, paint, ceil(it).toInt().coerceAtLeast(1)).build()
