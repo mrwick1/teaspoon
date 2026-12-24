@@ -1,0 +1,37 @@
+A form or an office wants a photo in an exact size. Take one at home, and this app cuts it to that size.
+
+1. Pick what the photo is for.
+2. Take a photo, or choose one.
+3. The app puts the head between two lines. Check it, and move or zoom if you need to.
+4. Save the photo, or make a sheet to print.
+
+SIZES
+• India passport: 35 × 45 mm, up to 250 KB
+• US passport or visa: 2 × 2 inches, up to 240 KB
+• Many other countries: 35 × 45 mm
+• Bank exam (IBPS): 200 × 230 pixels, 20 to 50 KB
+• Your own size, in mm or pixels, with a KB limit if you need one
+
+PRINT IT
+• Make one picture with many copies, for 4 × 6 inch or A4 paper. A print shop can print it.
+
+GOOD TO KNOW
+• The app only cuts and resizes. It does not change your face or the background, because many offices refuse changed photos. If the wall is dark or not plain, the app tells you.
+• The US says that you must not change a photo with an app, so they can refuse it.
+• The UK refuses photos that you cut. The app tells you what to do instead.
+• Rules change. Read the rules of your office before you send a photo.
+
+NO ADS, NO TRACKING
+• The app has no internet permission, so it can't send your photo anywhere. Android shows the permissions, so you can check.
+• No account. Nothing to pay for inside the app.
+• The app deletes its copy of the photo when you leave the screen. The photos you save are yours.
+
+SMALL AND SIMPLE
+• The download is less than 0.1 MB.
+• It works without internet, on Android 8 and newer.
+• It works with large text and with the TalkBack screen reader.
+
+This app is not from a government or an exam office, and has no connection to one. Where the sizes come from: https://github.com/mrwick1/teaspoon/blob/main/docs/passport-sizes.md
+
+The code is public: https://github.com/mrwick1/teaspoon
+Privacy policy: https://teaspoon.mrwick.dev/privacy.html
