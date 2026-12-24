@@ -1,4 +1,4 @@
-package dev.mrwick.pdftools
+package dev.mrwick.pdf
 
 import android.annotation.SuppressLint
 import android.content.Context

@@ -34,13 +34,13 @@ main h2 { font-size: 44px; }
 #apps .lead { margin-top: 12px; }
 .apps { margin-top: 32px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 20px; list-style: none; padding: 0; }
 .apps li { grid-column: span 2; display: flex; flex-direction: column; justify-content: space-between; gap: 28px; height: 600px; padding: 28px 28px 0; border-radius: 28px; overflow: clip; color: #fff; }
-.apps .wide { grid-column: span 3; flex-direction: row; align-items: flex-start; height: auto; padding-bottom: 28px; }
+.apps .wide { grid-column: span 6; flex-direction: row; align-items: flex-start; height: auto; padding-bottom: 28px; }
 .apps .wide > * { flex: 1 1 0; min-width: 0; }
 .apps img { flex: none; }
 .apps li:not(.wide) img { width: 86%; margin: 0 auto auto; }
-.apps .pdf { background: #b92f28; } .apps .tools { background: #7440b0; } .apps .scanner { background: #1b64bd; } .apps .photo { background: #a84e0a; } .apps .passport { background: #08727c; }
+.apps .pdf { background: #b92f28; } .apps .scanner { background: #1b64bd; } .apps .photo { background: #a84e0a; } .apps .passport { background: #08727c; }
 .icon { display: block; width: 52px; height: 52px; background: #fff; border-radius: 12px; }
-.pdf .icon { color: #c8322b; } .tools .icon { color: #7440b0; } .scanner .icon { color: #1f6fd1; } .photo .icon { color: #b0520a; } .passport .icon { color: #08727c; }
+.pdf .icon { color: #c8322b; } .scanner .icon { color: #1f6fd1; } .photo .icon { color: #b0520a; } .passport .icon { color: #08727c; }
 .apps h3 { font-size: 30px; margin-top: 18px; }
 .apps p { margin-top: 10px; }
 
@@ -89,6 +89,7 @@ footer a { display: inline-block; padding: 10px 0; }
 
 @media (max-width: 960px) {
   .hero { grid-template-columns: minmax(0, 1fr); padding-top: 24px; }
+  .apps .wide img + img { display: none; }
   .apps li, .apps .wide { grid-column: span 6; flex-direction: row; align-items: flex-start; height: 440px; padding-bottom: 0; }
   .apps li > div, .apps li:not(.wide) img { flex: 1 1 0; min-width: 0; width: 0; margin: 0; }
 }

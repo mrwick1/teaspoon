@@ -2,7 +2,7 @@
 
 The text and pictures of each app on Google Play. Each folder has the title, the short text, the full text, the icon, the banner (`feature.png`) and the screenshots in their order.
 
-The folder names are the same as the folders of the apps: [pdf](pdf), [tools](tools), [scanner](scanner), [photo](photo) and [passport](passport).
+The folder names are the same as the folders of the apps: [pdf](pdf), [scanner](scanner), [photo](photo) and [passport](passport).
 
 The screenshots show the real apps on an Android 16 emulator. The banners use the same photos and papers. [Decision 41](../docs/decisions.md#41-how-we-write-the-google-play-pages) says how we write a page.
 

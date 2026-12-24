@@ -52,7 +52,7 @@ def table(title, ours, apps):
     return f'<h2 id="{title.split()[0].lower()}">{title}</h2>\n<div class="scroll" tabindex="0" role="region" aria-label="{title}"><table><thead><tr>{heads}</tr></thead><tbody>{rows}</tbody></table></div>'
 
 
-ours = {"PDF apps": ["Teaspoon PDF", "Teaspoon PDF Tools"], "Scanner apps": ["Teaspoon Scanner"], "Photo size apps": ["Teaspoon Photo Size"]}
+ours = {"PDF apps": ["Teaspoon PDF"], "Scanner apps": ["Teaspoon Scanner"], "Photo size apps": ["Teaspoon Photo Size"]}
 words = {
     "dots": dots(),
     "tables": "\n".join(table(title, ours[title], apps) for title, apps in facts["groups"].items()),

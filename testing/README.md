@@ -40,7 +40,7 @@ adb shell settings put secure tts_default_synth com.reecedunn.espeak
 Now `talkback.py` can use an app the way a blind person does:
 
 ```sh
-testing/talkback.py 5554 on start:com.teaspoonapps.pdftools next next "until:Choose files" tap
+testing/talkback.py 5554 on start:com.teaspoonapps.pdf next next "until:Open files" tap
 testing/talkback.py 5554 off
 ```
 

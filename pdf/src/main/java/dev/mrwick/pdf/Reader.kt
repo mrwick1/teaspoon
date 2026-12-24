@@ -3,6 +3,7 @@ package dev.mrwick.pdf
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -31,9 +32,10 @@ class Reader(
     private val uri: Uri,
     private val key: String,
     private val file: ParcelFileDescriptor,
-    val locked: Boolean,
+    private val password: String?,
     val pages: PagesView,
 ) : FrameLayout(activity) {
+    val locked get() = password != null
 
     private val settings = activity.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val finder = Finder(pages.doc, pages.count, ::showFound)
@@ -68,6 +70,7 @@ class Reader(
             tooltipText = name // A long press shows a name that is too long for the bar.
         }
         findViewById<View>(Ui.id.back).setOnClickListener { activity.finish() }
+        findViewById<View>(R.id.write).setOnClickListener { edit(pages.currentPage()) }
         findViewById<View>(R.id.search).setOnClickListener { openSearch() }
         findViewById<View>(R.id.more).setOnClickListener(::showMenu)
         findViewById<View>(R.id.search_close).setOnClickListener { closeSearch() }
@@ -114,6 +117,7 @@ class Reader(
             printer.print(name, Printing(name, pages, file, locked), null)
             true
         }
+        menu.menu.add(R.string.change_pages).setOnMenuItemClickListener { edit(null); true }
         menu.menu.add(R.string.dark_pages).setCheckable(true).setChecked(pages.dark).setOnMenuItemClickListener {
             pages.dark = !pages.dark
             settings.edit().putBoolean("dark_pages", pages.dark).apply()
@@ -122,14 +126,20 @@ class Reader(
         menu.show()
     }
 
+    /** The private copy of a file that another app let us read only once, or null. */
+    private fun copy() = Recents(activity).all().find { it.key == key && it.uri.scheme == "file" }
+
+    /** Opens the editor on [page], or on the list of pages. */
+    private fun edit(page: Int?) = activity.startActivityForResult(pagesScreen(activity, listOf(copy()?.uri ?: uri), page, password), EDIT)
+
     private fun share() {
-        val copy = Recents(activity).all().find { it.key == key && it.uri.scheme == "file" }
+        val copy = copy()
         val address = if (copy == null) uri else Uri.parse("content://com.teaspoonapps.pdf.copies/$key/${Uri.encode(name)}")
         val send = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, address)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = ClipData.newRawUri(null, address) // Lets the share screen itself read the name.
         try {
-            activity.startActivity(Intent.createChooser(send, null))
+            activity.startActivity(Intent.createChooser(send, null).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(activity, PagesActivity::class.java))))
         } catch (e: RuntimeException) { // The app that sent the file does not let us pass it on, or the copy is gone.
             Toast.makeText(activity, Ui.string.cannot_share, Toast.LENGTH_LONG).show()
         }

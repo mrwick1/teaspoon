@@ -1,4 +1,4 @@
-package dev.mrwick.pdftools
+package dev.mrwick.pdf
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -55,7 +55,7 @@ class PageCell(context: Context, private val move: (PageCell, Int) -> Boolean) :
         this.points = points
         this.chosen = chosen
         number = "%d".format(place + 1)
-        contentDescription = resources.getString(R.string.page, place + 1)
+        contentDescription = resources.getString(R.string.page_number, place + 1)
         // Read here, so that they follow dark mode.
         brand.color = context.getColor(Ui.color.brand_text)
         text.color = context.getColor(if (chosen) Ui.color.brand_text else Ui.color.text)

@@ -1,6 +1,7 @@
 package dev.mrwick.pdf
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -9,16 +10,24 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import dev.mrwick.files.Recents
+import dev.mrwick.files.byName
+import dev.mrwick.files.chosen
 import dev.mrwick.files.disk
-import dev.mrwick.files.fingerprint
 import dev.mrwick.pdfium.Opened
 import dev.mrwick.pdfium.openPdf
+import dev.mrwick.photos.isImage
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.Row
 import dev.mrwick.ui.StartScreen
 import dev.mrwick.ui.setScreen
 import java.io.IOException
+
+private const val OPEN = 0
+const val EDIT = 1
+
+private const val PAGE = "page"
+private const val PASSWORD = "password"
 
 /** Shows the start screen, or a document if the intent has one. */
 class MainActivity : Activity() {
@@ -30,11 +39,12 @@ class MainActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val uri = intent.data ?: return showStart()
+        if (state != null) intent.removeExtra(PAGE) // Android ended the activity. Go back to where you stopped.
         val spinner = ProgressBar(this)
         spinner.visibility = View.INVISIBLE
         spinner.postDelayed({ spinner.visibility = View.VISIBLE }, 300) // No flash on a fast open.
         setScreen(spinner, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-        openPdf(uri, recents) {
+        openPdf(uri, recents, intent.getStringExtra(PASSWORD)) {
             when (it) {
                 is Opened.Pdf -> show(it)
                 Opened.Missing -> { recents.remove(uri); showStart(R.string.cannot_find) }
@@ -45,9 +55,9 @@ class MainActivity : Activity() {
     }
 
     private fun show(from: Opened.Pdf) {
-        val pages = PagesView(this, from.doc, from.sizes, recents.position(from.key))
+        val pages = PagesView(this, from.doc, from.sizes, intent.takeIf { it.hasExtra(PAGE) }?.getIntExtra(PAGE, 0)?.toFloat() ?: recents.position(from.key))
         val copy = from.file.dup() // The reader can close its file before the list has its copy.
-        val view = Reader(this, from.name, from.uri, from.key, from.file, from.locked, pages)
+        val view = Reader(this, from.name, from.uri, from.key, from.file, from.password, pages)
         reader = view
         key = from.key
         setScreen(view)
@@ -67,9 +77,7 @@ class MainActivity : Activity() {
         val screen = StartScreen(this, heading = R.string.recent, empty = R.string.empty, button = R.string.open_pdf)
         if (message != null) screen.showMessage(message)
         screen.button.setOnClickListener {
-            startActivityForResult(
-                Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf"), 0
-            )
+            startActivityForResult(chooseFiles, OPEN)
         }
         screen.clear.setOnClickListener {
             Ask(this, R.string.clear_title, getString(R.string.clear_text), yes = Ui.string.clear) {
@@ -98,10 +106,18 @@ class MainActivity : Activity() {
 
     /** A document gets its own screen, so Back returns to the start screen. */
     private fun openScreen(uri: Uri) =
-        startActivity(Intent(this, javaClass).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        startActivity(readerScreen(this, uri))
 
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
-        openScreen(data?.data ?: return)
+        if (request == EDIT) { // You saved a new PDF, so show that one and not the old one.
+            startActivity(data ?: return)
+            if (reader != null) finish()
+            return
+        }
+        val uris = data?.chosen().orEmpty()
+        val one = uris.singleOrNull()
+        if (one != null && !isImage(one)) openScreen(one)
+        else if (uris.isNotEmpty()) byName(uris) { startActivityForResult(pagesScreen(this, it), EDIT) }
     }
 
     override fun onResume() {
@@ -140,3 +156,8 @@ class MainActivity : Activity() {
         reader?.close()
     }
 }
+
+/** Opens a PDF to read. Without a [page], it opens where you stopped. */
+fun readerScreen(context: Context, uri: Uri, page: Int? = null, password: String? = null): Intent =
+    Intent(context, MainActivity::class.java).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra(PASSWORD, password)
+        .apply { if (page != null) putExtra(PAGE, page) }
