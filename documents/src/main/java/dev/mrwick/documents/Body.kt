@@ -58,16 +58,17 @@ class Body(xml: ByteArray, val styles: Styles, val lists: Lists) {
     val items = ArrayList<Item>()
     private val main = Box(null)
 
-    class Edit(val old: List<Par>, val new: List<Par>)
+    class Edit(val old: List<Par>, val new: List<Par>, val number: Int)
 
     private val done = ArrayList<Edit>()
     private val undone = ArrayList<Edit>()
     val canUndo get() = done.isNotEmpty()
     val canRedo get() = undone.isNotEmpty()
 
-    /** Changes with each edit, so you can see if there is something to save. */
-    var version = 0
-        private set
+    private var edits = 0
+
+    /** Changes with each edit, so you can see if there is something to save. After Undo it is what it was before the edit. */
+    val version get() = done.lastOrNull()?.number ?: 0
 
     init {
         read(xml)
@@ -150,14 +151,14 @@ class Body(xml: ByteArray, val styles: Styles, val lists: Lists) {
 
     /** Puts [new] in the place of [old]. All are in the same box, one after the other. */
     fun edit(old: List<Par>, new: List<Par>) {
-        val edit = Edit(old, new)
+        val edit = Edit(old, new, ++edits)
         put(edit.old, edit.new)
         done.add(edit)
         undone.clear()
     }
 
     /** Returns the paragraphs that came back, or null. */
-    fun undo(): Edit? = done.removeLastOrNull2()?.let { put(it.new, it.old); undone.add(it); Edit(it.new, it.old) }
+    fun undo(): Edit? = done.removeLastOrNull2()?.let { put(it.new, it.old); undone.add(it); Edit(it.new, it.old, it.number) }
 
     fun redo(): Edit? = undone.removeLastOrNull2()?.let { put(it.old, it.new); done.add(it); it }
 
@@ -168,7 +169,6 @@ class Body(xml: ByteArray, val styles: Styles, val lists: Lists) {
         replace(pieces, old, new)
         val box = old[0].box
         if (box.row == null) replace(items, old, new) else replace(box.row.cells.first { it.box === box }.pars, old, new)
-        version++
         if (old.size != new.size || old.zip(new).any { (a, b) -> a.shape != b.shape }) number()
         else old.zip(new).forEach { (a, b) -> b.label = a.label }
     }

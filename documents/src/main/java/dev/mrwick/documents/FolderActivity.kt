@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
@@ -101,7 +102,10 @@ class FolderActivity : Activity() {
         findViewById<TextView>(Ui.id.title).setText(R.string.my_folder)
         query.visibility = if (folder == null) View.GONE else View.VISIBLE
         findViewById<TextView>(R.id.choose).setText(if (folder == null) R.string.choose_folder else R.string.other_folder)
-        if (folder == null) return message.setText(R.string.folder_why)
+        if (folder == null) {
+            message.text = getString(R.string.folder_why) + if (Build.VERSION.SDK_INT >= 30) "\n\n" + getString(R.string.folder_download) else ""
+            return
+        }
         val id = ++run
         if (all.isEmpty()) message.setText(R.string.folder_reading)
         disk.execute {

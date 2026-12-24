@@ -66,6 +66,7 @@
     <string name="choose_folder">Choose a folder</string>
     <string name="other_folder">Other folder</string>
     <string name="folder_why">Choose the folder where your Word files are. The app then shows all of them here, also from the folders in it. It cannot see any other folder.</string>
+    <string name="folder_download">Android does not let apps see all of Download. Choose another folder, such as Documents, or a folder inside Download. For a file that is in Download itself, use Open file.</string>
     <string name="folder_reading">Looking for Word files…</string>
     <string name="folder_empty">There are no Word files in this folder.</string>
     <string name="folder_none">No file has this name.</string>

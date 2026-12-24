@@ -135,11 +135,10 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
     private val keep = Runnable { keepNow() }
 
     private fun keepNow() {
-        if (!changed) return
-        val pieces = open.body.copy()
+        val pieces = if (changed) open.body.copy() else null // You took all changes back.
         writer.execute {
             try {
-                store.keep(open, pieces)
+                if (pieces == null) store.drop(open.uri) else store.keep(open, pieces)
             } catch (e: Exception) { // No space. Save will say so.
             }
         }

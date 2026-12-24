@@ -76,7 +76,7 @@ class Painter(private val activity: Activity, private val docx: Docx, val body: 
     fun place(view: TextView, shape: Shape, label: String?, small: Boolean, back: Int?): Extras {
         val base = body.styles.look(shape.style)
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size * ratio(base.size ?: body.styles.size) * if (small) 0.875f else 1f)
-        view.setTypeface(null, (if (base.bold == true) Typeface.BOLD else 0) or (if (base.italic == true) Typeface.ITALIC else 0))
+        view.setTypeface(null, if (base.bold == true) (if (base.italic == true) Typeface.BOLD_ITALIC else Typeface.BOLD) else if (base.italic == true) Typeface.ITALIC else Typeface.NORMAL)
         view.setLineSpacing(0f, 1.15f)
         view.setTextColor(color(base.color, shape.back.solid() ?: back))
         view.textDirection = if (shape.rightToLeft == true) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR

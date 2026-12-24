@@ -90,6 +90,7 @@ class BodyTest {
         val after = bytes(body)
         body.undo()
         body.undo()
+        assertEquals(0, body.version) // Nothing is left to save.
         assertArrayEquals(before, bytes(body))
         body.redo()
         body.redo()
