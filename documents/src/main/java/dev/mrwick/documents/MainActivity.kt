@@ -15,6 +15,8 @@ import dev.mrwick.files.Recents
 import dev.mrwick.files.delete
 import dev.mrwick.files.disk
 import dev.mrwick.ui.Ask
+import dev.mrwick.ui.addChoice
+import dev.mrwick.ui.choiceList
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.Row as Line
 import dev.mrwick.ui.StartScreen
@@ -94,6 +96,7 @@ class MainActivity : Activity() {
         reader = view
         setScreen(view)
         view.doc.requestFocus()
+        if (intent.getBooleanExtra(WRITE, false)) view.edit() // A new document.
     }
 
     /** Opens the document again, with another version of its text. */
@@ -125,12 +128,13 @@ class MainActivity : Activity() {
         val screen = StartScreen(this, title = R.string.title, heading = R.string.recent, empty = R.string.empty, button = R.string.open_file)
         if (message != null) screen.showMessage(message)
         screen.button.setOnClickListener {
-            // Some apps do not know the type of their Word files, so those with an unknown type are in the list too.
-            pick(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(DOCX, "application/octet-stream", "text/*")), OPEN)
+            choose(R.string.open_file, Triple(R.string.choose_file, R.string.choose_file_about) { pickFile() }, Triple(R.string.my_folder, R.string.my_folder_about) { startActivity(Intent(this, FolderActivity::class.java)) })
         }
-        screen.second.setText(R.string.my_folder)
+        screen.second.setText(R.string.new_document)
         screen.second.visibility = View.VISIBLE
-        screen.second.setOnClickListener { startActivity(Intent(this, FolderActivity::class.java)) }
+        screen.second.setOnClickListener {
+            choose(R.string.new_document, Triple(R.string.new_word, R.string.new_word_about) { create(NEW_WORD) }, Triple(R.string.new_text, R.string.new_text_about) { create(NEW_TEXT) })
+        }
         screen.clear.setOnClickListener {
             Ask(this, R.string.clear_title, getString(R.string.clear_text), yes = Ui.string.clear) {
                 recents.clear()
@@ -141,6 +145,27 @@ class MainActivity : Activity() {
         start = screen
         setScreen(screen)
         showRecents()
+    }
+
+    /** A card with a row for each way. A tap on a row is the answer. */
+    private fun choose(title: Int, vararg rows: Triple<Int, Int, () -> Unit>) {
+        val ask = Ask(this, title, "", yes = Ui.string.done) {}
+        ask.yes.visibility = View.GONE
+        val list = choiceList()
+        for ((name, about, act) in rows) addChoice(list, getString(name), getString(about)) { ask.dismiss(); act() }
+        ask.add(list)
+        ask.show()
+    }
+
+    private fun pickFile() {
+        // Some apps do not know the type of their Word files, so those with an unknown type are in the list too.
+        pick(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(DOCX, "application/octet-stream", "text/*")), OPEN)
+    }
+
+    /** Asks for a place for the new file. The request says which kind it is, so the answer is clear also if Android closed the app meanwhile. */
+    private fun create(request: Int) {
+        val word = request == NEW_WORD
+        pick(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(if (word) DOCX else TEXT).putExtra(Intent.EXTRA_TITLE, getString(if (word) R.string.new_word_name else R.string.new_text_name)), request)
     }
 
     private fun showRecents() {
@@ -171,6 +196,14 @@ class MainActivity : Activity() {
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         val uri = data?.data ?: return
         if (request == OPEN) return startActivity(documentScreen(uri))
+        if (request == NEW_WORD || request == NEW_TEXT) return disk.execute {
+            val worked = store.create(uri, request == NEW_WORD)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (worked) startActivity(documentScreen(uri).putExtra(WRITE, true))
+                else Ask(this, R.string.save_failed_title, getString(R.string.save_failed_text), R.string.copy_choose) { create(request) }.show()
+            }
+        }
         val reader = reader ?: return delete(uri).let { }
         reader.saveTo(uri) { worked ->
             if (worked) {
@@ -218,6 +251,9 @@ class MainActivity : Activity() {
     private companion object {
         const val OPEN = 0
         const val COPY = 1
+        const val NEW_WORD = 2
+        const val NEW_TEXT = 3
         const val AGAIN = "again"
+        const val WRITE = "write"
     }
 }

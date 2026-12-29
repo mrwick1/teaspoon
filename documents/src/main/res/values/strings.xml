@@ -4,6 +4,16 @@
     <string name="title">Edit Word and text files</string>
     <string name="open_file">Open file</string>
     <string name="my_folder">My folder</string>
+    <string name="my_folder_about">See the Word and text files of one folder.</string>
+    <string name="choose_file">Choose a file</string>
+    <string name="choose_file_about">Pick it from your phone.</string>
+    <string name="new_document">New document</string>
+    <string name="new_word">Word document</string>
+    <string name="new_word_about">Opens in Word and Google Docs.</string>
+    <string name="new_text">Text file</string>
+    <string name="new_text_about">Plain text. No bold or italic.</string>
+    <string name="new_word_name">Document.docx</string>
+    <string name="new_text_name">Note.txt</string>
     <string name="recent">Recent</string>
     <string name="empty">Files you open show up here.</string>
     <string name="clear_title">Clear recent files?</string>

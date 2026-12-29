@@ -128,7 +128,7 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
 
     // Changes
 
-    private fun edit() {
+    fun edit() {
         closeSearch()
         doc.editing = true
         show()

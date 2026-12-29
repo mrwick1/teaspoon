@@ -11,6 +11,7 @@ import android.os.ParcelFileDescriptor
 import android.os.ParcelFileDescriptor.MODE_READ_ONLY
 import android.os.Process
 import dev.mrwick.files.Recents
+import dev.mrwick.files.delete
 import dev.mrwick.files.fingerprint
 import dev.mrwick.files.nameOf
 import java.io.File
@@ -52,7 +53,7 @@ class Store(private val activity: Activity) {
         return try {
             read(uri, copy)
             val key = key(copy)
-            all.find { it.key == key }
+            all.find { it.key == key }.takeIf { copy.length() > 0 } // All empty files look the same.
         } catch (e: Exception) { // Then opening it will fail too, and says why.
             null
         } finally {
@@ -236,6 +237,21 @@ class Store(private val activity: Activity) {
         } finally {
             new.delete()
         }
+    }
+
+    /** Writes an empty document to the new file at [uri] that the file picker made. If that fails, the new file is deleted. */
+    fun create(uri: Uri, word: Boolean): Boolean {
+        val new = File.createTempFile("new", null, activity.cacheDir)
+        val worked = try {
+            if (word) new.outputStream().use(::writeBlank)
+            write(new, uri, key(new))
+        } catch (e: Exception) {
+            false
+        } finally {
+            new.delete()
+        }
+        if (!worked) activity.delete(uri)
+        return worked
     }
 
     /** Writes, and then reads it back. Some places say that all is well and keep only half. */
