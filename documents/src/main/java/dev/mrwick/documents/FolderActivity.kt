@@ -8,8 +8,6 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
-import android.text.Editable
-import android.text.TextWatcher
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import android.view.View
@@ -21,6 +19,7 @@ import android.widget.TextView
 import dev.mrwick.files.DOCX
 import dev.mrwick.files.disk
 import dev.mrwick.ui.R as Ui
+import dev.mrwick.ui.onChange
 import dev.mrwick.ui.setScreen
 import java.util.ArrayDeque
 
@@ -64,11 +63,7 @@ class FolderActivity : Activity() {
         }
         findViewById<View>(Ui.id.back).setOnClickListener { finish() }
         findViewById<View>(R.id.choose).setOnClickListener { choose() }
-        query.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(text: Editable) = show()
-            override fun beforeTextChanged(text: CharSequence, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(text: CharSequence, start: Int, before: Int, count: Int) = Unit
-        })
+        query.onChange { show() }
     }
 
     override fun onStart() {

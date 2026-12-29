@@ -14,7 +14,6 @@
     <string name="new_text_about">Plain text. No bold or italic.</string>
     <string name="new_word_name">Document.docx</string>
     <string name="new_text_name">Note.txt</string>
-    <string name="recent">Recent</string>
     <string name="empty">Files you open show up here.</string>
     <string name="clear_title">Clear recent files?</string>
     <string name="clear_text">This empties the list. It also removes changes that you did not save, and the older versions that the app keeps. Your own files stay where they are.</string>
@@ -23,7 +22,6 @@
     <string name="throw_text">This file has changes that you did not save. They go away with it.</string>
 
     <string name="cannot_open">Can\'t open this file. It may be damaged, or it is not a Word or text file.</string>
-    <string name="cannot_find">Can\'t find this file. It was moved or deleted.</string>
     <string name="has_password">This file has a password, and the app can\'t open those yet. Remove the password in Word first.</string>
     <string name="old_file">This is an old Word file (.doc). Save it as .docx in Word or Google Docs first.</string>
     <string name="too_big">This file is too big for the memory of this phone.</string>
@@ -40,10 +38,7 @@
     <string name="text_size">Text size</string>
     <string name="smaller">Smaller text</string>
     <string name="larger">Larger text</string>
-    <string name="bold">Bold</string>
     <string name="italic">Italic</string>
-    <string name="underline">Underline</string>
-    <string name="undo">Undo</string>
     <string name="redo">Redo</string>
     <string name="locked_part">You can only read this part.</string>
 
@@ -67,9 +62,6 @@
     <string name="go_first_text">This shows the document from before you first saved it in this app. Your file changes only when you press Save.</string>
     <string name="go_back_yes">Show it</string>
 
-    <string name="link_title">Open this link?</string>
-    <string name="link_open">Open</string>
-    <string name="cannot_follow">Can\'t open this link.</string>
     <string name="note_title">Note</string>
     <string name="note">Note %1$s</string>
     <string name="picture">Picture</string>

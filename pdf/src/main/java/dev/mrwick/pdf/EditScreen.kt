@@ -27,7 +27,6 @@ import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.TextView
-import android.widget.Toast
 import dev.mrwick.files.disk
 import dev.mrwick.pdfium.Answer
 import dev.mrwick.pdfium.Changed
@@ -41,6 +40,8 @@ import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.addChoice
 import dev.mrwick.ui.choiceList
+import dev.mrwick.ui.enable
+import dev.mrwick.ui.tell
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -181,7 +182,7 @@ class EditScreen(
         val ask = Ask(activity, R.string.mark_title, "", Ui.string.done) {}
         ask.yes.visibility = View.GONE // A tap on a row is the answer.
         val list = activity.choiceList()
-        listOf(R.string.highlight to R.string.highlight_about, R.string.underline to R.string.underline_about, R.string.strike to R.string.strike_about).forEachIndexed { i, (name, about) ->
+        listOf(R.string.highlight to R.string.highlight_about, Ui.string.underline to R.string.underline_about, R.string.strike to R.string.strike_about).forEachIndexed { i, (name, about) ->
             activity.addChoice(list, activity.getString(name), activity.getString(about)) {
                 ask.dismiss()
                 style = i
@@ -251,8 +252,7 @@ class EditScreen(
         show(R.id.page_before, pages.all.size > 1)
         show(R.id.page_after, pages.all.size > 1)
         for ((button, on) in listOf(R.id.page_before to (place > 0), R.id.page_after to (place < pages.all.size - 1))) view.findViewById<View>(button).run {
-            isEnabled = on
-            alpha = if (on) 1f else 0.4f
+            enable(on)
         }
         val free = mark == null && !lighting && !drawing
         show(R.id.for_page, free, View.INVISIBLE)
@@ -308,7 +308,7 @@ class EditScreen(
     private fun step(by: Int) {
         var place = pages.all.indexOfFirst { it.id == id } + by
         while (place in pages.all.indices && size(pages.all[place]) == null) place += by
-        val next = pages.all.getOrNull(place) ?: return tell(R.string.cannot_edit)
+        val next = pages.all.getOrNull(place) ?: return activity.tell(R.string.cannot_edit)
         id = next.id
         select(-1)
     }
@@ -594,7 +594,7 @@ class EditScreen(
                         val mark = result.look?.takeIf { new.isNotEmpty() }?.let { Words.like(it, new, old) { left -> room(page, it.turns, left) } }
                         pages.change(pages.all.map { if (it.id == id) it.copy(edits = result.edits, marks = it.marks + listOfNotNull(mark)) else it })
                         show()
-                        if (mark != null) tell(R.string.other_font)
+                        if (mark != null) activity.tell(R.string.other_font)
                     }
                     Changed.TooLong -> ask.text.setText(R.string.line_long)
                     Changed.Failed -> ask.text.setText(R.string.line_failed)
@@ -633,7 +633,7 @@ class EditScreen(
         }
         val plain = input.typeface
         thick.run {
-            setText(R.string.bold)
+            setText(Ui.string.bold)
             setTextAppearance(Ui.style.Body)
             minHeight = (48 * resources.displayMetrics.density).toInt()
             setOnCheckedChangeListener { _, on -> input.setTypeface(plain, if (on) Typeface.BOLD else Typeface.NORMAL) }
@@ -725,12 +725,7 @@ class EditScreen(
         lateinit var pad: Pad
         lateinit var clear: View
         val ask = Ask(activity, R.string.draw_title, "", R.string.use) { keep { signatures.add(pad.bytes) } }
-        fun update() {
-            for (button in listOf(ask.yes, clear)) {
-                button.isEnabled = !pad.isEmpty
-                button.alpha = if (pad.isEmpty) 0.4f else 1f
-            }
-        }
+        fun update() = listOf(ask.yes, clear).forEach { it.enable(!pad.isEmpty) }
         pad = Pad(activity, ::update)
         pad.layoutParams = ViewGroup.MarginLayoutParams(-1, -2).apply { topMargin = (16 * activity.resources.displayMetrics.density).toInt() }
         clear = textButton(R.string.pad_clear) { pad.clear() }
@@ -764,16 +759,15 @@ class EditScreen(
         }
         activity.runOnUiThread {
             if (activity.isDestroyed) return@runOnUiThread
-            if (new == null) tell(why) else if (id < 0) waiting = new else put(new)
+            if (new == null) activity.tell(why) else if (id < 0) waiting = new else put(new)
         }
     }
 
     fun export(to: Uri) = disk.execute {
         val done = runCatching { signatures.export(to) }.isSuccess
-        activity.runOnUiThread { tell(if (done) R.string.exported else R.string.cannot_export) }
+        activity.runOnUiThread { activity.tell(if (done) R.string.exported else R.string.cannot_export) }
     }
 
-    private fun tell(text: Int) = Toast.makeText(activity.applicationContext, text, Toast.LENGTH_LONG).show()
 }
 
 /** With large text or on a narrow screen, not all buttons of this [row] fit next to each other. Then its halves go below each other. */

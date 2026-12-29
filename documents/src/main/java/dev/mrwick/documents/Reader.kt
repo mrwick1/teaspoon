@@ -3,10 +3,7 @@ package dev.mrwick.documents
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
@@ -15,7 +12,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
-import android.widget.Toast
 import dev.mrwick.files.disk
 import dev.mrwick.files.share
 import dev.mrwick.files.sharedFile
@@ -23,6 +19,10 @@ import dev.mrwick.files.DOCX
 import dev.mrwick.files.TEXT
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
+import dev.mrwick.ui.askLink
+import dev.mrwick.ui.enable
+import dev.mrwick.ui.onChange
+import dev.mrwick.ui.tell
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -54,7 +54,7 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
         findViewById<FrameLayout>(R.id.place).addView(doc)
         doc.position = place
         doc.onSize = { settings.edit().putFloat("text_size", it).apply() }
-        doc.onLocked = { say(R.string.locked_part) }
+        doc.onLocked = { activity.tell(R.string.locked_part) }
         doc.onChange = ::show
         doc.finds = { par -> finds.filter { it.par === par }.map { it.at } to finds.getOrNull(chosen)?.takeIf { it.par === par }?.at }
 
@@ -78,15 +78,10 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
         click(Ui.id.next) { move(1) }
         click(Ui.id.previous) { move(-1) }
         val search = Runnable { search() }
-        query.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(text: Editable) {
-                removeCallbacks(search)
-                postDelayed(search, 250) // Wait for a pause in the typing.
-            }
-
-            override fun beforeTextChanged(text: CharSequence, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(text: CharSequence, start: Int, before: Int, count: Int) = Unit
-        })
+        query.onChange {
+            removeCallbacks(search)
+            postDelayed(search, 250) // Wait for a pause in the typing.
+        }
         query.setOnEditorActionListener { _, _, _ -> hideKeyboard(); true }
         show()
         if (open.draft != null) doc.editing = true
@@ -95,7 +90,6 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
 
     private fun click(id: Int, act: (View) -> Unit) = findViewById<View>(id).setOnClickListener(act)
 
-    private fun say(text: Int) = Toast.makeText(activity, text, Toast.LENGTH_SHORT).show()
 
     private fun hideKeyboard() = keyboard.hideSoftInputFromWindow(windowToken, 0)
 
@@ -108,9 +102,8 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
         visible(R.id.save, on)
         visible(R.id.tools, on)
         if (!on) return
-        save.isEnabled = !saving && (changed || doc.editor()?.changed == true)
-        save.alpha = if (save.isEnabled) 1f else 0.4f
-        fun enable(id: Int, yes: Boolean) = findViewById<View>(id).run { isEnabled = yes; alpha = if (yes) 1f else 0.4f }
+        save.enable(!saving && (changed || doc.editor()?.changed == true))
+        fun enable(id: Int, yes: Boolean) = findViewById<View>(id).enable(yes)
         enable(R.id.undo, open.body.canUndo || doc.editor()?.changed == true)
         enable(R.id.redo, open.body.canRedo)
         val editor = doc.editor()
@@ -170,7 +163,7 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
                 saving = false
                 if (result == Store.Saved.YES) {
                     savedVersion = version
-                    if (!activity.isDestroyed) say(Ui.string.saved)
+                    if (!activity.isDestroyed) activity.tell(Ui.string.saved)
                     if (changed) keepNow() // You typed on while it saved.
                 }
                 if (activity.isDestroyed) return@runOnUiThread
@@ -260,7 +253,7 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
         writer.execute {
             val name = try { store.share(open, pieces) } catch (e: Exception) { null }
             activity.runOnUiThread {
-                if (!activity.isDestroyed && (name == null || !activity.share(listOf(activity.sharedFile(name)), if (open.doc.plain) TEXT else DOCX))) say(Ui.string.cannot_share)
+                if (!activity.isDestroyed && (name == null || !activity.share(listOf(activity.sharedFile(name)), if (open.doc.plain) TEXT else DOCX))) activity.tell(Ui.string.cannot_share)
             }
         }
     }
@@ -305,16 +298,7 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
             val par = open.body.pars.find { wanted in String(it.bytes, it.from, it.to - it.from) } ?: return
             return doc.goTo(doc.itemOf(par))
         }
-        val address = Uri.parse(open.doc.address(link.id ?: return) ?: return)
-        if (address.scheme?.lowercase() !in setOf("http", "https", "mailto", "tel")) return say(R.string.cannot_follow)
-        // A document can show one address and open another one, so you see the real one first.
-        Ask(activity, R.string.link_title, address.toString(), R.string.link_open) {
-            try {
-                activity.startActivity(Intent(Intent.ACTION_VIEW, address))
-            } catch (e: RuntimeException) {
-                say(R.string.cannot_follow)
-            }
-        }.show()
+        activity.askLink(open.doc.address(link.id ?: return) ?: return)
     }
 
     private fun showNote(note: Thing.Note) = disk.execute {

@@ -10,11 +10,9 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.system.ErrnoException
 import android.system.OsConstants
-import android.text.Editable
 import android.text.InputType
 import android.text.SpannableStringBuilder
 import android.text.Spanned
-import android.text.TextWatcher
 import android.text.style.StyleSpan
 import android.view.View
 import android.view.ViewGroup
@@ -23,13 +21,13 @@ import android.widget.Button
 import android.widget.GridView
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import dev.mrwick.files.Recents
 import dev.mrwick.files.chooseFolder
 import dev.mrwick.files.chosen
 import dev.mrwick.files.disk
 import dev.mrwick.files.fingerprint
 import dev.mrwick.files.folder
+import dev.mrwick.files.keepFolder
 import dev.mrwick.files.nameOf
 import dev.mrwick.files.needsFolder
 import dev.mrwick.files.savePhoto
@@ -39,8 +37,11 @@ import dev.mrwick.photos.Photo
 import dev.mrwick.photos.WHOLE
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
+import dev.mrwick.ui.enable
+import dev.mrwick.ui.onChange
 import dev.mrwick.ui.placeParts
 import dev.mrwick.ui.setScreen
+import dev.mrwick.ui.tell
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -121,7 +122,6 @@ class PhotosActivity : Activity() {
         placeParts(config)
     }
 
-    private fun tell(text: String) = Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
 
     // The screen
 
@@ -145,9 +145,8 @@ class PhotosActivity : Activity() {
             if (allSaved) postDelayed({ text = message() }, 300) else text = message
         }
         findViewById<Button>(R.id.save).run {
-            setText(if (saving) R.string.saving else if (allSaved) Ui.string.done else R.string.save)
-            isEnabled = finished && !saving && ready.isNotEmpty()
-            alpha = if (isEnabled) 1f else 0.4f
+            setText(if (saving) Ui.string.saving else if (allSaved) Ui.string.done else R.string.save)
+            enable(finished && !saving && ready.isNotEmpty())
         }
         adapter.notifyDataSetChanged()
     }
@@ -287,15 +286,8 @@ class PhotosActivity : Activity() {
         val ask = Ask(this, R.string.other_title, getString(R.string.other_text, LEAST_KB, MOST_KB), R.string.use) {}
         val field = ask.input(R.string.other_hint, InputType.TYPE_CLASS_NUMBER)
         fun size() = field.text.toString().toIntOrNull()?.takeIf { it in LEAST_KB..MOST_KB }
-        fun check() = ask.yes.run {
-            isEnabled = size() != null
-            alpha = if (isEnabled) 1f else 0.4f
-        }
-        field.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = check()
-            override fun afterTextChanged(text: Editable?) = Unit
-        })
+        fun check() = ask.yes.enable(size() != null)
+        field.onChange { check() }
         check()
         ask.yes.setOnClickListener {
             ask.dismiss()
@@ -306,14 +298,12 @@ class PhotosActivity : Activity() {
 
     // Save and share
 
-    private fun askFolder() = Ask(this, R.string.folder_title, getString(R.string.folder_text), R.string.folder_choose) {
+    private fun askFolder() = Ask(this, Ui.string.folder_title, getString(R.string.folder_text), Ui.string.folder_choose) {
         startActivityForResult(chooseFolder, 0)
     }.show()
 
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
-        val chosen = data?.data ?: return
-        contentResolver.takePersistableUriPermission(chosen, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        folder = chosen
+        if (!keepFolder(data)) return
         if (finished) save()
     }
 
@@ -345,7 +335,7 @@ class PhotosActivity : Activity() {
             runOnUiThread {
                 saving = false
                 if (failed) {
-                    tell(getString(R.string.cannot_save))
+                    tell(R.string.cannot_save)
                     folder = null // It may be gone, so ask again.
                 }
                 if (!isDestroyed) refresh()
@@ -354,6 +344,6 @@ class PhotosActivity : Activity() {
     }
 
     private fun share() {
-        if (!share(ready.mapNotNull { it.saved }, "image/jpeg")) tell(getString(R.string.cannot_share))
+        if (!share(ready.mapNotNull { it.saved }, "image/jpeg")) tell(R.string.cannot_share)
     }
 }

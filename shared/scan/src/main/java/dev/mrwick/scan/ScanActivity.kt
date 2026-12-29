@@ -17,7 +17,6 @@ import android.widget.BaseAdapter
 import android.widget.GridView
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import dev.mrwick.files.Recents
 import dev.mrwick.files.byName
 import dev.mrwick.files.chosen
@@ -32,8 +31,10 @@ import dev.mrwick.photos.imagesToPdf
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.GridDrag
 import dev.mrwick.ui.R as Ui
+import dev.mrwick.ui.enable
 import dev.mrwick.ui.placeParts
 import dev.mrwick.ui.setScreen
+import dev.mrwick.ui.tell
 import java.io.File
 import java.time.LocalDate
 
@@ -124,7 +125,6 @@ class ScanActivity : Activity() {
 
     private fun click(button: Int, action: () -> Unit) = findViewById<View>(button).setOnClickListener { action() }
 
-    private fun tell(text: String) = Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
 
     // The screen
 
@@ -150,14 +150,12 @@ class ScanActivity : Activity() {
         }
         for (id in listOf(R.id.save, R.id.share)) enable(id, count > 0 && !working && searching.isEmpty())
         enable(R.id.delete_all, count > 0 && !working)
-        for (id in listOf(R.id.take, R.id.choose, R.id.grid)) enable(id, !working)
+        for (id in listOf(R.id.take, R.id.choose)) enable(id, !working)
+        findViewById<View>(R.id.grid).isEnabled = !working
         adapter.notifyDataSetChanged()
     }
 
-    private fun enable(id: Int, on: Boolean) = findViewById<View>(id).run {
-        isEnabled = on
-        alpha = if (on || id == R.id.grid) 1f else 0.4f
-    }
+    private fun enable(id: Int, on: Boolean) = findViewById<View>(id).enable(on)
 
     private inner class Adapter : BaseAdapter() {
         /** The pages in the order on the screen. During a drag it is not yet the order of the draft. */
@@ -224,7 +222,7 @@ class ScanActivity : Activity() {
     // Add photos
 
     private fun takePhoto() {
-        if (!takePhoto(CAMERA)) tell(getString(R.string.scan_no_camera))
+        if (!takePhoto(CAMERA)) tell(R.string.scan_no_camera)
     }
 
     private fun choosePhotos() = startActivityForResult(
@@ -236,7 +234,7 @@ class ScanActivity : Activity() {
     private fun addPhoto() {
         val page = draft.add(draft.camera, instead)
         instead = null
-        if (page == null) tell(getString(R.string.scan_no_photo)) else edit(page.id)
+        if (page == null) tell(R.string.scan_no_photo) else edit(page.id)
     }
 
     private fun addPhotos(uris: List<Uri>) {
@@ -318,8 +316,8 @@ class ScanActivity : Activity() {
                     if (done) draft.clear() // The PDF has everything now.
                     if (!isDestroyed) refresh()
                     when {
-                        !done -> tell(getString(R.string.scan_cannot_save))
-                        isFinishing || isDestroyed -> tell(getString(Ui.string.saved))
+                        !done -> tell(R.string.scan_cannot_save)
+                        isFinishing || isDestroyed -> tell(Ui.string.saved)
                         else -> Ask(this, Ui.string.saved, name, R.string.scan_open, Ui.string.done) { openPdf(to) }
                             .also { it.setOnDismissListener { finish() } }.show()
                     }
@@ -336,7 +334,7 @@ class ScanActivity : Activity() {
                 working = false
                 if (isDestroyed) return@runOnUiThread
                 refresh()
-                if (picture == null) return@runOnUiThread tell(getString(R.string.scan_cannot_save))
+                if (picture == null) return@runOnUiThread tell(R.string.scan_cannot_save)
                 setResult(RESULT_OK, Intent().putExtra(SCAN, to.path)) // Android refuses the address of a file in a result.
                 finish()
             }
@@ -354,8 +352,8 @@ class ScanActivity : Activity() {
                 working = false
                 if (isDestroyed) return@runOnUiThread
                 refresh()
-                if (picture == null) tell(getString(R.string.scan_cannot_save))
-                else if (!sharePdf(sharedFile(name))) tell(getString(Ui.string.cannot_share))
+                if (picture == null) tell(R.string.scan_cannot_save)
+                else if (!sharePdf(sharedFile(name))) tell(Ui.string.cannot_share)
             }
         }
     }
@@ -379,5 +377,5 @@ fun Activity.openPdf(uri: Uri) {
         return startActivity(view.setPackage(app))
     } catch (e: RuntimeException) { // This app is not on the phone, or the file is gone.
     }
-    Toast.makeText(applicationContext, R.string.scan_cannot_open, Toast.LENGTH_LONG).show()
+    tell(R.string.scan_cannot_open)
 }

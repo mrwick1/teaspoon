@@ -8,7 +8,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ProgressBar
-import android.widget.Toast
 import dev.mrwick.files.DOCX
 import dev.mrwick.files.TEXT
 import dev.mrwick.files.Recents
@@ -21,6 +20,7 @@ import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.Row as Line
 import dev.mrwick.ui.StartScreen
 import dev.mrwick.ui.setScreen
+import dev.mrwick.ui.tell
 import java.io.FileNotFoundException
 
 /** Shows the start screen, or a document if the intent has one. */
@@ -74,7 +74,7 @@ class MainActivity : Activity() {
             null
         } catch (e: FileNotFoundException) {
             recents.remove(uri)
-            message = R.string.cannot_find
+            message = Ui.string.cannot_find
             null
         } catch (e: OutOfMemoryError) {
             message = R.string.too_big
@@ -118,14 +118,14 @@ class MainActivity : Activity() {
     private fun pick(intent: Intent, request: Int) = try {
         startActivityForResult(intent, request)
     } catch (e: android.content.ActivityNotFoundException) {
-        Toast.makeText(this, R.string.no_picker, Toast.LENGTH_LONG).show()
+        tell(R.string.no_picker)
     }
 
     // Start screen
 
     private fun showStart(message: Int? = null) {
         if (isDestroyed) return
-        val screen = StartScreen(this, title = R.string.title, heading = R.string.recent, empty = R.string.empty, button = R.string.open_file)
+        val screen = StartScreen(this, title = R.string.title, heading = Ui.string.recent, empty = R.string.empty, button = R.string.open_file)
         if (message != null) screen.showMessage(message)
         screen.button.setOnClickListener {
             choose(R.string.open_file, Triple(R.string.choose_file, R.string.choose_file_about) { pickFile() }, Triple(R.string.my_folder, R.string.my_folder_about) { startActivity(Intent(this, FolderActivity::class.java)) })
@@ -207,7 +207,7 @@ class MainActivity : Activity() {
         val reader = reader ?: return delete(uri).let { }
         reader.saveTo(uri) { worked ->
             if (worked) {
-                Toast.makeText(this, Ui.string.saved, Toast.LENGTH_SHORT).show()
+                tell(Ui.string.saved)
                 reopen(uri) // From now on, you work in the copy.
             } else {
                 delete(uri)

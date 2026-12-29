@@ -4,7 +4,5 @@
     <string name="title">Scan paper to PDF</string>
     <string name="scan">Scan</string>
     <string name="empty">Take photos of your papers and make one PDF. The PDFs you save show up here.</string>
-    <string name="saved_heading">Saved</string>
-    <string name="clear_title">Clear this list?</string>
     <string name="clear_text">This empties the list. It does not delete the PDFs that you saved.</string>
 </resources>

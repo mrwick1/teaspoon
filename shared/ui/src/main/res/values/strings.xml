@@ -27,4 +27,22 @@
     <string name="no_match">None</string>
     <string name="more">More</string>
     <plurals name="pages"><item quantity="one">%d page</item><item quantity="other">%d pages</item></plurals>
+
+    <!-- More than one app says these. -->
+    <string name="recent">Recent</string>
+    <string name="link_title">Open this link?</string>
+    <string name="link_open">Open</string>
+    <string name="cannot_follow">Can\'t open this link.</string>
+    <string name="undo">Undo</string>
+    <string name="bold">Bold</string>
+    <string name="underline">Underline</string>
+    <string name="cannot_find">Can\'t find this file. It was moved or deleted.</string>
+    <string name="saving">Saving…</string>
+    <string name="closer">Zoom in</string>
+    <string name="farther">Zoom out</string>
+    <string name="folder_title">Where do you want your photos?</string>
+    <string name="folder_choose">Choose folder</string>
+    <string name="clear_title">Clear this list?</string>
+    <string name="cannot_open_photo">No app can open this photo, or it was moved or deleted.</string>
+    <string name="clear_photos">This empties the list. It does not delete the photos that you saved.</string>
 </resources>

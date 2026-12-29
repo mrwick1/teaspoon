@@ -23,12 +23,13 @@ import android.view.accessibility.AccessibilityManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.SeekBar
-import android.widget.Toast
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.StartScreen
 import dev.mrwick.ui.askPrivacy
+import dev.mrwick.ui.enable
 import dev.mrwick.ui.placeParts
 import dev.mrwick.ui.setScreen
+import dev.mrwick.ui.tell
 import java.text.NumberFormat
 import kotlin.math.ln
 import kotlin.math.pow
@@ -158,7 +159,6 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener, DisplayMana
         refresh()
     }
 
-    private fun tell(text: Int) = Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
 
     /** Opens the camera, if there is a place to show it. */
     private fun start() {
@@ -285,8 +285,7 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener, DisplayMana
         }
         findViewById<View>(R.id.light).run {
             isSelected = light
-            isEnabled = !frozen && !freezing
-            alpha = if (isEnabled) 1f else 0.4f
+            enable(!frozen && !freezing)
         }
         picture.contentDescription = getString(if (frozen) R.string.frozen else R.string.camera)
     }

@@ -54,7 +54,7 @@ class MainActivity : Activity() {
         openPdf(uri, recents, intent.getStringExtra(PASSWORD)) {
             when (it) {
                 is Opened.Pdf -> show(it)
-                Opened.Missing -> { recents.remove(uri); showStart(R.string.cannot_find) }
+                Opened.Missing -> { recents.remove(uri); showStart(Ui.string.cannot_find) }
                 Opened.Broken -> showStart(R.string.cannot_open)
                 Opened.Cancelled -> finish()
             }
@@ -81,7 +81,7 @@ class MainActivity : Activity() {
 
     private fun showStart(message: Int? = null) {
         if (isDestroyed) return
-        val screen = StartScreen(this, title = R.string.title, heading = R.string.recent, empty = R.string.empty, button = R.string.open_pdf)
+        val screen = StartScreen(this, title = R.string.title, heading = Ui.string.recent, empty = R.string.empty, button = R.string.open_pdf)
         if (message != null) screen.showMessage(message)
         screen.button.setOnClickListener {
             startActivityForResult(chooseFiles, OPEN)

@@ -11,11 +11,9 @@
     <string name="choose">Choose files</string>
     <string name="choose_about">PDFs and photos on your phone</string>
     <string name="empty">Read a PDF, fill it in or sign it. Scan a paper, or start with a blank page. Choose several PDFs or photos to combine them. Your files show up here.</string>
-    <string name="recent">Recent</string>
     <string name="clear_title">Clear recent files?</string>
     <string name="clear_text">This empties the list and forgets your place in each file. It does not delete the PDFs from your phone.</string>
     <string name="cannot_open">Can\'t open this file. It may be damaged, or the download did not finish.</string>
-    <string name="cannot_find">Can\'t find this file. It was moved or deleted.</string>
     <string name="search_hint">Search in this PDF</string>
     <string name="no_text">This PDF has no text to search. It is probably a scan.</string>
     <string name="print">Print</string>
@@ -32,9 +30,6 @@
     <string name="page_hint">Page</string>
     <string name="go">Go</string>
     <string name="follow_link">Open link</string>
-    <string name="link_title">Open this link?</string>
-    <string name="link_open">Open</string>
-    <string name="cannot_follow">Can\'t open this link.</string>
     <string name="open_saved">Open the new PDF</string>
 
     <string name="page_short">%1$d / %2$d</string>
@@ -50,7 +45,6 @@
     <string name="select_all">Select all</string>
     <string name="rotate">Turn</string>
     <string name="unselect">Unselect</string>
-    <string name="undo">Undo</string>
     <string name="no_pages">No pages left. Tap Undo to get them back, or add new ones.</string>
     <string name="page_number">Page %d</string>
     <plurals name="files"><item quantity="one">%d file</item><item quantity="other">%d files</item></plurals>
@@ -58,7 +52,6 @@
 
     <string name="save">Save as new PDF</string>
     <plurals name="save_selected"><item quantity="one">Save %d page as new PDF</item><item quantity="other">Save %d pages as new PDF</item></plurals>
-    <string name="saving">Saving…</string>
     <string name="saved_unlocked">The new PDF has no password.</string>
     <string name="cannot_save">Can\'t save the PDF. The phone may be out of space.</string>
     <string name="too_big">These pages are too big for the memory of this phone. Save fewer pages at a time.</string>
@@ -92,7 +85,6 @@
     <plurals name="split_makes"><item quantity="one">This makes %d PDF.</item><item quantity="other">This makes %d PDFs.</item></plurals>
     <string name="split_unlocked">The new PDFs will have no password.</string>
     <string name="split_hint">Pages in each PDF</string>
-    <string name="choose_folder">Choose folder</string>
     <string name="saving_part">Saving %1$d of %2$d</string>
     <plurals name="split_done"><item quantity="one">%d PDF is in the folder that you chose.</item><item quantity="other">%d PDFs are in the folder that you chose.</item></plurals>
     <string name="each_failed">Saved only %1$d of %2$d. The phone may be out of space.</string>
@@ -141,7 +133,6 @@
     <string name="sign">Sign</string>
     <string name="photo">Photo</string>
     <string name="cannot_use_photo">Can\'t use this photo. It may be damaged, or the phone may be out of space.</string>
-    <string name="bold">Bold</string>
     <string name="text_title">Write on the page</string>
     <string name="line_title">Change this text</string>
     <string name="line_text">Only this line changes. The lines below it stay where they are.</string>
@@ -156,7 +147,6 @@
     <string name="highlight">Highlight</string>
     <string name="highlight_about">Color over the text</string>
     <string name="highlighted">Highlighted</string>
-    <string name="underline">Underline</string>
     <string name="underline_about">A line under the text</string>
     <string name="underlined">Underlined</string>
     <string name="strike">Strike through</string>

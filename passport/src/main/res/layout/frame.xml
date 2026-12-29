@@ -16,13 +16,7 @@
 
         <dev.mrwick.passport.FrameView android:id="@+id/frame" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:contentDescription="@string/photo_in_frame" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/surface"
-            android:elevation="3dp"
-            android:orientation="vertical"
-            android:padding="12dp">
+        <LinearLayout style="@style/Panel" android:paddingTop="12dp">
 
             <!-- What to do, what may be wrong, and then what happened. With large text it scrolls, so the photo keeps its space. -->
             <ScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_weight="0">

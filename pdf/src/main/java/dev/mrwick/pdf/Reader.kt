@@ -9,9 +9,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.print.PrintManager
-import android.text.Editable
 import android.text.InputType
-import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
@@ -23,7 +21,6 @@ import android.widget.FrameLayout
 import android.widget.ListView
 import android.widget.PopupMenu
 import android.widget.TextView
-import android.widget.Toast
 import dev.mrwick.files.Recents
 import dev.mrwick.files.disk
 import dev.mrwick.pdfium.Chapter
@@ -33,7 +30,11 @@ import dev.mrwick.pdfium.contents
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.addChoice
+import dev.mrwick.ui.askLink
 import dev.mrwick.ui.choiceList
+import dev.mrwick.ui.enable
+import dev.mrwick.ui.onChange
+import dev.mrwick.ui.tell
 import kotlin.math.abs
 
 /** An open document: the pages, and the bar that you show and hide with a tap. */
@@ -103,15 +104,10 @@ class Reader(
             jumped = false
             finder.start(query.text.toString().trim(), pages.currentPage())
         }
-        query.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(text: Editable) {
-                removeCallbacks(search)
-                postDelayed(search, 250) // Wait for a pause in the typing.
-            }
-
-            override fun beforeTextChanged(text: CharSequence, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(text: CharSequence, start: Int, before: Int, count: Int) = Unit
-        })
+        query.onChange {
+            removeCallbacks(search)
+            postDelayed(search, 250) // Wait for a pause in the typing.
+        }
         query.setOnEditorActionListener { _, _, _ ->
             keyboard.hideSoftInputFromWindow(windowToken, 0)
             true
@@ -165,7 +161,7 @@ class Reader(
         try {
             activity.startActivity(Intent.createChooser(send, null).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(activity, PagesActivity::class.java))))
         } catch (e: RuntimeException) { // The app that sent the file does not let us pass it on, or the copy is gone.
-            Toast.makeText(activity, Ui.string.cannot_share, Toast.LENGTH_LONG).show()
+            activity.tell(Ui.string.cannot_share)
         }
     }
 
@@ -202,12 +198,8 @@ class Reader(
         val ask = Ask(activity, R.string.go_to_page, resources.getString(R.string.page_range, pages.count), R.string.go) {}
         val input = ask.input(R.string.page_hint, InputType.TYPE_CLASS_NUMBER)
         fun wanted() = input.text.toString().toIntOrNull()?.takeIf { it in 1..pages.count }
-        fun check() = ask.yes.run { isEnabled = wanted() != null; alpha = if (isEnabled) 1f else 0.4f }
-        input.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(text: Editable) = check()
-            override fun beforeTextChanged(text: CharSequence, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(text: CharSequence, start: Int, before: Int, count: Int) = Unit
-        })
+        fun check() = ask.yes.enable(wanted() != null)
+        input.onChange { check() }
         ask.yes.setOnClickListener {
             val page = wanted() ?: return@setOnClickListener
             ask.dismiss()
@@ -219,16 +211,7 @@ class Reader(
 
     private fun follow(link: Link) {
         val text = link.address ?: return jump(link.place)
-        val address = Uri.parse(text)
-        if (address.scheme?.lowercase() !in setOf("http", "https", "mailto", "tel")) return say(R.string.cannot_follow)
-        // A PDF can show one address and open another one, so you see the real one first.
-        Ask(activity, R.string.link_title, text, R.string.link_open) {
-            try {
-                activity.startActivity(Intent(Intent.ACTION_VIEW, address.normalizeScheme()))
-            } catch (e: RuntimeException) { // No app can open it.
-                say(R.string.cannot_follow)
-            }
-        }.show()
+        activity.askLink(text)
     }
 
     private fun askLink(links: List<Link>) {
@@ -241,7 +224,6 @@ class Reader(
         ask.show()
     }
 
-    private fun say(text: Int) = Toast.makeText(activity, text, Toast.LENGTH_LONG).show()
 
     private fun showContents() {
         val view = activity.layoutInflater.inflate(R.layout.contents, this, false)
@@ -321,7 +303,7 @@ class Reader(
             pages.showMatch()
         }
         if (!finder.running && !finder.sawText && query.text.isNotBlank()) {
-            Toast.makeText(activity, R.string.no_text, Toast.LENGTH_LONG).show()
+            activity.tell(R.string.no_text)
         }
         pages.invalidate()
     }
