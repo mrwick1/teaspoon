@@ -54,10 +54,10 @@ class PassportTest {
         val face = findFace(photo)
         assertNotNull(face)
         assertEquals(400f, face!!.crown * 1600, 15f)
-        for (size in sizes) {
+        for (size in sizes.filter { it.head != null }) { // A signature has no head.
             val crop = Crop(1200f, 1600f, size)
             crop.place(Face(face.middle, face.eyes, 400 / 1600f, 1000 / 1600f))
-            assertTrue(size.name, 600 / crop.height in size.head)
+            assertTrue(size.name, 600 / crop.height in size.head!!)
             assertEquals(size.name, size.width.toFloat() / size.height, crop.width / crop.height, 0.001f)
         }
         assertNull(findFace(Bitmap.createBitmap(1200, 1600, Bitmap.Config.ARGB_8888)))
@@ -83,6 +83,25 @@ class PassportTest {
             assertEquals(size.dotsPerInch, (bytes[14].toInt() and 255) * 256 + (bytes[15].toInt() and 255))
         }
         assertFalse(writeJpeg(noise, File(app.cacheDir, "made.jpg"), 300, most = 5_000))
+    }
+
+    @Test
+    fun aSignatureHasTheDotsAndBytesOfTheExam() {
+        val size = sizes[4]
+        val paper = Bitmap.createBitmap(1200, 1600, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
+        val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 12f }
+        val scribble = android.graphics.Path().apply {
+            moveTo(100f, 800f)
+            for (i in 1..10) cubicTo(100f + i * 100f - 60f, 650f, 100f + i * 100f - 30f, 950f, 100f + i * 100f, 800f)
+        }
+        Canvas(paper).drawPath(scribble, ink)
+        val made = cut(Photo(save(paper)), Crop(1200f, 1600f, size).corners, size)
+        val to = File(app.cacheDir, "signature.jpg")
+        assertTrue(writeJpeg(made, to, size.dotsPerInch, size.most, size.least))
+        assertTrue("${to.length()}", to.length() in 10_240L..20_000L)
+        val opened = BitmapFactory.decodeFile(to.path)
+        assertEquals(140, opened.width)
+        assertEquals(60, opened.height)
     }
 
     @Test
