@@ -33,6 +33,8 @@ Teaspoon PDF is a free PDF reader for Android phones. It has no ads, no account 
 - Scans paper: you take a photo, and the app finds the corners.
 - Starts a new PDF with a blank page.
 - Combines PDFs and photos. It moves, turns and deletes pages.
+- Splits a PDF into several PDFs, and saves pages as photos.
+- Puts page numbers or your own watermark on the pages.
 - Makes a big PDF smaller. It locks a PDF with a password, or takes off a password that you know.
 
 ## What it can't do
@@ -47,7 +49,7 @@ Teaspoon PDF is a free PDF reader for Android phones. It has no ads, no account 
 
 ### Can I sign a PDF on my phone without an account?
 
-Yes. Open the PDF, tap the pen, and draw your signature. The app saves a new PDF and adds no watermark.
+Yes. Open the PDF, tap the pen, and draw your signature. The app saves a new PDF and adds no watermark of its own.
 
 ### Can I change the text in a PDF?
 

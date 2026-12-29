@@ -196,6 +196,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
                 is Words -> mark.thing.text
                 is Signature -> resources.getString(R.string.signature)
                 is Picture -> resources.getString(R.string.photo)
+                is Watermark -> resources.getString(R.string.watermark_says, mark.thing.text)
                 is Highlight -> resources.getString(done[mark.thing.style])
                 is Line -> resources.getString(R.string.drawing)
             }
@@ -250,7 +251,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         val fit = min((width - 2 * edge) / wide, (height - 2 * edge) / high)
         if (fresh) {
             // On a phone on its side, the whole page would be too small to use. Start at its top.
-            zoom = if (width > height) ((width - 2 * edge) / wide / fit).coerceIn(1f, 2.5f) else 1f
+            zoom = if (width > 1.2f * height) ((width - 2 * edge) / wide / fit).coerceIn(1f, 2.5f) else 1f
             panX = 0f
             panY = high * fit * zoom
             fresh = false
@@ -291,6 +292,8 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         }
         for (i in markViews.indices) {
             val box = box(mark(i))
+            // A screen reader could not touch the things below it.
+            if (mark(i).thing is Watermark) box.set(box.centerX(), box.centerY(), box.centerX(), box.centerY())
             // A finger needs some space, also if the text is small.
             val x = max(0f, 48 * density - box.width()) / 2
             val y = max(0f, 48 * density - box.height()) / 2
@@ -410,7 +413,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         brand.color = context.getColor(Ui.color.brand_text)
         val frame = frame()
         canvas.drawRect(frame, brand)
-        if (mark(selected).thing is Highlight) return // It belongs to its text, so it stays there.
+        if (mark(selected).thing.fixed) return
         brand.style = Paint.Style.FILL
         canvas.drawCircle(frame.right, frame.bottom, 9 * density, brand)
         canvas.drawCircle(frame.right, frame.bottom, 6 * density, paper)
@@ -467,7 +470,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
                     pen != null && selected < 0 && x in 0f..size.width && y in 0f..size.height -> Drag.DRAW
                     onHandle(event.x, event.y) -> Drag.SIZE
                     marker != 0 && selected < 0 && canLight(event.x, event.y) -> Drag.LIGHT
-                    touched >= 0 && page!!.marks[touched].thing !is Highlight -> Drag.MOVE
+                    touched >= 0 && !page!!.marks[touched].thing.fixed -> Drag.MOVE
                     else -> Drag.PAGE
                 }
             }
@@ -624,7 +627,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
     private fun away(box: RectF, x: Float, y: Float) = hypot(max(0f, max(box.left - x, x - box.right)), max(0f, max(box.top - y, y - box.bottom)))
 
     private fun onHandle(x: Float, y: Float): Boolean {
-        if (selected < 0 || mark(selected).thing is Highlight) return false
+        if (selected < 0 || mark(selected).thing.fixed) return false
         val frame = frame()
         val away = hypot(x - frame.right, y - frame.bottom)
         // On a small mark, the handle must leave space to move it.
@@ -635,6 +638,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
     private fun find(x: Float, y: Float): Int {
         fun hit(place: Int): Boolean {
             val mark = page!!.marks[place]
+            if (mark.thing is Watermark) return false // It covers the page, so each tap would hit it.
             if (mark.thing is Highlight) return boxes(mark).any { it.also(toView::mapRect).contains(x, y) }
             // You can circle a word and still tap inside the circle.
             if (mark.thing is Line && place != selected) return pagePoint(x, y).let { (x, y) -> mark.thing.away((x - mark.box.left) / mark.scale, (y - mark.box.top) / mark.scale) * mark.scale * scale } < 20 * density
@@ -727,7 +731,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
             info.isClickable = true
             info.isSelected = place == selected
             info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
-            for ((id, name) in actions) if (id == R.id.erase || page?.marks?.getOrNull(place)?.thing !is Highlight) info.addAction(AccessibilityNodeInfo.AccessibilityAction(id, resources.getString(name)))
+            for ((id, name) in actions) if (id == R.id.erase || page?.marks?.getOrNull(place)?.thing?.fixed == false) info.addAction(AccessibilityNodeInfo.AccessibilityAction(id, resources.getString(name)))
         }
 
         override fun performAccessibilityAction(action: Int, extras: Bundle?) = when {

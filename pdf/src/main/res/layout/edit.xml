@@ -32,33 +32,31 @@
             android:gravity="center"
             android:text="@string/edit_help" />
 
-        <!-- One of these two rows shows. They have the same height, so the page does not jump. On a narrow screen, each one becomes two rows. -->
-        <LinearLayout android:id="@+id/for_page" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="3">
-                <TextView android:id="@+id/add_text" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="4dp" android:paddingEnd="4dp" android:text="@string/text" />
-                <TextView android:id="@+id/sign" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="4dp" android:paddingEnd="4dp" android:text="@string/sign" />
-                <TextView android:id="@+id/photo" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="4dp" android:paddingEnd="4dp" android:text="@string/photo" />
-            </LinearLayout>
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="2">
-                <TextView android:id="@+id/draw" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="4dp" android:paddingEnd="4dp" android:text="@string/draw" />
-                <TextView android:id="@+id/mark_text" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="4dp" android:paddingEnd="4dp" android:text="@string/mark" />
-            </LinearLayout>
-        </LinearLayout>
+        <!-- One of these two rows shows. The other one is invisible and keeps its height, so the page does not jump. -->
+        <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+            <dev.mrwick.ui.ToolRow android:id="@+id/for_page" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="center">
+                <TextView android:id="@+id/add_text" style="@style/ToolButton" android:drawableTop="@drawable/text" android:text="@string/text" />
+                <TextView android:id="@+id/sign" style="@style/ToolButton" android:drawableTop="@drawable/sign" android:text="@string/sign" />
+                <TextView android:id="@+id/photo" style="@style/ToolButton" android:drawableTop="@drawable/photo" android:text="@string/photo" />
+                <TextView android:id="@+id/draw" style="@style/ToolButton" android:drawableTop="@drawable/draw" android:text="@string/draw" />
+                <TextView android:id="@+id/mark_text" style="@style/ToolButton" android:drawableTop="@drawable/mark" android:text="@string/mark" />
+            </dev.mrwick.ui.ToolRow>
 
-        <LinearLayout android:id="@+id/for_mark" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:baselineAligned="false" android:visibility="gone">
-            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center">
-                <view class="dev.mrwick.pdf.ColorDot" android:id="@+id/black" android:layout_width="48dp" android:layout_height="48dp" />
-                <view class="dev.mrwick.pdf.ColorDot" android:id="@+id/blue" android:layout_width="48dp" android:layout_height="48dp" />
-                <view class="dev.mrwick.pdf.ColorDot" android:id="@+id/red" android:layout_width="48dp" android:layout_height="48dp" />
-                <view class="dev.mrwick.pdf.ColorDot" android:id="@+id/any_color" android:layout_width="48dp" android:layout_height="48dp" android:contentDescription="@string/any_color" />
-                <view class="dev.mrwick.pdf.ColorDot" android:id="@+id/pen" android:layout_width="48dp" android:layout_height="48dp" android:accessibilityLiveRegion="polite" />
+            <LinearLayout android:id="@+id/for_mark" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="center" android:gravity="center_vertical" android:baselineAligned="false" android:visibility="invisible">
+                <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center">
+                    <view class="dev.mrwick.pdf.ColorDot" android:id="@+id/black" android:layout_width="48dp" android:layout_height="48dp" />
+                    <view class="dev.mrwick.pdf.ColorDot" android:id="@+id/blue" android:layout_width="48dp" android:layout_height="48dp" />
+                    <view class="dev.mrwick.pdf.ColorDot" android:id="@+id/red" android:layout_width="48dp" android:layout_height="48dp" />
+                    <view class="dev.mrwick.pdf.ColorDot" android:id="@+id/any_color" android:layout_width="48dp" android:layout_height="48dp" android:contentDescription="@string/any_color" />
+                    <view class="dev.mrwick.pdf.ColorDot" android:id="@+id/pen" android:layout_width="48dp" android:layout_height="48dp" android:accessibilityLiveRegion="polite" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+                    <TextView android:id="@+id/change_mark" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/change" />
+                    <TextView android:id="@+id/delete_mark" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/delete" />
+                    <TextView android:id="@+id/stop" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/stop" />
+                </LinearLayout>
             </LinearLayout>
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
-                <TextView android:id="@+id/change_mark" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/change" />
-                <TextView android:id="@+id/delete_mark" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/delete" />
-                <TextView android:id="@+id/stop" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/stop" />
-            </LinearLayout>
-        </LinearLayout>
+        </FrameLayout>
 
         <Button android:id="@+id/edit_done" style="@style/MainButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/done" />
     </LinearLayout>

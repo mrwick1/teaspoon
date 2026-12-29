@@ -252,4 +252,114 @@ class PagesActivityTest {
         assertTrue(item.locked)
         assertFalse(Recents(phone.targetContext).preview(item.key).exists())
     }
+
+    private fun more(row: String) {
+        click(R.id.more_all)
+        waitFor("find $row") {
+            phone.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(row)?.find { it.text?.toString() == row }?.parent
+                ?.takeIf { it.isClickable }?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+        }
+    }
+
+    private fun part(id: String) = phone.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByViewId("com.teaspoonapps.pdf:id/$id")?.singleOrNull()
+
+    private fun fill(text: String) {
+        waitFor("input") {
+            part("ask_field")?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }) == true
+        }
+    }
+
+    private fun yes() {
+        waitFor("button") { part("ask_yes")?.isEnabled == true }
+        assertTrue(part("ask_yes")!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        waitFor("close") { screen.hasWindowFocus() }
+    }
+
+    private fun page(place: Int): Page {
+        var page: Page? = null
+        phone.runOnMainSync { page = grid.getItemAtPosition(place) as Page }
+        return page!!
+    }
+
+    /** Where [text] is on the page as you see it: the middle, from 0 to 1 across and down. */
+    private fun find(file: File, index: Int, text: String): Pair<Float, Float> = FutureTask {
+        val doc = Pdfium.open(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).detachFd())
+        val boxes = Pdfium.find(doc, index, text)!!.asList().chunked(5)
+        Pdfium.close(doc)
+        assertTrue("$text on page $index", boxes.isNotEmpty())
+        (boxes.minOf { it[1] } + boxes.maxOf { it[3] }) / 2 to (boxes.minOf { it[2] } + boxes.maxOf { it[4] }) / 2
+    }.also(Pdfium.thread::execute).get()
+
+    @Test
+    fun putsNumbersAndAWatermarkOnEachPage() {
+        waitFor("open") { order().size == 6 && grid.childCount == 6 }
+        select(1)
+        click(R.id.rotate)
+        select(1)
+        more("Page numbers")
+        fill("7")
+        node("Bottom, on the right").performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        yes()
+        more("Watermark")
+        fill("Copy for tea")
+        yes()
+        assertEquals(listOf("Copy for tea", "8"), page(1).marks.map { mark -> mark.thing.let { (it as? Watermark)?.text ?: (it as Words).text } })
+        val again = marksFromBytes(marksToBytes(listOf(page(1))), listOf(page(1).copy(marks = emptyList()))).single().marks
+        assertEquals(page(1).marks.map { it.box }, again.map { it.box })
+        more("Watermark")
+        fill("Draft") // Takes the place of the old one.
+        yes()
+        val file = save("Lock it with a password", "tea").let { File(phone.targetContext.cacheDir, "new.pdf") }
+        assertTrue(node("Done").performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        waitFor("close") { screen.hasWindowFocus() }
+        assertTrue(file.length() > 0)
+        val open = save()
+        for ((index, number) in listOf(0 to "7", 1 to "8", 5 to "12")) {
+            val (x, y) = find(open, index, number)
+            assertTrue("$number at $x $y", x in 0.8f..0.97f && y in 0.85f..0.98f)
+            val (middleX, middleY) = find(open, index, "Draft")
+            assertTrue("$middleX $middleY", middleX in 0.45f..0.55f && middleY in 0.45f..0.55f)
+        }
+        assertTrue(node("Done").performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        waitFor("close") { screen.hasWindowFocus() }
+        more("Watermark")
+        assertTrue(node("Take the watermark away").performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        waitFor("away") { page(1).marks.size == 1 }
+    }
+
+    /** Saves a small PDF without a choice. */
+    private fun save(): File {
+        val file = File(phone.targetContext.cacheDir, "new.pdf").apply { delete() }
+        val picker = IntentFilter(Intent.ACTION_CREATE_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); addDataType("application/pdf") }
+        val monitor = phone.addMonitor(picker, Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(Uri.fromFile(file))), true)
+        click(R.id.save)
+        waitFor("card") { part("ask_yes") != null }
+        assertTrue(part("ask_yes")!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        node("Share")
+        phone.removeMonitor(monitor)
+        return file
+    }
+
+    /** Before Android 10 it asks for a folder. We try that by hand. */
+    @Test
+    fun savesPagesAsPhotos() {
+        org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT >= 29)
+        waitFor("open") { order().size == 6 && grid.childCount == 6 }
+        select(0, 2)
+        click(R.id.rotate)
+        val photos = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val columns = arrayOf("_id", "_display_name", "width", "height")
+        fun found() = phone.targetContext.contentResolver.query(photos, columns, "_display_name LIKE 'six - page %'", null, "_id")!!.use { list ->
+            List(list.count) { list.moveToPosition(it); listOf(list.getString(1), list.getInt(2), list.getInt(3)) }
+        }
+        fun clear() = phone.targetContext.contentResolver.delete(photos, "_display_name LIKE 'six - page %'", null)
+        clear()
+        more("Save as photos")
+        waitFor("photos ${found()}") { found().size == 2 }
+        waitFor("done") { screen.findViewById<View>(R.id.save).isEnabled }
+        val all = found()
+        clear()
+        assertEquals(listOf("six - page 1.jpg", "six - page 2.jpg"), all.map { it[0] })
+        for ((_, width, height) in all) assertEquals("$width $height", 1.5f, (width as Int).toFloat() / (height as Int), 0.02f) // Turned.
+    }
 }

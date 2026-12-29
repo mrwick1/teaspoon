@@ -256,6 +256,20 @@ class EditTest {
     }
 
     @Test
+    fun aWatermarkDoesNotCatchYourTaps() {
+        click(R.id.more_all)
+        choose("Watermark")
+        write("Copy")
+        click(R.id.edit_first)
+        touch(at(200f, 300f)) // On the watermark.
+        write("Over it")
+        val marks = marksAfterDone()
+        assertEquals(listOf("Copy", "Over it"), marks.map { mark -> mark.thing.let { (it as? Watermark)?.text ?: (it as Words).text } })
+        near("left", 200f, marks[1].box.left)
+        assertEquals(1, page(1).marks.size)
+    }
+
+    @Test
     fun writesWhereYouTapAfterAZoom() {
         click(R.id.edit_first)
         pinch(2.9f)
