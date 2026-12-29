@@ -25,7 +25,8 @@ private val replaced = setOf(
  *
  * [from] must come from [Pdfium.save], because this reads only the simple kind of PDF that PDFium writes.
  * [memory] is how many bytes this may use. It skips a picture that needs more. [progress] gets the number of
- * finished pictures and of all pictures. Slow, so do not call it on [Pdfium.thread] or on the main thread.
+ * finished pictures and of all pictures. Slow, so call it on [Pdfium.thread] only for a few
+ * pictures, and never on the main thread.
  */
 fun shrink(from: File, to: File, dpi: Int, quality: Int, memory: Long, progress: (Int, Int) -> Unit = { _, _ -> }): Boolean {
     val file = PdfFile(from)
@@ -59,7 +60,7 @@ fun shrink(from: File, to: File, dpi: Int, quality: Int, memory: Long, progress:
 }
 
 /** Other work for PDFium, such as the page on the screen, can go between two of these. */
-private fun <T> engine(work: () -> T): T = FutureTask(work).also(Pdfium.thread::execute).get()
+private fun <T> engine(work: () -> T): T = if (Pdfium.onThread) work() else FutureTask(work).also(Pdfium.thread::execute).get()
 
 /** Where PDFium finds a picture, and the largest size that it has on a page. */
 private class Use(val page: Int, val number: Int, val width: Int, val height: Int, var across: Double, var down: Double)

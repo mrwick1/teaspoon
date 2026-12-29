@@ -34,13 +34,14 @@
 
         <!-- One of these two rows shows. They have the same height, so the page does not jump. On a narrow screen, each one becomes two rows. -->
         <LinearLayout android:id="@+id/for_page" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
-                <TextView android:id="@+id/add_text" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/text" />
-                <TextView android:id="@+id/sign" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/sign" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="3">
+                <TextView android:id="@+id/add_text" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="4dp" android:paddingEnd="4dp" android:text="@string/text" />
+                <TextView android:id="@+id/sign" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="4dp" android:paddingEnd="4dp" android:text="@string/sign" />
+                <TextView android:id="@+id/photo" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="4dp" android:paddingEnd="4dp" android:text="@string/photo" />
             </LinearLayout>
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
-                <TextView android:id="@+id/draw" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/draw" />
-                <TextView android:id="@+id/highlight" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/highlight" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="2">
+                <TextView android:id="@+id/draw" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="4dp" android:paddingEnd="4dp" android:text="@string/draw" />
+                <TextView android:id="@+id/mark_text" style="@style/TextButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="4dp" android:paddingEnd="4dp" android:text="@string/mark" />
             </LinearLayout>
         </LinearLayout>
 

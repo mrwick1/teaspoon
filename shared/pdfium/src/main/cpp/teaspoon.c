@@ -812,15 +812,21 @@ static int stamp(FPDF_DOCUMENT out, FPDF_PAGE page, FPDF_DOCUMENT marks, int ind
     return ok;
 }
 
-// Adds a highlight as other PDF apps do, so that they can also change or remove it. [light] is as in Pdfium.kt.
+// Adds a highlight or a line as other PDF apps do, so that they can also change or remove it. [light] is as in Pdfium.kt.
 static int highlight(FPDF_PAGE page, const jfloat *light) {
     const int grid = 1000000;
-    FPDF_ANNOTATION note = FPDFPage_CreateAnnot(page, FPDF_ANNOT_HIGHLIGHT);
+    int style = (int) light[1], count = (int) light[5];
+    FPDF_ANNOTATION note = FPDFPage_CreateAnnot(page, style == 0 ? FPDF_ANNOT_HIGHLIGHT : style == 1 ? FPDF_ANNOT_UNDERLINE : FPDF_ANNOT_STRIKEOUT);
+    // PDFium draws a line in the wrong place on a turned page, so this makes the picture of the lines itself.
+    enum { MOST = 256 }; // Letters for one line. 5 numbers of 43 letters fit.
+    char *lines = malloc((size_t) (count + 1) * MOST);
+    unsigned short *wide = malloc((size_t) (count + 1) * MOST * sizeof(unsigned short));
+    int length = lines ? snprintf(lines, MOST, "%.3f %.3f %.3f RG\n", light[2] / 255, light[3] / 255, light[4] / 255) : 0;
     FS_RECTF all = {0, 0, 0, 0};
-    int ok = note && FPDFAnnot_SetFlags(note, FPDF_ANNOT_FLAG_PRINT) &&
-             FPDFAnnot_SetColor(note, FPDFANNOT_COLORTYPE_Color, (unsigned) light[1], (unsigned) light[2], (unsigned) light[3], 255);
-    for (int i = 0; ok && i < (int) light[4]; i++) {
-        const jfloat *box = light + 5 + i * 4;
+    int ok = note && lines && wide && FPDFAnnot_SetFlags(note, FPDF_ANNOT_FLAG_PRINT) &&
+             FPDFAnnot_SetColor(note, FPDFANNOT_COLORTYPE_Color, (unsigned) light[2], (unsigned) light[3], (unsigned) light[4], 255);
+    for (int i = 0; ok && i < count; i++) {
+        const jfloat *box = light + 6 + i * 4;
         double x[4], y[4];
         for (int c = 0; c < 4; c++) { // Top left, top right, bottom left and bottom right.
             FPDF_DeviceToPage(page, 0, 0, grid, grid, 0, (int) lroundf(box[c % 2 * 2] * grid), (int) lroundf(box[c / 2 * 2 + 1] * grid), &x[c], &y[c]);
@@ -831,8 +837,18 @@ static int highlight(FPDF_PAGE page, const jfloat *light) {
         }
         FS_QUADPOINTSF points = {(float) x[0], (float) y[0], (float) x[1], (float) y[1], (float) x[2], (float) y[2], (float) x[3], (float) y[3]};
         ok = FPDFAnnot_AppendAttachmentPoints(note, &points);
+        // The same numbers are in Mark.kt. The line goes from the left to the right side, [down] from 0 to 1 below the top.
+        double high = hypot(x[2] - x[0], y[2] - y[0]), pen = fmin(high / 16, 2), down = style == 1 && high > 0 ? 1 - pen / high / 2 : 0.57;
+        length += snprintf(lines + length, MOST, "%.3f w %.3f %.3f m %.3f %.3f l S\n", pen, x[0] + (x[2] - x[0]) * down, y[0] + (y[2] - y[0]) * down,
+                           x[1] + (x[3] - x[1]) * down, y[1] + (y[3] - y[1]) * down);
     }
     ok = ok && FPDFAnnot_SetRect(note, &all);
+    if (ok && style) {
+        for (int i = 0; i <= length; i++) wide[i] = (unsigned char) lines[i];
+        ok = FPDFAnnot_SetAP(note, FPDF_ANNOT_APPEARANCEMODE_NORMAL, wide);
+    }
+    free(lines);
+    free(wide);
     if (note) FPDFPage_CloseAnnot(note);
     return ok;
 }
@@ -888,7 +904,7 @@ static int build(FPDF_DOCUMENT out, Doc **docs, int doc_count, int base, const j
         int i = (int) *at, ok = 1;
         FPDF_PAGE page = FPDF_LoadPage(out, i);
         if (!page) return 0;
-        for (; at < lights_end && (int) *at == i; at += 5 + (int) at[4] * 4) ok = ok && highlight(page, at);
+        for (; at < lights_end && (int) *at == i; at += 6 + (int) at[5] * 4) ok = ok && highlight(page, at);
         ok = ok && add_pictures(page);
         FPDF_ClosePage(page);
         if (!ok) return 0;

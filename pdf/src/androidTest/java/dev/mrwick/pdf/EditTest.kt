@@ -35,6 +35,7 @@ import java.util.concurrent.FutureTask
 import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -105,6 +106,17 @@ class EditTest {
             val node = nodes(label).firstOrNull { it.isClickable && (it.text ?: it.contentDescription)?.toString() == label }
             if (node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
             assertTrue("find $label", SystemClock.uptimeMillis() < end)
+            SystemClock.sleep(50)
+        }
+    }
+
+    /** Presses the row [name] on a card. */
+    private fun choose(name: String) {
+        val end = SystemClock.uptimeMillis() + 10_000
+        while (true) {
+            val row = nodes(name).firstOrNull { it.text?.toString() == name && it.parent?.isClickable == true }?.parent
+            if (row?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
+            assertTrue("find $name", SystemClock.uptimeMillis() < end)
             SystemClock.sleep(50)
         }
     }
@@ -695,8 +707,10 @@ class EditTest {
         open(file)
     }
 
-    private fun highlighter(help: String) {
-        click(R.id.highlight)
+    private fun highlighter(help: String, row: String = "Highlight") {
+        click(R.id.mark_text)
+        choose(row)
+        waitForScreen()
         waitFor(help) { screen.findViewById<TextView>(R.id.edit_help).text.startsWith(help) && (screen.findViewById<View>(R.id.edit_page) as EditView).text != null }
     }
 
@@ -779,6 +793,147 @@ class EditTest {
         Pdfium.thread.execute(check)
         assertEquals(listOf(0xFFFFEE58.toInt(), Color.WHITE), check.get())
         assertEquals(2, Regex("/Subtype ?/Highlight").findAll(out.readText(Charsets.ISO_8859_1)).count())
+    }
+
+    @Test
+    fun drawsLinesUnderAndThroughText() {
+        openText()
+        click(R.id.edit_first)
+        highlighter("Move your finger", "Underline")
+        click(R.id.red)
+        touch(at(60f, 95f))
+        click(R.id.stop)
+        highlighter("Move your finger", "Strike through")
+        touch(at(60f, 116f))
+        click(R.id.edit_done)
+        val marks = page().marks
+        assertEquals(listOf(Highlight.UNDER, Highlight.THROUGH), marks.map { (it.thing as Highlight).style })
+        assertEquals(List(2) { 0xFFC62828.toInt() }, marks.map { it.color })
+        val again = marksFromBytes(marksToBytes(listOf(page())), listOf(page().copy(marks = emptyList()))).single().marks
+        assertEquals(marks.map { it.box to (it.thing as Highlight).style }, again.map { it.box to (it.thing as Highlight).style })
+        val out = save()
+        val text = out.readText(Charsets.ISO_8859_1)
+        for (kind in listOf("Underline", "StrikeOut")) assertEquals(kind, 1, Regex("/Subtype ?/$kind").findAll(text).count())
+        // The screen and the file show the lines in the same place.
+        val drawn = Bitmap.createBitmap(1600, 2400, Bitmap.Config.ARGB_8888)
+        Canvas(drawn).run { drawColor(Color.WHITE); scale(4f, 4f); marks.forEach { it.draw(this) } }
+        val saved = picture(out, 1600, 2400)
+        for (mark in marks) {
+            val x = (mark.box.right * 4).toInt() - 2
+            fun red(picture: Bitmap) = ((mark.box.top * 4).toInt() - 4..(mark.box.bottom * 4).toInt() + 4).filter { y -> picture.getPixel(x, y).let { Color.red(it) > 150 && Color.green(it) < 120 } }
+            assertTrue(red(drawn).isNotEmpty())
+            near("top of the line", red(drawn).first().toFloat(), red(saved).first().toFloat(), 1.5f)
+            near("bottom of the line", red(drawn).last().toFloat(), red(saved).last().toFloat(), 1.5f)
+        }
+    }
+
+    private fun picture(file: File, width: Int, height: Int): Bitmap = FutureTask {
+        val doc = Pdfium.open(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).detachFd())
+        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+            Pdfium.render(doc, 0, it, 0, 0, width, height)
+            Pdfium.close(doc)
+        }
+    }.also(Pdfium.thread::execute).get()
+
+    @Test
+    fun writesBoldAndTakesItAway() {
+        context.getSharedPreferences("settings", 0).edit().remove("bold").commit()
+        click(R.id.edit_first)
+        click(R.id.add_text)
+        type("A loud and clear word")
+        press("Bold")
+        press("Add")
+        waitForScreen()
+        waitFor("bold") { screen.findViewById<View>(R.id.change_mark).isShown }
+        val wide = box().width()
+        assertEquals(Words.BOLD, (page().marks.single().thing as Words).font)
+        touch(at(200f, 300f)) // Selects it.
+        click(R.id.change_mark)
+        press("Bold")
+        press("Change")
+        waitForScreen()
+        val mark = marksAfterDone().single()
+        assertEquals(0, (mark.thing as Words).font)
+        assertTrue("${mark.box.width()} $wide", mark.box.width() < wide)
+        click(R.id.edit_first)
+        click(R.id.undo_mark)
+        // The next text is bold too.
+        click(R.id.add_text)
+        write("Again")
+        assertEquals(Words.BOLD, (marksAfterDone().last().thing as Words).font)
+        context.getSharedPreferences("settings", 0).edit().remove("bold").commit()
+    }
+
+    private val kept get() = File(context.filesDir, "pictures").list().orEmpty().size
+
+    /** Puts [file] on the page as you do, but the file picker answers at once. */
+    private fun putPhoto(file: File) {
+        val monitor = answer(Intent.ACTION_OPEN_DOCUMENT, file)
+        click(R.id.photo)
+        waitFor("photo") { screen.findViewById<View>(R.id.delete_mark).isShown }
+        phone.removeMonitor(monitor)
+        phone.waitForIdleSync()
+    }
+
+    @Test
+    fun putsAPhotoOnThePageAndSavesItSmall() {
+        // Noise, as in a real photo. Without a JPEG it would take millions of bytes.
+        val random = java.util.Random(1)
+        val photo = Bitmap.createBitmap(1600, 1200, Bitmap.Config.ARGB_8888)
+        photo.setPixels(IntArray(1600 * 1200) { Color.rgb(180 + random.nextInt(20), 40 + random.nextInt(20), 40 + random.nextInt(20)) }, 0, 1600, 0, 0, 1600, 1200)
+        val file = File(context.cacheDir, "photo.png").also { file -> file.outputStream().use { photo.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        val before = kept
+        click(R.id.edit_first)
+        putPhoto(file)
+        assertFalse(visible(R.id.black))
+        touch(at(200f, 300f), at(150f, 200f))
+        val mark = marksAfterDone().single()
+        near("form", 4 / 3f, mark.box.width() / mark.box.height(), 0.02f)
+        near("middle", 150f, mark.x)
+        near("middle", 200f, mark.y)
+        assertEquals(before + 1, kept)
+        val out = save()
+        assertTrue("${out.length()}", out.length() < 700_000)
+        assertTrue("/DCTDecode" in out.readText(Charsets.ISO_8859_1))
+        val picture = picture(out, 400, 600)
+        assertTrue(picture.getPixel(150, 200).let { Color.red(it) > 160 && Color.green(it) < 90 })
+        assertEquals(Color.WHITE, picture.getPixel(300, 450))
+        press("Done")
+        waitForScreen()
+        phone.runOnMainSync { screen.finish() }
+        waitFor("no copy stays") { kept == before }
+    }
+
+    @Test
+    fun aStampStaysClearAlsoWhenTheActivityStartsAgain() {
+        val stamp = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)
+        Canvas(stamp).drawCircle(200f, 200f, 180f, Paint().apply { color = Color.BLUE; style = Paint.Style.STROKE; strokeWidth = 40f })
+        val file = File(context.cacheDir, "stamp.png").also { file -> file.outputStream().use { stamp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        openText()
+        click(R.id.edit_first)
+        putPhoto(file)
+        touch(at(200f, 300f), at(100f, 110f)) // Over the text.
+        val monitor = Instrumentation.ActivityMonitor(PagesActivity::class.java.name, null, false)
+        phone.addMonitor(monitor)
+        phone.runOnMainSync { screen.recreate() }
+        screen = phone.waitForMonitorWithTimeout(monitor, 10_000)!!
+        phone.removeMonitor(monitor)
+        waitFor("again") { sheet.isShown }
+        val mark = marksAfterDone().single()
+        near("middle", 100f, mark.x)
+        val picture = picture(save(), 400, 600)
+        val dark = (60 until 140).sumOf { x -> (88 until 124).count { y -> picture.getPixel(x, y).let { Color.red(it) < 100 && Color.blue(it) < 100 } } }
+        assertTrue("the text shows through: $dark", dark > 60)
+        val edge = (mark.box.left + mark.box.width() * 0.05f).toInt()
+        assertTrue(picture.getPixel(edge, mark.y.toInt()).let { Color.blue(it) > 200 && Color.red(it) < 60 })
+    }
+
+    @Test
+    fun saysNoToAFileThatIsNoPhoto() {
+        val before = kept
+        val bad = File(context.cacheDir, "bad.png").apply { writeText("no photo") }
+        assertTrue(runCatching { Pictures(context).add(Uri.fromFile(bad)) }.isFailure)
+        assertEquals(before, kept)
     }
 
     @Test

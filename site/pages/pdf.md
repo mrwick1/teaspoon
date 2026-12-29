@@ -1,5 +1,5 @@
 title: Teaspoon PDF: a free PDF reader for Android without ads
-description: Read, change, fill in, sign, scan and combine PDFs on Android. No ads, no account and no internet permission. About 3.6 MB.
+description: Read, change, fill in, sign, scan and combine PDFs on Android. No ads, no account and no internet permission. About 3.7 MB.
 app: pdf
 images: pdf pdf-sign
 alt: A travel guide open in Teaspoon PDF. | A form in Teaspoon PDF, filled in and signed.
@@ -14,7 +14,7 @@ Teaspoon PDF is a free PDF reader for Android phones. It has no ads, no account 
 | Ads and tracking | None |
 | Internet permission | None. The app can't send your files anywhere. |
 | Other permissions | None |
-| Download | About 3.6 MB |
+| Download | About 3.7 MB |
 | Runs on | Android 8 and newer |
 | Code | [Public, GPL 3](https://github.com/mrwick1/teaspoon/tree/main/pdf) |
 | Where to get it | Coming to Google Play |
@@ -28,7 +28,8 @@ Teaspoon PDF is a free PDF reader for Android phones. It has no ads, no account 
 - Fills in the boxes of a form, or writes anywhere on a page.
 - Changes a line of text that is already in the PDF, such as a date or a name.
 - Signs with a finger or with a photo of your signature.
-- Highlights text and draws on a page.
+- Highlights text, underlines it or draws a line through it.
+- Draws on a page, and puts a photo or a stamp on it.
 - Scans paper: you take a photo, and the app finds the corners.
 - Starts a new PDF with a blank page.
 - Combines PDFs and photos. It moves, turns and deletes pages.
