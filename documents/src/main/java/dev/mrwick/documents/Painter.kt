@@ -33,7 +33,7 @@ import dev.mrwick.ui.R as Ui
 import java.util.Collections
 
 /** Turns the looks of the file into the looks of Android, in a size that fits the phone. */
-class Painter(private val activity: Activity, private val docx: Docx, val body: Body) {
+class Painter(private val activity: Activity, private val doc: Doc, val body: Body) {
     /** The size of normal text in sp. */
     var size = 16f
     var openLink: (Link) -> Unit = {}
@@ -61,7 +61,7 @@ class Painter(private val activity: Activity, private val docx: Docx, val body: 
 
     fun dp(value: Int) = (value * density).toInt()
 
-    fun read(par: Par) = Para.read(par.bytes, par.from, par.to, body.w, docx::picture)
+    fun read(par: Par) = Para.read(par.bytes, par.from, par.to, body.w, doc::picture)
 
     /** The look that the text itself has, with its named style. */
     @Synchronized
@@ -215,11 +215,11 @@ class Painter(private val activity: Activity, private val docx: Docx, val body: 
         disk.execute {
             val bitmap = try {
                 val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                docx.stream(part)?.use { BitmapFactory.decodeStream(it, null, size) }
+                doc.stream(part)?.use { BitmapFactory.decodeStream(it, null, size) }
                 val options = BitmapFactory.Options()
                 options.inSampleSize = 1
                 while (size.outWidth / (options.inSampleSize * 2) >= width || size.outWidth.toLong() * size.outHeight / options.inSampleSize / options.inSampleSize > 8_000_000) options.inSampleSize *= 2
-                docx.stream(part)?.use { BitmapFactory.decodeStream(it, null, options) }
+                doc.stream(part)?.use { BitmapFactory.decodeStream(it, null, options) }
             } catch (e: Exception) { // The document is closed, or the picture is damaged.
                 null
             } catch (e: OutOfMemoryError) {

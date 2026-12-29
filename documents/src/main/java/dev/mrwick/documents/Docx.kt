@@ -1,9 +1,9 @@
 package dev.mrwick.documents
 
 import java.io.ByteArrayOutputStream
-import java.io.Closeable
 import java.io.File
 import java.io.InputStream
+import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
@@ -13,7 +13,9 @@ import java.util.zip.ZipOutputStream
 class OldFile(val locked: Boolean) : Exception()
 
 /** A .docx file: a zip with the text, the styles and the pictures as separate files. [file] must stay as it is. */
-class Docx(private val file: File) : Closeable {
+class Docx(private val file: File) : Doc {
+    override val plain get() = false
+
     private val zip = open(file)
     private val main: String
     private val links: Map<String, Target>
@@ -30,8 +32,7 @@ class Docx(private val file: File) : Closeable {
         }
     }
 
-    /** Reads the text of the document. [changed] is the text with changes that are not in the file yet. Slow. */
-    fun body(changed: File? = null): Body {
+    override fun body(changed: File?): Body {
         val xml = utf8(changed?.readBytes() ?: bytes(main) ?: throw BadFile())
         val w = Body.prefix(xml)
         return Body(xml, Styles(other("styles"), w), Lists(other("numbering"), w))
@@ -39,16 +40,13 @@ class Docx(private val file: File) : Closeable {
 
     private fun other(type: String) = links.values.find { it.type.endsWith("/$type") && !it.outside }?.let { bytes(it.to) }?.let(::utf8)
 
-    /** The name in the zip of the picture with the number [id]. */
-    fun picture(id: String) = links[id]?.takeIf { !it.outside }?.to
+    override fun picture(id: String) = links[id]?.takeIf { !it.outside }?.to
 
-    /** The address of a link to a page or a mail address. */
-    fun address(id: String) = links[id]?.takeIf { it.outside }?.to
+    override fun address(id: String) = links[id]?.takeIf { it.outside }?.to
 
-    fun stream(part: String): InputStream? = zip.getEntry(part)?.let(zip::getInputStream)
+    override fun stream(part: String): InputStream? = zip.getEntry(part)?.let(zip::getInputStream)
 
-    /** The text of the note with the number [id]. */
-    fun note(id: String, end: Boolean): String {
+    override fun note(id: String, end: Boolean): String {
         val bytes = other(if (end) "endnotes" else "footnotes") ?: return ""
         val w = Body.prefix(bytes)
         val xml = Xml(bytes, w = w)
@@ -100,8 +98,8 @@ class Docx(private val file: File) : Closeable {
         return parts.joinToString("/")
     }
 
-    /** Writes the document with the text in [pieces] to [to]. All other parts are the same as before. Slow. */
-    fun write(pieces: List<Piece>, to: File) {
+    /** All other parts of the zip are the same as before. */
+    override fun write(pieces: List<Piece>, to: File) {
         ZipOutputStream(to.outputStream().buffered()).use { out ->
             for (entry in zip.entries()) {
                 out.putNextEntry(ZipEntry(entry.name).also { it.time = entry.time })
@@ -111,6 +109,8 @@ class Docx(private val file: File) : Closeable {
         }
         Docx(to).use { it.body() } // If we cannot read it, nobody gets it.
     }
+
+    override fun draft(pieces: List<Piece>, out: OutputStream) = Body.write(pieces, out)
 
     override fun close() = zip.close()
 

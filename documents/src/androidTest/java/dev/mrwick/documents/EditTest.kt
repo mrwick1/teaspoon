@@ -165,7 +165,7 @@ class EditTest {
             val para = Para.read(par.bytes, par.from, par.to, open.body.w).also { it.change(0, it.text.length, text) }
             open.body.edit(listOf(par), listOf(open.body.new(para, par.box)))
             assertEquals(Store.Saved.YES, store.save(open, open.body.copy(), recents))
-            open.docx.close()
+            open.doc.close()
         }
         save("Two")
         assertEquals(listOf("One"), text(store.backup(uri)!!))
@@ -177,10 +177,10 @@ class EditTest {
 
         val open = store.open(uri, null, recents)
         store.goBack(open, store.original(uri)!!)
-        open.docx.close()
+        open.doc.close()
         val old = store.open(uri, store.draft(uri), recents)
         assertEquals(Store.Saved.YES, store.save(old, old.body.copy(), recents))
-        old.docx.close()
+        old.doc.close()
         assertEquals(listOf("One"), text(file))
         assertEquals(listOf("Four"), text(store.backup(uri)!!)) // Going back loses nothing.
         store.forget(uri)

@@ -18,7 +18,7 @@ import java.io.FileNotFoundException
 import org.json.JSONObject
 
 /** A document on the screen. [file] is our own copy of it, and it never changes. [key] is the content that the file of the person has now. */
-class Open(val name: String, val uri: Uri, var key: String, val file: File, val docx: Docx, val body: Body, val draft: Draft?)
+class Open(val name: String, val uri: Uri, var key: String, val file: File, val doc: Doc, val body: Body, val draft: Draft?)
 
 /** Changes that are not in the file yet. If the app or the phone stops, they are still here. */
 class Draft(val folder: File) {
@@ -69,7 +69,7 @@ class Store(private val activity: Activity) {
             open.file.copyTo(File(folder, "base"), overwrite = true)
             whole(info) { it.writeText(JSONObject().put("key", open.key).put("uri", open.uri.toString()).toString()) }
         }
-        whole(File(folder, "text")) { part -> part.outputStream().buffered().use { Body.write(pieces, it) } }
+        whole(File(folder, "text")) { part -> part.outputStream().buffered().use { open.doc.draft(pieces, it) } }
     }
 
     fun drop(uri: Uri): Unit = synchronized(lock) { folder(drafts, uri).deleteRecursively() }
@@ -133,17 +133,17 @@ class Store(private val activity: Activity) {
                 ""
             }
             if (draft != null) draft.base.copyTo(copy, overwrite = true)
-            val docx = Docx(copy)
+            val doc = Doc.open(copy, name)
             try {
                 // After a change by another app, the key of the draft makes Save notice it.
-                val body = docx.body(draft?.text?.takeIf(File::exists))
+                val body = doc.body(draft?.text?.takeIf(File::exists))
                 val now = draft?.key ?: key
                 remember(now, name, uri, copy, body.items.size, recents)
                 // The list has a copy of a file that we can only read once. Tomorrow, that is the one to open.
                 if (!canWrite(uri)) recents.all().find { it.key == now }?.let { uri = it.uri }
-                return Open(name, uri, now, copy, docx, body, draft)
+                return Open(name, uri, now, copy, doc, body, draft)
             } catch (e: Throwable) {
-                docx.close()
+                doc.close()
                 throw e
             }
         } catch (e: Throwable) {
@@ -193,7 +193,7 @@ class Store(private val activity: Activity) {
         val new = File.createTempFile("save", null, activity.cacheDir)
         val old = File.createTempFile("old", null, activity.cacheDir)
         try {
-            open.docx.write(pieces, new)
+            open.doc.write(pieces, new)
             try {
                 read(open.uri, old)
             } catch (e: FileNotFoundException) {
@@ -229,7 +229,7 @@ class Store(private val activity: Activity) {
     fun saveCopy(open: Open, pieces: List<Piece>, to: Uri): Boolean {
         val new = File.createTempFile("save", null, activity.cacheDir)
         return try {
-            open.docx.write(pieces, new)
+            open.doc.write(pieces, new)
             (write(new, to, key(new))).also { if (it) { hold(to); drop(open.uri) } }
         } catch (e: Exception) {
             false
@@ -258,7 +258,7 @@ class Store(private val activity: Activity) {
         folder.deleteRecursively()
         folder.mkdirs()
         val name = open.name.replace('/', '-').let { if (it.endsWith(".docx", true)) it.dropLast(5) else it } + ".docx"
-        open.docx.write(pieces, File(folder, name))
+        open.doc.write(pieces, File(folder, name))
         return name
     }
 

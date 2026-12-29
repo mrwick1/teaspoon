@@ -81,7 +81,7 @@ class MainActivity : Activity() {
             null
         }
         runOnUiThread {
-            if (isDestroyed) new?.run { docx.close(); file.delete() }
+            if (isDestroyed) new?.run { doc.close(); file.delete() }
             else if (new == null) showStart(message)
             else show(new)
         }
