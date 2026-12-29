@@ -9,6 +9,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.view.KeyEvent
 import android.view.TextureView
 import android.view.View
 import android.widget.Button
@@ -166,6 +167,18 @@ class MagnifierTest {
         start()
         assertEquals(left, bar())
         assertTrue(main { screen.findViewById<LinearLayout>(R.id.colors).getChildAt(2).isSelected })
+    }
+
+    @Test
+    fun theVolumeButtonsZoom() {
+        val start = bar()
+        assertTrue(start in 1..99) // There is room to zoom both ways.
+        phone.sendKeyDownUpSync(KeyEvent.KEYCODE_VOLUME_UP)
+        phone.waitForIdleSync()
+        assertTrue(bar() > start)
+        phone.sendKeyDownUpSync(KeyEvent.KEYCODE_VOLUME_DOWN)
+        phone.waitForIdleSync()
+        assertEquals(start, bar())
     }
 
     @Test
