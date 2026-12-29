@@ -207,6 +207,8 @@ class TextTest {
         Doc.open(file("Hi".toByteArray()), "named.docx").use { assertTrue(it.plain) }
         Doc.open(file("PKZIP notes\n".toByteArray()), "notes.txt").use { assertTrue(it.plain) }
         assertThrows(OldFile::class.java) { Doc.open(file(byteArrayOf(0xD0.toByte(), 0xCF.toByte(), 0x11, 0xE0.toByte())), "old.txt") }
+        val prefixed = file(byteArrayOf(0, 0) + word.readBytes())
+        Doc.open(prefixed, "prefixed.docx").use { assertFalse(it.plain) } // Word files from some programs have bytes before the zip.
         assertThrows(BadFile::class.java) { Doc.open(file(ByteArray(0)), "empty.docx") } // As before: a Word file that is empty is damaged.
         Doc.open(file(ByteArray(0)), "empty.txt").use { assertTrue(it.plain) }
     }

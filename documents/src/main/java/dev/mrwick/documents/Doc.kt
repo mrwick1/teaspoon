@@ -39,7 +39,8 @@ interface Doc : Closeable {
             val old = count >= 2 && start[0] == 0xD0.toByte() && start[1] == 0xCF.toByte()
             if (zip || old) return Docx(file)
             if (count <= 0 && name.endsWith(".docx", true)) throw BadFile() // A Word file that is empty is damaged, and a text in it would not open in Word.
-            return TextFile(file)
+            // A file with other bytes at its start, but a zip behind them, is still a Word file. Text has no NUL bytes.
+            return try { TextFile(file) } catch (e: BadFile) { Docx(file) }
         }
     }
 }

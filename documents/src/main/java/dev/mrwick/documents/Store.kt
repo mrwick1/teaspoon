@@ -141,7 +141,7 @@ class Store(private val activity: Activity) {
                 val now = draft?.key ?: key
                 remember(now, name, uri, copy, body.items.size, recents)
                 // The list has a copy of a file that we can only read once. Tomorrow, that is the one to open.
-                if (!canWrite(uri)) recents.all().find { it.key == now }?.let { uri = it.uri }
+                if (!canWrite(uri) && copy.length() > 0) recents.all().find { it.key == now }?.let { uri = it.uri }
                 return Open(name, uri, now, copy, doc, body, draft)
             } catch (e: Throwable) {
                 doc.close()
