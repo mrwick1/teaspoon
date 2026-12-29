@@ -16,7 +16,7 @@ Small Android apps. Each one does one job.
 | [Teaspoon Photo Size](photo) ([page](https://teaspoon.mrwick.dev/photo-size)) | Make photos smaller than a size that you choose | In progress |
 | [Teaspoon Passport Photo](passport) ([page](https://teaspoon.mrwick.dev/passport-photo)) | Cut a photo to the size for a passport, a visa or an exam, and make a sheet to print | In progress |
 | [Teaspoon Magnifier](magnifier) ([page](https://teaspoon.mrwick.dev/magnifier)) | Read small print in large letters and strong colors, with the camera | In progress |
-| [Teaspoon Documents](documents) ([page](https://teaspoon.mrwick.dev/documents)) | Read a Word file (.docx) in large text, and change its text | In progress |
+| [Teaspoon Documents](documents) ([page](https://teaspoon.mrwick.dev/documents)) | Read a Word file (.docx) or a text file in large text, change its text, or start a new one | In progress |
 
 The apps are free and run on Android 8 and newer. They are not on Google Play yet.
 

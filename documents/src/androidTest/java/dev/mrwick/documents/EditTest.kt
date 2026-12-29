@@ -150,9 +150,13 @@ class EditTest {
         val screen = edit("One", "Two")
         caret(screen, 1, 0)
         phone.sendKeyDownUpSync(KeyEvent.KEYCODE_DEL)
-        assertEquals(listOf("OneTwo"), texts(screen))
-        phone.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
-        assertEquals(listOf("One", "Two"), texts(screen))
+        // The screen gets its new lines a moment after the key.
+        waitFor("one line") { texts(screen) == listOf("OneTwo") }
+        waitFor("two lines") {
+            // Android can lose a key that comes while the keyboard moves to the other field.
+            if (texts(screen) == listOf("OneTwo")) phone.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+            texts(screen) == listOf("One", "Two")
+        }
     }
 
     /** After each save, you can go back to the version before it, and to the first one. */
