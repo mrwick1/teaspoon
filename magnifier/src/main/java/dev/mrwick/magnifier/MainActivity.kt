@@ -15,9 +15,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.KeyEvent
 import android.view.TextureView
 import android.view.View
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -294,4 +296,19 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener, DisplayMana
     override fun onBackPressed() {
         if (camera != null && picture.photo != null) unfreeze() else @Suppress("DEPRECATION") super.onBackPressed()
     }
+
+    // The volume buttons zoom, because they are easier to feel than the small buttons.
+
+    override fun onKeyDown(code: Int, event: KeyEvent): Boolean {
+        if (!zoomsWithVolume(code)) return super.onKeyDown(code, event)
+        zoomTo(if (code == KeyEvent.KEYCODE_VOLUME_UP) zoom * 1.25f else zoom / 1.25f) // Holding the button repeats this.
+        return true
+    }
+
+    override fun onKeyUp(code: Int, event: KeyEvent): Boolean = if (zoomsWithVolume(code)) true else super.onKeyUp(code, event)
+
+    /** A screen reader uses these buttons for its voice, so they keep their job then. */
+    private fun zoomsWithVolume(code: Int) = camera != null &&
+        (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) &&
+        !getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled
 }

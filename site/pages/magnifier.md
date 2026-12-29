@@ -23,7 +23,7 @@ Teaspoon Magnifier is a free Android app that turns the camera into a magnifying
 
 ## What it does
 
-- Zooms with a slider, with large buttons or with two fingers.
+- Zooms with a slider, with large buttons, with the volume buttons or with two fingers.
 - Freezes the picture, so you can move it and zoom in without a steady hand.
 - Turns on the light in a dark place, if your phone has one.
 - Remembers your zoom and colors.
