@@ -14,6 +14,7 @@ import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.util.SizeF
 import dev.mrwick.pdfium.Look
 import dev.mrwick.pdfium.TextEdit
 import java.io.ByteArrayInputStream
@@ -21,6 +22,7 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
+import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.max
@@ -194,6 +196,58 @@ class Highlight(val boxes: List<RectF>, val style: Int = OVER) : Thing() {
     }
 }
 
+/** Pale text from corner to corner of a page of [width] by [height] points. */
+class Watermark(val text: String, override val width: Float, override val height: Float) : Thing() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
+        typeface = Typeface.DEFAULT_BOLD
+        textAlign = Paint.Align.CENTER
+        textSize = 100f
+        // As long as most of the page, but a short text must not get huge.
+        textSize = min(100 * 0.75f * hypot(width, height) / measureText(text), min(width, height) / 5)
+    }
+
+    override fun onDraw(canvas: Canvas, color: Int) {
+        paint.color = color
+        canvas.save()
+        canvas.rotate(-Math.toDegrees(atan2(height, width).toDouble()).toFloat(), width / 2, height / 2)
+        canvas.drawText(text, width / 2, height / 2 - (paint.ascent() + paint.descent()) / 2, paint)
+        canvas.restore()
+    }
+
+    companion object {
+        const val COLOR = 0x40606060
+
+        /** [size] is the size of the page before its [turns]. The text reads from left to right as you see the page now. */
+        fun on(size: SizeF, turns: Int, text: String): Mark {
+            val sideways = turns % 2 == 1
+            val thing = Watermark(text, if (sideways) size.height else size.width, if (sideways) size.width else size.height)
+            return Mark(thing, size.width / 2, size.height / 2, 1f, (-turns).mod(4), COLOR)
+        }
+    }
+}
+
+/** It belongs to its place on the page, so you cannot move it or change its size. */
+val Thing.fixed get() = this is Highlight || this is Watermark
+
+/** Where the number of a page goes. */
+enum class Corner(val label: Int) { MIDDLE(R.string.number_middle), RIGHT(R.string.number_right), TOP(R.string.number_top) }
+
+/** The [number] of a page, near its edge as you see the page now. [size] is the size before its [turns]. */
+fun numberOn(size: SizeF, turns: Int, number: Int, corner: Corner): Mark {
+    val sideways = turns % 2 == 1
+    val wide = if (sideways) size.height else size.width
+    val high = if (sideways) size.width else size.height
+    val unit = min(wide, high) / 595 // As on A4.
+    val words = Words(number.toString(), Float.MAX_VALUE)
+    val scale = 11 / Words.SIZE * unit
+    val edge = 28 * unit
+    val (x, y) = turnStep(
+        if (corner == Corner.MIDDLE) 0f else wide / 2 - edge - words.width * scale / 2,
+        if (corner == Corner.TOP) edge - high / 2 else high / 2 - edge, -turns
+    )
+    return Mark(words, size.width / 2 + x, size.height / 2 + y, scale, (-turns).mod(4), Color.BLACK)
+}
+
 /** A line that you drew with a pen of [wide] units. [points] hold an x and a y for each point and start at 0, 0. */
 class Line(val points: FloatArray, val wide: Float) : Thing() {
     private val pen = pen(wide)
@@ -318,6 +372,12 @@ fun marksToBytes(pages: List<Page>): ByteArray {
                 writeByte(4)
                 writeUTF(thing.file.path)
             }
+            is Watermark -> {
+                writeByte(5)
+                writeUTF(thing.text)
+                writeFloat(thing.width)
+                writeFloat(thing.height)
+            }
             is Line -> {
                 // Android ends the app if this gets too big, so a number takes 2 bytes and not 4.
                 val unit = max(thing.width, thing.height) / 0xFFFF
@@ -351,6 +411,7 @@ fun marksFromBytes(bytes: ByteArray, pages: List<Page>): List<Page> = DataInputS
             0 -> Words(readUTF(), readFloat(), readInt())
             1 -> Signature(ByteArray(readInt()).also(::readFully))
             2 -> readInt().let { style -> Highlight(List(readInt()) { RectF(readFloat(), readFloat(), readFloat(), readFloat()) }, style) }
+            5 -> Watermark(readUTF(), readFloat(), readFloat())
             4 -> File(readUTF()).takeIf { it.exists() }?.let(::Picture)
             else -> {
                 val wide = readFloat()

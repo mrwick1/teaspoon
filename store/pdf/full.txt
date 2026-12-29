@@ -33,6 +33,9 @@ PAGES
 • Combine PDFs and photos into one PDF.
 • Move, turn and delete pages.
 • Save only the pages you need.
+• Split a PDF into several PDFs, for example one for each page.
+• Save pages as photos.
+• Put page numbers on the pages, or pale text across them, such as "Copy" or a name.
 
 SAVE
 • Make a big PDF smaller, so it is easier to send. Only the pictures change. The text stays sharp.
@@ -41,7 +44,7 @@ SAVE
 
 NO ADS, NO TRACKING
 • The app has no internet permission, so it can't send your files anywhere. Android shows the permissions, so you can check.
-• No account. No watermark. Nothing to pay for inside the app.
+• No account. The app never adds its own watermark. Nothing to pay for inside the app.
 • It sees only the files you choose.
 
 SMALL AND SIMPLE

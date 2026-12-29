@@ -83,6 +83,39 @@
     <string name="name_combined">Combined</string>
     <string name="name_edited">%s - edited</string>
     <string name="name_pages">%s - pages</string>
+    <plurals name="more_selected"><item quantity="one">For the %d page that you selected.</item><item quantity="other">For the %d pages that you selected.</item></plurals>
+    <string name="more_all">For all pages. To use only some of them, select them first.</string>
+    <string name="split">Split</string>
+    <string name="split_about">Several PDFs, with a few pages each</string>
+    <string name="split_title">Split into several PDFs</string>
+    <string name="split_ask">How many pages go into each PDF?</string>
+    <plurals name="split_makes"><item quantity="one">This makes %d PDF.</item><item quantity="other">This makes %d PDFs.</item></plurals>
+    <string name="split_unlocked">The new PDFs will have no password.</string>
+    <string name="split_hint">Pages in each PDF</string>
+    <string name="choose_folder">Choose folder</string>
+    <string name="saving_part">Saving %1$d of %2$d</string>
+    <plurals name="split_done"><item quantity="one">%d PDF is in the folder that you chose.</item><item quantity="other">%d PDFs are in the folder that you chose.</item></plurals>
+    <string name="each_failed">Saved only %1$d of %2$d. The phone may be out of space.</string>
+    <string name="as_photos">Save as photos</string>
+    <string name="as_photos_about">One photo for each page</string>
+    <plurals name="photos_done"><item quantity="one">%1$d photo is in %2$s.</item><item quantity="other">%1$d photos are in %2$s.</item></plurals>
+    <string name="your_folder">the folder that you chose</string>
+    <!-- The name of the file, and the number of the part or of the page. -->
+    <string name="name_part">%1$s - %2$s</string>
+    <string name="name_page">%1$s - page %2$s</string>
+    <string name="numbers">Page numbers</string>
+    <string name="numbers_about">A number on each page</string>
+    <string name="numbers_ask">The first page gets this number. If you want to move pages, do that first.</string>
+    <string name="numbers_hint">First number</string>
+    <string name="number_middle">Bottom, in the middle</string>
+    <string name="number_right">Bottom, on the right</string>
+    <string name="number_top">Top, on the right</string>
+    <string name="watermark">Watermark</string>
+    <string name="watermark_about">Pale text across each page</string>
+    <string name="watermark_ask">For example, who the copy is for.</string>
+    <string name="watermark_remove">Take the watermark away</string>
+    <string name="watermark_says">Watermark: %s</string>
+    <string name="watermark_change">This watermark covers the page. You can delete it.</string>
     <string name="discard_title">Leave without saving?</string>
     <string name="discard_text">Your changes are not in a file yet.</string>
     <string name="discard">Leave</string>

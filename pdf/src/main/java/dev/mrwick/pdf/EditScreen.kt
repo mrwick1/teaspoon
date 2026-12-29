@@ -135,11 +135,7 @@ class EditScreen(
             use(colors(page?.marks?.getOrNull(selected))[i].second)
         }
         click(R.id.any_color) { askColor() }
-        // With large text or on a narrow screen, not all buttons fit next to each other.
-        if (activity.resources.configuration.run { screenWidthDp / fontScale } < 340) for (row in listOf(R.id.for_page, R.id.for_mark)) view.findViewById<LinearLayout>(row).run {
-            orientation = LinearLayout.VERTICAL
-            for (i in 0 until childCount) getChildAt(i).layoutParams = LinearLayout.LayoutParams(-1, -2)
-        }
+        stackIfNarrow(view.findViewById(R.id.for_mark))
     }
 
     private fun click(button: Int, action: () -> Unit) = view.findViewById<View>(button).setOnClickListener { action() }
@@ -259,17 +255,19 @@ class EditScreen(
             alpha = if (on) 1f else 0.4f
         }
         val free = mark == null && !lighting && !drawing
-        show(R.id.for_page, free)
-        show(R.id.for_mark, !free)
+        show(R.id.for_page, free, View.INVISIBLE)
+        show(R.id.for_mark, !free, View.INVISIBLE)
         show(R.id.delete_mark, mark != null)
         show(R.id.stop, mark == null)
         show(R.id.pen, mark == null && drawing)
-        for ((dot) in inks) show(dot, mark?.thing !is Picture)
-        show(R.id.any_color, colors(mark) == inks && mark?.thing !is Picture)
+        val colored = mark?.thing.let { it !is Picture && it !is Watermark }
+        for ((dot) in inks) show(dot, colored)
+        show(R.id.any_color, colors(mark) == inks && colored)
         show(R.id.change_mark, mark?.thing is Words)
         view.findViewById<TextView>(R.id.edit_help).setText(
             when {
                 mark?.thing is Highlight -> R.string.highlight_change
+                mark?.thing is Watermark -> R.string.watermark_change
                 mark != null -> R.string.mark_help
                 lighting -> if (sheet.text?.words?.isEmpty() == true) R.string.highlight_scan else R.string.highlight_help
                 drawing -> R.string.draw_help
@@ -776,6 +774,14 @@ class EditScreen(
     }
 
     private fun tell(text: Int) = Toast.makeText(activity.applicationContext, text, Toast.LENGTH_LONG).show()
+}
+
+/** With large text or on a narrow screen, not all buttons of this [row] fit next to each other. Then its halves go below each other. */
+private fun stackIfNarrow(row: LinearLayout) {
+    if (row.resources.configuration.run { screenWidthDp / fontScale } < 340) {
+        row.orientation = LinearLayout.VERTICAL
+        for (i in 0 until row.childCount) row.getChildAt(i).layoutParams = LinearLayout.LayoutParams(-1, -2)
+    }
 }
 
 /** A color to choose. It lies on white, like ink on paper, and the chosen one has a ring. */

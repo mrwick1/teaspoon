@@ -5,7 +5,9 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
@@ -15,6 +17,7 @@ import android.os.ParcelFileDescriptor.MODE_CREATE
 import android.os.ParcelFileDescriptor.MODE_READ_ONLY
 import android.os.ParcelFileDescriptor.MODE_READ_WRITE
 import android.os.ParcelFileDescriptor.MODE_TRUNCATE
+import android.provider.DocumentsContract
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
@@ -27,6 +30,7 @@ import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.CheckBox
 import android.widget.CompoundButton
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridView
 import android.widget.ImageButton
@@ -36,12 +40,17 @@ import android.widget.TextView
 import android.widget.Toast
 import dev.mrwick.files.Recents
 import dev.mrwick.files.byName
+import dev.mrwick.files.chooseFolder
 import dev.mrwick.files.chosen
 import dev.mrwick.files.clipOf
 import dev.mrwick.files.delete
 import dev.mrwick.files.deliver
 import dev.mrwick.files.disk
+import dev.mrwick.files.folder
 import dev.mrwick.files.nameOf
+import dev.mrwick.files.needsFolder
+import dev.mrwick.files.savePhoto
+import dev.mrwick.files.savedIn
 import dev.mrwick.files.sharePdf
 import dev.mrwick.pdfium.Answer
 import dev.mrwick.pdfium.Changed
@@ -75,6 +84,7 @@ import kotlin.concurrent.thread
 import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 private const val ADD = 0
 private const val SAVE = 1
@@ -82,6 +92,11 @@ private const val PHOTO = 2
 private const val EXPORT = 3
 private const val SCAN = 4
 private const val PICTURE = 5
+private const val SPLIT = 6
+private const val PHOTOS = 7
+
+/** A page as a photo has at most this many dots. More is too much for a weak phone. */
+private const val MOST_DOTS = 4_000_000f
 
 private const val FIRST = "first"
 private const val PASSWORD = "password"
@@ -123,6 +138,8 @@ class PagesActivity : Activity() {
     private var size = Size.FULL // What you chose for the new PDF.
     private var password: String? = null // For the new PDF.
     private var saveTo: Uri? = null // The file picker can answer before the PDFs are open again.
+    private var each = 1 // The pages in each PDF of a split.
+    private var later: (() -> Unit)? = null // Runs when the PDFs are open again, as for [saveTo].
     private var lastSaved: List<Page>? = null
     private var newest: Intent? = null // Opens the PDF that you saved last.
     private var lastEdited = -1 // The id of a page.
@@ -174,6 +191,7 @@ class PagesActivity : Activity() {
         click(R.id.delete) { pages.deleteSelected() }
         findViewById<View>(R.id.add).setOnClickListener { askAdd() }
         findViewById<View>(R.id.save).setOnClickListener { chooseKind() }
+        for (button in listOf(R.id.more_all, R.id.more_selected)) findViewById<View>(button).setOnClickListener { askMore() }
         findViewById<View>(R.id.edit_first).setOnClickListener { edit(pages.all.firstOrNull()) }
         findViewById<View>(R.id.edit_selected).setOnClickListener { edit(pages.toSave.firstOrNull()) }
         if (state == null) {
@@ -192,6 +210,7 @@ class PagesActivity : Activity() {
             restored = state.getBoolean("changed")
             size = Size.entries[state.getInt("size")]
             password = state.getString("password")
+            each = state.getInt("each")
             waiting += files + state.uris("waiting")
         }
         openNext()
@@ -227,6 +246,7 @@ class PagesActivity : Activity() {
         out.putBoolean("changed", changed)
         out.putParcelable("newest", newest)
         out.putInt("size", size.ordinal)
+        out.putInt("each", each)
         out.putString("password", password) // Without it, a save after a new start would not lock the PDF. Android keeps this in memory only.
     }
 
@@ -241,6 +261,7 @@ class PagesActivity : Activity() {
             sources.forEachIndexed { i, it -> pages.add(i, it.sizes.size / 2) }
             saveTo?.let(::giveUp)
             saveTo = null
+            later = null
         }
     }
 
@@ -262,6 +283,8 @@ class PagesActivity : Activity() {
             }
             saveTo?.let { save(pages.toSave, it) }
             saveTo = null
+            later?.invoke()
+            later = null
             return
         }
         val image = isImage(uri)
@@ -349,8 +372,8 @@ class PagesActivity : Activity() {
             isEnabled = !saving && opening == null && pages.all.isNotEmpty()
             alpha = if (isEnabled) 1f else 0.4f
         }
-        for (button in listOf(R.id.edit_first, R.id.edit_selected)) findViewById<View>(button).run {
-            isEnabled = pages.all.isNotEmpty()
+        for (button in listOf(R.id.edit_first, R.id.edit_selected, R.id.more_all, R.id.more_selected)) findViewById<View>(button).run {
+            isEnabled = pages.all.isNotEmpty() && (!saving || id == R.id.edit_first || id == R.id.edit_selected)
             alpha = if (isEnabled) 1f else 0.4f
         }
         adapter.show(pages.all)
@@ -596,11 +619,19 @@ class PagesActivity : Activity() {
 
     private fun unlocked(list: List<Page>) = list.any { sources[it.source].locked }
 
+    /** The files of these pages. An empty page counts only if there is nothing else. */
+    private fun used(list: List<Page>): List<Int> {
+        val all = list.map { it.source }.distinct()
+        return all.filter { !blanks.made(sources[it].uri) }.ifEmpty { all.take(1) }
+    }
+
+    /** The name of a file without its ending. */
+    private fun name(source: Int) = sources[source].name.run { if (source in images) substringBeforeLast('.') else removeSuffix(".pdf").removeSuffix(".PDF") }
+
     private fun chooseName() {
         val chosen = pages.toSave
-        val all = chosen.map { it.source }.distinct()
-        val used = all.filter { !blanks.made(sources[it].uri) }.ifEmpty { all.take(1) }
-        val name = sources[used[0]].name.run { if (used[0] in images) substringBeforeLast('.') else removeSuffix(".pdf").removeSuffix(".PDF") }
+        val used = used(chosen)
+        val name = name(used[0])
         startActivityForResult(
             Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf").putExtra(
                 Intent.EXTRA_TITLE,
@@ -625,6 +656,11 @@ class PagesActivity : Activity() {
         if (request == PHOTO) return editor.usePhoto(to)
         if (request == PICTURE) return editor.usePicture(to)
         if (request == EXPORT) return editor.export(to)
+        if (request == SPLIT) return whenOpen { split(pages.toSave, to) }
+        if (request == PHOTOS) {
+            folder = to
+            return whenOpen { savePhotos(pages.toSave) }
+        }
         if (opening == null) save(pages.toSave, to) else saveTo = to
     }
 
@@ -657,43 +693,14 @@ class PagesActivity : Activity() {
         if (!fits(list, base)) return giveUp(to, R.string.too_big)
         saving = true
         refresh()
-        val docs = LongArray(sources.size) { sources[it].doc }
         val size = size
         val password = password
         val unlocked = unlocked(list)
         // Not straight into the new file: you can choose a file to replace, and it can be one that we still read.
         val part = File.createTempFile("save", ".pdf", cacheDir)
-        val over = File.createTempFile("marks", ".pdf", cacheDir)
-        val edits = list.filter { it.edits.isNotEmpty() }.groupBy { it.source }
-        val marked = list.filter { page -> page.marks.any { it.thing !is Highlight } }
         Pdfium.thread.execute {
             var picture: Bitmap? = null
-            var marks = 0L
-            val changed = ArrayList<Pair<Long, File>>()
-            val written = try {
-                for ((source, pages) in edits) changed += withChanges(docs[source], pages).also { docs[source] = it.first }
-                if (marked.isNotEmpty()) {
-                    drawMarks(marked, over)
-                    if (marked.any { page -> page.marks.any { it.thing is Picture } }) pack(over)
-                    marks = Pdfium.open(ParcelFileDescriptor.open(over, MODE_READ_ONLY).detachFd())
-                    check(!Pdfium.isError(marks))
-                }
-                ParcelFileDescriptor.open(part, MODE_CREATE or MODE_TRUNCATE or MODE_READ_WRITE).use {
-                    Pdfium.save(
-                        it.fd, base, docs, IntArray(list.size) { i -> list[i].source }, IntArray(list.size) { i -> list[i].index },
-                        IntArray(list.size) { i -> list[i].turns }, marks, IntArray(list.size) { i -> marked.indexOf(list[i]) }, lights(list)
-                    )
-                } && check(part, list.size) { picture = it }
-            } catch (e: Exception) { // No space.
-                marks = if (Pdfium.isError(marks)) 0 else marks
-                false
-            }
-            if (marks != 0L) Pdfium.close(marks)
-            for ((doc, file) in changed) {
-                Pdfium.close(doc)
-                file.delete()
-            }
-            over.delete()
+            val written = write(list, base, part) { picture = it }
             // A file that you know has the size that you know. PDFium can make it a little bigger.
             val alone = sources.singleOrNull()?.takeIf { base == 0 && 0 !in images }
             val old = alone?.file?.statSize ?: part.length()
@@ -709,6 +716,40 @@ class PagesActivity : Activity() {
                 }
                 disk.execute { finishSave(list, ready, to, picture, unlocked, password, note) }
             }
+        }
+    }
+
+    /** Writes the pages to [part]. Returns false if it did not work. Only for the thread of PDFium. */
+    private fun write(list: List<Page>, base: Int, part: File, picture: (Bitmap) -> Unit): Boolean {
+        val docs = LongArray(sources.size) { sources[it].doc }
+        val over = File.createTempFile("marks", ".pdf", cacheDir)
+        val edits = list.filter { it.edits.isNotEmpty() }.groupBy { it.source }
+        val marked = list.filter { page -> page.marks.any { it.thing !is Highlight } }
+        var marks = 0L
+        val changed = ArrayList<Pair<Long, File>>()
+        try {
+            for ((source, pages) in edits) changed += withChanges(docs[source], pages).also { docs[source] = it.first }
+            if (marked.isNotEmpty()) {
+                drawMarks(marked, over)
+                if (marked.any { page -> page.marks.any { it.thing is Picture } }) pack(over)
+                marks = Pdfium.open(ParcelFileDescriptor.open(over, MODE_READ_ONLY).detachFd())
+                check(!Pdfium.isError(marks))
+            }
+            return ParcelFileDescriptor.open(part, MODE_CREATE or MODE_TRUNCATE or MODE_READ_WRITE).use {
+                Pdfium.save(
+                    it.fd, base, docs, IntArray(list.size) { i -> list[i].source }, IntArray(list.size) { i -> list[i].index },
+                    IntArray(list.size) { i -> list[i].turns }, marks, IntArray(list.size) { i -> marked.indexOf(list[i]) }, lights(list)
+                )
+            } && check(part, list.size, picture = picture)
+        } catch (e: Exception) { // No space.
+            return false
+        } finally {
+            if (marks != 0L && !Pdfium.isError(marks)) Pdfium.close(marks)
+            for ((doc, file) in changed) {
+                Pdfium.close(doc)
+                file.delete()
+            }
+            over.delete()
         }
     }
 
@@ -870,6 +911,210 @@ class PagesActivity : Activity() {
 
     private fun share(uri: Uri) {
         if (!sharePdf(uri)) tell(getString(Ui.string.cannot_share))
+    }
+
+    // More
+
+    /** What you can do with the selected pages, or with all of them. */
+    private fun askMore() {
+        val chosen = pages.selected.size
+        val text = if (chosen == 0) getString(R.string.more_all) else resources.getQuantityString(R.plurals.more_selected, chosen, chosen)
+        val ask = Ask(this, Ui.string.more, text, yes = Ui.string.done) {}
+        ask.yes.visibility = View.GONE // A tap on a row is the answer.
+        val list = choiceList()
+        fun choice(name: Int, about: Int, action: () -> Unit) = addChoice(list, getString(name), getString(about)) { ask.dismiss(); action() }
+        if (pages.toSave.size > 1) choice(R.string.split, R.string.split_about, ::askSplit)
+        choice(R.string.as_photos, R.string.as_photos_about) { if (needsFolder) startActivityForResult(chooseFolder, PHOTOS) else savePhotos(pages.toSave) }
+        choice(R.string.numbers, R.string.numbers_about, ::askNumbers)
+        choice(R.string.watermark, R.string.watermark_about, ::askWatermark)
+        ask.add(list)
+        ask.show()
+    }
+
+    /** An input for a number of at most [digits] digits, and what to do with each new one. It is null if there is none. */
+    private fun Ask.number(hint: Int, digits: Int, first: Int, changed: (Int?) -> Unit) {
+        val field = input(hint, InputType.TYPE_CLASS_NUMBER)
+        field.filters = arrayOf(InputFilter.LengthFilter(digits))
+        field.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(text: CharSequence, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(text: CharSequence, start: Int, before: Int, count: Int) = changed(text.toString().toIntOrNull())
+            override fun afterTextChanged(text: Editable) = Unit
+        })
+        field.setText(first.toString())
+        field.selectAll()
+    }
+
+    private fun Ask.allow(on: Boolean) {
+        yes.isEnabled = on
+        yes.alpha = if (on) 1f else 0.4f
+    }
+
+    private fun askSplit() {
+        val all = pages.toSave.size
+        val note = if (unlocked(pages.toSave)) getString(R.string.split_unlocked) else null
+        val ask = Ask(this, R.string.split_title, " ", yes = R.string.choose_folder) { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), SPLIT) }
+        ask.number(R.string.split_hint, 4, 1) {
+            each = it ?: 0
+            val parts = if (each == 0) 0 else (all + each - 1) / each
+            ask.allow(parts > 1)
+            ask.text.text = listOfNotNull(getString(R.string.split_ask), if (parts > 0) resources.getQuantityString(R.plurals.split_makes, parts, parts) else null, note).joinToString(" ")
+        }
+        ask.show()
+    }
+
+    /** The answer of the file picker can come before the PDFs are open again. */
+    private fun whenOpen(action: () -> Unit) {
+        if (opening == null) action() else later = action
+    }
+
+    /** The name for part number [place] of [all]. The numbers have the same length, so that each list has them in order. */
+    private fun partName(list: List<Page>, name: Int, place: Int, all: Int): String {
+        val used = used(list)
+        return getString(name, if (used.size > 1) getString(R.string.name_combined) else name(used[0]), (place + 1).toString().padStart(all.toString().length, '0'))
+    }
+
+    /** Runs [work] for each thing and shows how far it is. At the end, [done] gets the count, unless something went wrong. */
+    private fun <T> saveEach(things: List<T>, work: (Int, T) -> Unit, done: (Int) -> Unit) {
+        saving = true
+        refresh()
+        thread {
+            var count = 0
+            try {
+                for ((i, thing) in things.withIndex()) {
+                    runOnUiThread {
+                        progress = getString(R.string.saving_part, i + 1, things.size)
+                        findViewById<TextView>(R.id.save).text = progress
+                    }
+                    work(i, thing)
+                    count++
+                }
+            } catch (e: Exception) { // No space, or you left the screen.
+            } catch (e: OutOfMemoryError) {
+            }
+            runOnUiThread {
+                saving = false
+                progress = null
+                if (count == things.size) done(count) else tell(getString(R.string.each_failed, count, things.size))
+                if (!isDestroyed) refresh()
+            }
+        }
+    }
+
+    /** Runs [work] on the thread of PDFium and waits for it. The screen can draw between two of these. */
+    private fun <T> onPdfium(work: () -> T): T = FutureTask {
+        check(!isDestroyed) // The PDFs are closed.
+        work()
+    }.also(Pdfium.thread::execute).get()
+
+    private fun split(list: List<Page>, to: Uri) {
+        val parts = list.chunked(each.coerceAtLeast(1))
+        if (parts.any { !fits(it, base(it)) }) return tell(getString(R.string.too_big))
+        val names = parts.indices.map { partName(list, R.string.name_part, it, parts.size) + ".pdf" }
+        val unlocked = parts.map(::unlocked)
+        saveEach(parts, { i, part ->
+            var file = File.createTempFile("part", ".pdf", cacheDir)
+            try {
+                check(onPdfium { write(part, base(part), file) {} })
+                if (unlocked[i]) file = rewrite(file, part.size, null, ::forgetPassword)!!
+                val parent = DocumentsContract.buildDocumentUriUsingTree(to, DocumentsContract.getTreeDocumentId(to))
+                val new = DocumentsContract.createDocument(contentResolver, parent, "application/pdf", names[i])!!
+                try {
+                    contentResolver.openOutputStream(new)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
+                } catch (e: Exception) {
+                    delete(new) // Half a PDF is worse than none.
+                    throw e
+                }
+            } finally {
+                file.delete()
+            }
+        }) { count ->
+            lastSaved = list
+            tell(resources.getQuantityString(R.plurals.split_done, count, count))
+        }
+    }
+
+    private fun savePhotos(list: List<Page>) {
+        val names = list.indices.map { partName(list, R.string.name_page, it, list.size) + ".jpg" }
+        saveEach(list, { i, page ->
+            val file = File.createTempFile("page", ".jpg", cacheDir)
+            try {
+                val photo = onPdfium { photo(page) }
+                file.outputStream().use { check(photo.compress(Bitmap.CompressFormat.JPEG, 90, it)) }
+                photo.recycle()
+                savePhoto(file, names[i])
+            } finally {
+                file.delete()
+            }
+        }) { count -> tell(resources.getQuantityString(R.plurals.photos_done, count, count, savedIn ?: getString(R.string.your_folder))) }
+    }
+
+    /** The page as you see it, with your marks, at 200 dots per inch. */
+    private fun photo(page: Page): Bitmap {
+        val size = size(page) ?: SizeF(595f, 842f) // A broken page is white.
+        val scale = min(200f / 72, sqrt(MOST_DOTS / (size.width * size.height)))
+        val flat = picture(page, RectF(0f, 0f, size.width, size.height), scale)
+        val canvas = Canvas(flat).apply { scale(scale, scale) }
+        page.marks.forEach { it.draw(canvas) }
+        if (page.turns == 0) return flat
+        return Bitmap.createBitmap(flat, 0, 0, flat.width, flat.height, Matrix().apply { postRotate(90f * page.turns) }, false).also { flat.recycle() }
+    }
+
+    /** Gives each of the pages other marks, as one step to undo. A broken page has no size, so it stays as it is. */
+    private fun mark(list: List<Page>, new: (Int, Page, SizeF) -> List<Mark>) {
+        val places = list.withIndex().associate { (i, page) -> page.id to i }
+        pages.change(pages.all.map { page ->
+            val place = places[page.id]
+            val size = size(page)
+            if (place == null || size == null) page else page.copy(marks = new(place, page, size))
+        })
+        refresh()
+    }
+
+    private fun askNumbers() {
+        val list = pages.toSave
+        val corners = RadioGroup(this)
+        val choices = Corner.entries.map { corner ->
+            RadioButton(this).also {
+                it.setText(corner.label)
+                it.setTextAppearance(Ui.style.Body)
+                it.minHeight = (48 * resources.displayMetrics.density).toInt()
+                it.id = View.generateViewId()
+                corners.addView(it, -1, -2)
+            }
+        }
+        choices[0].isChecked = true
+        var first = 1
+        val ask = Ask(this, R.string.numbers, getString(R.string.numbers_ask), yes = R.string.put) {
+            val corner = Corner.entries[choices.indexOfFirst { it.isChecked }]
+            mark(list) { i, page, size -> page.marks + numberOn(size, page.turns, first + i, corner) }
+        }
+        ask.number(R.string.numbers_hint, 5, 1) {
+            first = it ?: 0
+            ask.allow(it != null)
+        }
+        ask.add(corners)
+        ask.show()
+    }
+
+    /** A page has at most one, so a new one takes the place of the old one. */
+    private fun askWatermark() {
+        val list = pages.toSave
+        val old = list.flatMap { it.marks }.firstNotNullOfOrNull { it.thing as? Watermark }
+        fun put(text: String?) = mark(list) { _, page, size -> listOfNotNull(text?.let { Watermark.on(size, page.turns, it) }) + page.marks.filter { it.thing !is Watermark } }
+        lateinit var field: EditText
+        val ask = Ask(this, R.string.watermark, getString(R.string.watermark_ask), yes = R.string.put) { field.text.toString().trim().takeIf { it.isNotEmpty() }?.let(::put) }
+        field = ask.input(R.string.text_hint, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        field.filters = arrayOf(InputFilter.LengthFilter(60))
+        field.setText(old?.text.orEmpty())
+        field.setSelection(field.length())
+        if (old != null) ask.add(TextView(this, null, 0, Ui.style.TextButton).apply {
+            setText(R.string.watermark_remove)
+            setOnClickListener {
+                ask.dismiss()
+                put(null)
+            }
+        })
+        ask.show()
     }
 
     // Leave
