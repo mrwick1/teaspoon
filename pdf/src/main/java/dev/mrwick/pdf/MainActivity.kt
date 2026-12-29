@@ -179,7 +179,7 @@ class MainActivity : Activity() {
 
     @Deprecated("The manifest turns off the new Back callback, so this runs on every version.")
     override fun onBackPressed() {
-        if (reader?.closeSearch() != true) super.onBackPressed()
+        if (reader?.back() != true) super.onBackPressed()
     }
 
     override fun onDestroy() {

@@ -22,7 +22,9 @@ Teaspoon PDF is a free PDF reader for Android phones. It has no ads, no account 
 ## What it does
 
 - Opens a PDF on the page where you stopped, and shows your last 20 files.
-- Finds a word in the text. It has dark pages for the night.
+- Finds a word in the text, and copies text. It has dark pages for the night.
+- Opens the links in a PDF. It shows the real address of a website first.
+- Goes to a chapter in the table of contents, or to a page number that you type.
 - Fills in the boxes of a form, or writes anywhere on a page.
 - Changes a line of text that is already in the PDF, such as a date or a name.
 - Signs with a finger or with a photo of your signature.
@@ -36,7 +38,7 @@ Teaspoon PDF is a free PDF reader for Android phones. It has no ads, no account 
 
 - It changes text one line at a time. The lines below do not move, so a much longer text does not fit.
 - It can't change the text in a scan, because a scan is a picture. Some PDFs have text that it can't change.
-- It can't find words in a scan, because a scan is a picture.
+- It can't find or copy words in a scan, because a scan is a picture.
 - The signature is a picture, not a digital certificate.
 - It does not turn a PDF into a Word file.
 

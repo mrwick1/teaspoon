@@ -28,7 +28,9 @@ import android.view.accessibility.AccessibilityNodeProvider
 import android.view.animation.DecelerateInterpolator
 import android.widget.EdgeEffect
 import android.widget.OverScroller
+import dev.mrwick.pdfium.Link
 import dev.mrwick.pdfium.Pdfium
+import dev.mrwick.pdfium.links
 import dev.mrwick.ui.R as Ui
 import kotlin.math.abs
 import kotlin.math.min
@@ -73,6 +75,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
 
     private val bitmaps = HashMap<Int, Bitmap>()
     private val photos = HashMap<Int, List<RectF>>() // Only for dark pages. See [photos].
+    private val links = HashMap<Int, List<Link>>() // PDFium looks for them once the pages on the screen are ready.
     private var sharp: Sharp? = null
     private var spare: Sharp? = null
     private var drawing = false // True while the PDFium thread works for this view.
@@ -90,6 +93,21 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
 
     /** Runs when you scroll down to read on. */
     var onReadOn = {}
+
+    /** Runs when you tap a link. */
+    var onLink: (Link) -> Unit = {}
+
+    /** Runs when a screen reader asks for the links in a part of a page. */
+    var onLinks: (List<Link>) -> Unit = {}
+
+    /** Runs when you tap the page number. */
+    var onNumber = {}
+
+    /** Runs once, after the first page is on the screen. */
+    var onFirstPage = {}
+
+    /** The text that you selected. */
+    val selection by lazy { Selection(this) }
 
     /** The matches to mark. */
     var finder: Finder? = null
@@ -152,6 +170,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
 
     fun close() {
         closed = true
+        selection.clear()
         keepPages(IntRange.EMPTY)
         // A few broken pages never finish and cannot be stopped. They would block every other PDF.
         val stuck = Runnable { Process.killProcess(Process.myPid()) }
@@ -204,6 +223,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
         // A short document goes to the middle, but never under the bar.
         y = round(if (scrolls) newY.coerceIn(-topSpace, maxY) else min(maxY / 2, -topSpace))
         keptPosition = position
+        selection.moved()
         val description = resources.getString(R.string.page, currentPage() + 1, count)
         if (description != contentDescription) contentDescription = description
         if (touchReader.isTouchExplorationEnabled) {
@@ -240,6 +260,17 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
         return picture
     }
 
+    /**
+     * Goes to a place in the document: the number of a page, plus how far down that page. With [below], it ends up just
+     * below the bar, or else at the top of the screen, as [position] says it.
+     */
+    fun goTo(place: Float, below: Boolean = true) {
+        stopMotion()
+        position = place
+        moveTo(x, if (below) y - topSpace - gap else y)
+        showPill()
+    }
+
     fun currentPage() = pageAt(y + height / 2.0)
 
     /** Where [page] goes for a screen at [x], [y], in whole pixels. */
@@ -269,6 +300,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
             drawPicture(canvas, it.bitmap, sharpSpot)
         }
         drawMarks(canvas)
+        selection.draw(canvas)
         drawPill(canvas)
         drawEdges(canvas)
         drawNext()
@@ -312,7 +344,25 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
         } else {
             sharp = null
         }
-        intArrayOf(last + 1, first - 1).firstOrNull { it in 0 until count && isMissing(it) }?.let(::drawPage)
+        val near = intArrayOf(last + 1, first - 1).firstOrNull { it in 0 until count && isMissing(it) }
+        if (near != null) return drawPage(near)
+        (first..last).firstOrNull { it !in links }?.let(::findLinks)
+    }
+
+    private fun findLinks(page: Int) {
+        drawingPage = page
+        onPdfiumThread({ Pdfium.links(doc, page) }) { links[page] = it }
+    }
+
+    /** The links on [page] that touch a part of it, as far as we know them. */
+    fun linksIn(page: Int, part: RectF) = links[page].orEmpty().filter { link -> link.boxes.any { RectF.intersects(it, part) } }
+
+    private fun linkAt(x: Float, y: Float): Link? {
+        val near = 6 * density // Small print is hard to hit.
+        fun hit(space: Float) = visiblePages.firstNotNullOfOrNull { page ->
+            links[page]?.find { link -> link.boxes.any { RectF(spot(page, it.left, it.top, it.right, it.bottom)).apply { inset(-space, -space) }.contains(x, y) } }
+        }
+        return hit(0f) ?: hit(near)
     }
 
     private fun isMissing(page: Int) = page !in bitmaps || dark && page !in photos
@@ -321,6 +371,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
     private fun keepPages(pages: IntRange) {
         bitmaps.entries.removeAll { (page, bitmap) -> (page !in pages).also { if (it) bitmap.recycle() } }
         photos.keys.retainAll(bitmaps.keys)
+        links.keys.retainAll(bitmaps.keys)
     }
 
     private fun drawPage(page: Int) {
@@ -389,6 +440,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
         if (reported) return
         reported = true
         (context as? Activity)?.reportFullyDrawn() // Android logs the time to the first page.
+        if (!closed) onFirstPage()
     }
 
     private fun drawEdges(canvas: Canvas) {
@@ -440,6 +492,8 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
         }
     }
 
+    private var pillMoved = false
+
     private fun touchPill(event: MotionEvent): Boolean {
         val slop = 8 * density
         when (event.actionMasked) {
@@ -447,11 +501,17 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
                 if (pill.isEmpty || event.x < pill.left - slop || event.y !in pill.top - slop..pill.bottom + slop) return false
                 stopMotion()
                 pillGrab = event.y - pill.top
+                pillMoved = false
             }
-            MotionEvent.ACTION_MOVE -> if (!pillGrab.isNaN()) moveTo(x, (event.y - pillGrab - gap - topSpace) / pillTravel * maxY)
+            MotionEvent.ACTION_MOVE -> if (!pillGrab.isNaN()) {
+                // A tap can shake a little, and must not move the pages.
+                if (abs(event.y - pillGrab - pill.top) > slop) pillMoved = true
+                if (pillMoved) moveTo(x, (event.y - pillGrab - gap - topSpace) / pillTravel * maxY)
+            }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (!pillGrab.isNaN()) {
                 pillGrab = Float.NaN
                 showPill()
+                if (!pillMoved && event.actionMasked == MotionEvent.ACTION_UP) onNumber()
                 return true
             }
         }
@@ -540,7 +600,16 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
             return true
         }
 
-        override fun onSingleTapConfirmed(event: MotionEvent) = performClick()
+        override fun onSingleTapConfirmed(event: MotionEvent): Boolean {
+            if (selection.active) return true.also { selection.clear() }
+            val link = linkAt(event.x, event.y) ?: return performClick()
+            onLink(link)
+            return true
+        }
+
+        override fun onLongPress(event: MotionEvent) {
+            if (!scaling.isInProgress) selection.start(event.x, event.y)
+        }
 
         override fun onFling(from: MotionEvent?, to: MotionEvent, vx: Float, vy: Float): Boolean {
             if (scaled || !scrolls && maxX <= 0) return true
@@ -595,7 +664,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
 
     @SuppressLint("ClickableViewAccessibility") // The gesture detector finds the taps and calls performClick.
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (touchPill(event)) return true
+        if (touchPill(event) || selection.touch(event)) return true
         scaling.onTouchEvent(event)
         gestures.onTouchEvent(event)
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
