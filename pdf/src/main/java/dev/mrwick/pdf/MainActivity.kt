@@ -160,6 +160,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         reader?.let {
+            it.pause()
             val page = it.pages.currentPage()
             if (!it.locked) savePreview(it.pages, page != recents.page(key))
             recents.setPosition(key, it.pages.position, page)

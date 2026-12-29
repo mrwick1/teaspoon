@@ -595,20 +595,22 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         place()
     }
 
-    /** The marker works near text. On a scan it works on the whole page. */
+    /** The marker works near text. On a scan, and to black out something, it works on the whole page. */
     private fun canLight(x: Float, y: Float): Boolean {
         val words = text?.words ?: return false
         val (pageX, pageY) = pagePoint(x, y)
-        if (words.isEmpty()) return pageX in 0f..size.width && pageY in 0f..size.height
-        return words.any { away(RectF(it).also(toView::mapRect), x, y) < 24 * density }
+        if (words.isEmpty() || style == Highlight.HIDES) return pageX in 0f..size.width && pageY in 0f..size.height
+        return onText(words, x, y)
     }
 
-    /** What the marker covers between the start of the touch and this place: whole words, or a box on a scan. */
+    private fun onText(words: List<RectF>, x: Float, y: Float) = words.any { away(RectF(it).also(toView::mapRect), x, y) < 24 * density }
+
+    /** What the marker covers between the start of the touch and this place: whole words, or a box on a scan or a photo. */
     private fun lit(x: Float, y: Float): List<RectF>? {
         val words = text?.words ?: return null
         val (fromX, fromY) = pagePoint(downX, downY)
         val (toX, toY) = pagePoint(x, y)
-        if (words.isEmpty()) {
+        if (words.isEmpty() || style == Highlight.HIDES && !onText(words, downX, downY)) {
             val box = RectF(min(fromX, toX), min(fromY, toY), max(fromX, toX), max(fromY, toY))
             return listOf(box).takeIf { box.intersect(0f, 0f, size.width, size.height) && min(box.width(), box.height()) >= 2 }
         }
@@ -745,8 +747,8 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
     }
 
     private companion object {
-        val names = listOf(R.string.highlight, Ui.string.underline, R.string.strike)
-        val done = listOf(R.string.highlighted, R.string.underlined, R.string.struck)
+        val names = listOf(R.string.highlight, Ui.string.underline, R.string.strike, R.string.hide)
+        val done = listOf(R.string.highlighted, R.string.underlined, R.string.struck, R.string.hidden)
         const val SHARP = 1.05f // From this zoom, a sharp part is worth it.
         val actions = listOf(
             R.id.move_up to R.string.move_up, R.id.move_down to R.string.move_down, R.id.move_left to R.string.move_left,

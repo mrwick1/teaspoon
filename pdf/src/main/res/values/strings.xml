@@ -17,7 +17,17 @@
     <string name="search_hint">Search in this PDF</string>
     <string name="no_text">This PDF has no text to search. It is probably a scan.</string>
     <string name="print">Print</string>
+    <string name="aloud">Read aloud</string>
+    <string name="aloud_back">Back</string>
+    <string name="aloud_pause">Pause</string>
+    <string name="aloud_go">Go on</string>
+    <string name="aloud_next">Next</string>
+    <string name="aloud_stop">Stop</string>
+    <string name="aloud_no_voice">This phone has no voice that works without the internet. Add one in the settings of the phone, under "Text-to-speech".</string>
+    <string name="aloud_no_text">There is no text to read here. It is probably a scan.</string>
+    <string name="aloud_failed">The voice of the phone stopped.</string>
     <string name="dark_pages">Dark pages</string>
+    <string name="cut_edges">Hide white edges</string>
     <string name="write">Write, sign or fill in</string>
     <string name="change_pages">Move or delete pages</string>
     <string name="select_page">Select page</string>
@@ -83,6 +93,7 @@
     <string name="split_title">Split into several PDFs</string>
     <string name="split_ask">How many pages go into each PDF?</string>
     <plurals name="split_makes"><item quantity="one">This makes %d PDF.</item><item quantity="other">This makes %d PDFs.</item></plurals>
+    <string name="saved_hidden">The pages with black boxes are pictures now. The old PDF still has the text.</string>
     <string name="split_unlocked">The new PDFs will have no password.</string>
     <string name="split_hint">Pages in each PDF</string>
     <string name="saving_part">Saving %1$d of %2$d</string>
@@ -152,6 +163,11 @@
     <string name="strike">Strike through</string>
     <string name="strike_about">A line through the text</string>
     <string name="struck">Struck through</string>
+    <string name="hide">Black out</string>
+    <string name="hide_about">A black box, and what is below it is gone from the new PDF</string>
+    <string name="hidden">Blacked out</string>
+    <string name="hide_help">Cover text or a photo. On save, this page becomes a picture.</string>
+    <string name="hide_change">On save, what is below the black box is gone from the new PDF.</string>
     <string name="highlight_help">Move your finger over the text. Two fingers move the page.</string>
     <string name="highlight_scan">This page is a picture. Draw a box over the part to mark.</string>
     <string name="highlight_change">Choose another color, or delete it.</string>

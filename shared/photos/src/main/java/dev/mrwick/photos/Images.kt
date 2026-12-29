@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.ColorSpace
 import android.media.ExifInterface
 import android.net.Uri
+import android.util.SizeF
 import android.webkit.MimeTypeMap
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -29,17 +30,17 @@ fun imageToPdf(to: File, open: () -> InputStream) = imagesToPdf(to, listOf(open)
 /**
  * Writes a PDF with each image on its own page. A page has the shape of its image and fits on A4 paper.
  * A normal photo goes in as it is, so it stays as sharp as before. Only one image at a time is in memory.
- * Each function in [images] can run more than once.
+ * Each function in [images] can run more than once. [sizes] are the sizes of the pages in points, if you know them.
  */
-fun imagesToPdf(to: File, images: List<() -> InputStream>) = PdfFile(to).use { pdf ->
+fun imagesToPdf(to: File, images: List<() -> InputStream>, sizes: List<SizeF>? = null) = PdfFile(to).use { pdf ->
     // Each page uses four numbers: the page, its content, its image and the colors of the image.
     fun number(place: Int) = 3 + place * 4
     pdf.add(1, "<</Type/Catalog/Pages 2 0 R>>")
     pdf.add(2, "<</Type/Pages/Kids[${images.indices.joinToString(" ") { "${number(it)} 0 R" }}]/Count ${images.size}>>")
-    images.forEachIndexed { i, open -> addPage(pdf, number(i), open) }
+    images.forEachIndexed { i, open -> addPage(pdf, number(i), open, sizes?.get(i)) }
 }
 
-private fun addPage(pdf: PdfFile, number: Int, open: () -> InputStream) {
+private fun addPage(pdf: PdfFile, number: Int, open: () -> InputStream, size: SizeF?) {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     open().use { BitmapFactory.decodeStream(it, null, bounds) }
     check(bounds.outWidth > 0 && bounds.outHeight > 0)
@@ -50,8 +51,8 @@ private fun addPage(pdf: PdfFile, number: Int, open: () -> InputStream) {
     val sideways = turn in 5..8
     val ratio = if (sideways) bounds.outWidth.toFloat() / bounds.outHeight else bounds.outHeight.toFloat() / bounds.outWidth
     // A long screenshot keeps the width of the paper. If not, nobody could read it.
-    val width = if (ratio < 1) minOf(842f, 595 / ratio) else if (ratio > 2.5f) 595f else minOf(595f, 842 / ratio)
-    val height = minOf(width * ratio, 14_400f) // The most that a PDF allows.
+    val width = size?.width ?: if (ratio < 1) minOf(842f, 595 / ratio) else if (ratio > 2.5f) 595f else minOf(595f, 842 / ratio)
+    val height = size?.height ?: minOf(width * ratio, 14_400f) // The most that a PDF allows.
 
     pdf.add(number, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 $width $height]/Resources<</XObject<</I ${number + 2} 0 R>>>>/Contents ${number + 1} 0 R>>")
     pdf.add(number + 1, "<<", "q ${place(turn, width, height)} cm /I Do Q".toByteArray())

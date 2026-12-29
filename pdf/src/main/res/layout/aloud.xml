@@ -1,0 +1,12 @@
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+<LinearLayout style="@style/Panel" android:layout_gravity="bottom" android:paddingBottom="8dp">
+
+    <dev.mrwick.ui.ToolRow android:layout_width="match_parent" android:layout_height="wrap_content">
+        <TextView android:id="@+id/aloud_back" style="@style/ToolButton" android:drawableTop="@drawable/previous_part" android:text="@string/aloud_back" />
+        <TextView android:id="@+id/aloud_pause" style="@style/ToolButton" android:drawableTop="@drawable/pause" android:text="@string/aloud_pause" />
+        <TextView android:id="@+id/aloud_go" style="@style/ToolButton" android:drawableTop="@drawable/play" android:text="@string/aloud_go" android:visibility="gone" />
+        <TextView android:id="@+id/aloud_next" style="@style/ToolButton" android:drawableTop="@drawable/next_part" android:text="@string/aloud_next" />
+        <TextView android:id="@+id/aloud_stop" style="@style/ToolButton" android:drawableTop="@drawable/stop" android:text="@string/aloud_stop" />
+    </dev.mrwick.ui.ToolRow>
+</LinearLayout>
+</merge>

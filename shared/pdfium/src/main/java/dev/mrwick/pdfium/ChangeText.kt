@@ -78,8 +78,8 @@ internal class Content(file: PdfFile, numbers: List<Int>) {
         }
     }
     private val starts = parts.runningFold(0) { at, it -> at + it.size + 1 }
-    private val all = ByteArrayOutputStream().also { out -> parts.forEach { out.write(it); out.write('\n'.code) } }.toByteArray()
-    val shows: List<Show> = try { Shows(all).all } catch (e: IndexOutOfBoundsException) { throw CannotChange("content") }
+    val all = ByteArrayOutputStream().also { out -> parts.forEach { out.write(it); out.write('\n'.code) } }.toByteArray()
+    val shows: List<Show> by lazy { try { Shows(all).all } catch (e: IndexOutOfBoundsException) { throw CannotChange("content") } }
 
     /** Returns the new data of each part that changes, by its place. */
     fun change(edits: List<TextEdit>): Map<Int, ByteArray> = edits.groupBy { edit ->

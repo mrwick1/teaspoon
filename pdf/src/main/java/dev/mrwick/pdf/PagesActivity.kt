@@ -56,6 +56,7 @@ import dev.mrwick.pdfium.Opened
 import dev.mrwick.pdfium.Pdfium
 import dev.mrwick.pdfium.TextEdit
 import dev.mrwick.pdfium.changeText
+import dev.mrwick.pdfium.dropUnused
 import dev.mrwick.pdfium.fields
 import dev.mrwick.pdfium.fill
 import dev.mrwick.pdfium.forgetPassword
@@ -64,6 +65,7 @@ import dev.mrwick.pdfium.normal
 import dev.mrwick.pdfium.openImage
 import dev.mrwick.pdfium.openPdf
 import dev.mrwick.pdfium.shrink
+import dev.mrwick.photos.imagesToPdf
 import dev.mrwick.photos.isImage
 import dev.mrwick.scan.Draft
 import dev.mrwick.scan.scan
@@ -660,9 +662,12 @@ class PagesActivity : Activity() {
         tell(why)
     }
 
-    /** A source that keeps all of its pages can keep its bookmarks and its form too. Takes the biggest, which saves the most memory, but an image has nothing to keep. */
+    /**
+     * A source that keeps all of its pages can keep its bookmarks and its form too. Takes the biggest, which saves the most
+     * memory, but an image has nothing to keep. A source with a blacked out page would also keep the old page.
+     */
     private fun base(list: List<Page>): Int {
-        val kept = list.groupingBy { it.source }.eachCount()
+        val kept = list.filter { !it.hides }.groupingBy { it.source }.eachCount()
         return sources.indices.filter { kept[it] == sources[it].sizes.size / 2 }
             .maxWithOrNull(compareBy({ it !in images }, { sources[it].file.statSize })) ?: -1
     }
@@ -711,26 +716,34 @@ class PagesActivity : Activity() {
 
     /** Writes the pages to [part]. Returns false if it did not work. Only for the thread of PDFium. */
     private fun write(list: List<Page>, base: Int, part: File, picture: (Bitmap) -> Unit): Boolean {
-        val docs = LongArray(sources.size) { sources[it].doc }
+        val hidden = list.filter { it.hides }
+        var docs = LongArray(sources.size) { sources[it].doc }
         val over = File.createTempFile("marks", ".pdf", cacheDir)
-        val edits = list.filter { it.edits.isNotEmpty() }.groupBy { it.source }
-        val marked = list.filter { page -> page.marks.any { it.thing !is Highlight } }
+        val edits = list.filter { it.edits.isNotEmpty() && !it.hides }.groupBy { it.source }
+        val marked = list.filter { page -> !page.hides && page.marks.any { it.thing !is Highlight } }
         var marks = 0L
         val changed = ArrayList<Pair<Long, File>>()
         try {
             for ((source, pages) in edits) changed += withChanges(docs[source], pages).also { docs[source] = it.first }
+            if (hidden.isNotEmpty()) changed += pictures(hidden).also { docs += it.first }
             if (marked.isNotEmpty()) {
                 drawMarks(marked, over)
                 if (marked.any { page -> page.marks.any { it.thing is Picture } }) pack(over)
                 marks = Pdfium.open(ParcelFileDescriptor.open(over, MODE_READ_ONLY).detachFd())
                 check(!Pdfium.isError(marks))
             }
-            return ParcelFileDescriptor.open(part, MODE_CREATE or MODE_TRUNCATE or MODE_READ_WRITE).use {
+            val written = ParcelFileDescriptor.open(part, MODE_CREATE or MODE_TRUNCATE or MODE_READ_WRITE).use {
                 Pdfium.save(
-                    it.fd, base, docs, IntArray(list.size) { i -> list[i].source }, IntArray(list.size) { i -> list[i].index },
+                    it.fd, base, docs, IntArray(list.size) { i -> if (list[i].hides) sources.size else list[i].source },
+                    IntArray(list.size) { i -> if (list[i].hides) hidden.indexOf(list[i]) else list[i].index },
                     IntArray(list.size) { i -> list[i].turns }, marks, IntArray(list.size) { i -> marked.indexOf(list[i]) }, lights(list)
                 )
-            } && check(part, list.size, picture = picture)
+            }
+            if (written && hidden.isNotEmpty()) {
+                part.copyTo(over, overwrite = true)
+                dropUnused(over, part)
+            }
+            return written && check(part, list.size, picture = picture)
         } catch (e: Exception) { // No space.
             return false
         } finally {
@@ -740,6 +753,30 @@ class PagesActivity : Activity() {
                 file.delete()
             }
             over.delete()
+        }
+    }
+
+    /** A PDF with a picture of each page and the marks on it, and its file. What is below a black box is not in it. */
+    private fun pictures(list: List<Page>): Pair<Long, File> {
+        val shots = ArrayList<File>()
+        val new = File.createTempFile("pictures", ".pdf", cacheDir)
+        try {
+            for (page in list) {
+                if (page.edits.isNotEmpty()) copy(page) // Without space for the changes, the picture would show the old text.
+                val shot = File.createTempFile("page", ".jpg", cacheDir).also { shots += it }
+                val photo = photo(page.copy(turns = 0))
+                shot.outputStream().use { check(photo.compress(Bitmap.CompressFormat.JPEG, 90, it)) }
+                photo.recycle()
+            }
+            imagesToPdf(new, shots.map { shot -> { shot.inputStream() } }, list.map { size(it)!! })
+            val open = Pdfium.open(ParcelFileDescriptor.open(new, MODE_READ_ONLY).detachFd())
+            check(!Pdfium.isError(open))
+            return open to new
+        } catch (e: Exception) {
+            new.delete()
+            throw e
+        } finally {
+            shots.forEach { it.delete() }
         }
     }
 
@@ -804,7 +841,7 @@ class PagesActivity : Activity() {
 
     /** The highlights, as [Pdfium.save] wants them. */
     private fun lights(list: List<Page>) = list.flatMapIndexed { i, page ->
-        page.marks.flatMap { mark ->
+        if (page.hides) emptyList() else page.marks.flatMap { mark ->
             val thing = mark.thing as? Highlight ?: return@flatMap emptyList()
             val size = size(page)!!
             val all = mark.box
@@ -880,7 +917,7 @@ class PagesActivity : Activity() {
                 !done -> tell(R.string.cannot_save)
                 isFinishing || isDestroyed -> tell(Ui.string.saved)
                 else -> Ask(
-                    this, Ui.string.saved, listOfNotNull(name, note, if (locked) getString(R.string.saved_locked) else if (unlocked) getString(R.string.saved_unlocked) else null).joinToString("\n\n"),
+                    this, Ui.string.saved, listOfNotNull(name, note, if (locked) getString(R.string.saved_locked) else if (unlocked) getString(R.string.saved_unlocked) else null, if (list.any { it.hides }) getString(R.string.saved_hidden) else null).joinToString("\n\n"),
                     yes = Ui.string.share, no = Ui.string.done,
                 ) { share(to) }.apply {
                     add(TextView(this@PagesActivity, null, 0, Ui.style.TextButton).apply {

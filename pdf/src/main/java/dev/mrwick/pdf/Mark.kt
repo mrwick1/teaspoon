@@ -163,7 +163,7 @@ class Picture(val file: File) : Thing() {
     override fun onDraw(canvas: Canvas, color: Int) = canvas.drawBitmap(bitmap, null, RectF(0f, 0f, width, height), Paint(Paint.FILTER_BITMAP_FLAG))
 }
 
-/** Marker over some text, or a line [UNDER] or [THROUGH] it, as [style] says. The [boxes] start at 0, 0, and one unit is a point. */
+/** Marker over some text, a line [UNDER] or [THROUGH] it, or a black box that [HIDES] it, as [style] says. The [boxes] start at 0, 0, and one unit is a point. */
 class Highlight(val boxes: List<RectF>, val style: Int = OVER) : Thing() {
     private val paint = Paint().apply { if (this@Highlight.style == OVER) xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY) } // The text stays black.
     override val width = boxes.maxOf { it.right }
@@ -175,7 +175,7 @@ class Highlight(val boxes: List<RectF>, val style: Int = OVER) : Thing() {
             // The same numbers are in teaspoon.c.
             val wide = min(box.height() / 16, 2f)
             when (style) {
-                OVER -> canvas.drawRect(box, paint)
+                OVER, HIDES -> canvas.drawRect(box, paint)
                 UNDER -> canvas.drawRect(box.left, box.bottom - wide, box.right, box.bottom, paint)
                 else -> (box.top + box.height() * 0.57f).let { canvas.drawRect(box.left, it - wide / 2, box.right, it + wide / 2, paint) }
             }
@@ -187,10 +187,15 @@ class Highlight(val boxes: List<RectF>, val style: Int = OVER) : Thing() {
         const val UNDER = 1
         const val THROUGH = 2
 
+        /** On save, the page becomes a picture, so what is below the box is not in the new file. See [Page.hides]. */
+        const val HIDES = 3
+
         /** [boxes] are in points from the top left corner of the page. */
         fun on(boxes: List<RectF>, color: Int, style: Int): Mark {
-            val all = RectF(boxes[0]).apply { boxes.forEach(::union) }
-            val thing = Highlight(boxes.map { RectF(it).apply { offset(-all.left, -all.top) } }, style)
+            // A letter can be bigger than its box, and a black box must not leave a part of it.
+            val large = if (style == HIDES) boxes.map { RectF(it).apply { inset(-1f, -min(it.height() * 0.1f, 2f)) } } else boxes
+            val all = RectF(large[0]).apply { large.forEach(::union) }
+            val thing = Highlight(large.map { RectF(it).apply { offset(-all.left, -all.top) } }, style)
             return Mark(thing, all.centerX(), all.centerY(), 1f, 0, color)
         }
     }
