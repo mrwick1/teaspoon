@@ -36,10 +36,10 @@ object Pdfium {
 
     /**
      * Draws page [index] into an ARGB_8888 [bitmap], scaled to [width] by [height] with its corner
-     * at [left], [top]. The page can be larger than the bitmap. Only the overlap is drawn. Returns
-     * false if the page is broken or if [stop] ended the drawing.
+     * at [left], [top]. The page can be larger than the bitmap. Only the overlap is drawn, and nothing above the row
+     * [from] or below the row [to]. Returns false if the page is broken or if [stop] ended the drawing.
      */
-    external fun render(doc: Long, index: Int, bitmap: Bitmap, left: Int, top: Int, width: Int, height: Int): Boolean
+    external fun render(doc: Long, index: Int, bitmap: Bitmap, left: Int, top: Int, width: Int, height: Int, from: Int = 0, to: Int = Int.MAX_VALUE): Boolean
 
     /** While [stop] is true, each [render] ends as soon as it can. The only call that is allowed on another thread. */
     external fun stop(doc: Long, stop: Boolean)

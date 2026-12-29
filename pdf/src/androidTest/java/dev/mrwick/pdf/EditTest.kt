@@ -841,6 +841,59 @@ class EditTest {
         }
     }
 
+    /** The first page has secret text and a secret picture. The second page draws another picture, but has both in its list. */
+    @Test
+    fun whatYouBlackOutIsNotInTheNewFile() {
+        phone.runOnMainSync { screen.finish() }
+        val list = "/Resources<</Font<</F1 5 0 R>>/XObject 8 0 R>>"
+        fun stream(entries: String, data: String) = "<<$entries/Length ${data.length}>> stream\n$data\nendstream"
+        val image = "/Type/XObject/Subtype/Image/Width 4/Height 4/ColorSpace/DeviceGray/BitsPerComponent 8"
+        val objects = listOf(
+            "<</Type/Catalog/Pages 2 0 R/Outlines 11 0 R>>", "<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>",
+            "<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 600]$list/Contents 6 0 R/Annots[13 0 R]>>",
+            "<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 600]$list/Contents 7 0 R/Annots[14 0 R]>>",
+            "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
+            stream("", "BT /F1 16 Tf 50 500 Td (Password Rumpel) Tj ET q 100 0 0 100 50 200 cm /Secret Do Q"),
+            stream("", "BT /F1 16 Tf 50 500 Td (Nothing to hide) Tj ET q 100 0 0 100 50 200 cm /Open Do Q"),
+            "<</Secret 9 0 R/Open 10 0 R>>", stream(image, "SecretPictureABC"), stream(image, "PublicPictureABC"),
+            "<</First 12 0 R/Last 12 0 R/Count 1>>", "<</Title(Rumpel chapter)/Parent 11 0 R/Dest[3 0 R/Fit]>>",
+            "<</Type/Annot/Subtype/Text/Rect[10 10 30 30]/Contents(Rumpel note)/P 3 0 R>>",
+            "<</Type/Annot/Subtype/Link/Rect[40 480 360 520]/Border[0 0 0]/Dest[3 0 R/Fit]>>",
+        )
+        val file = File(context.cacheDir, "secret.pdf")
+        file.writeText("%PDF-1.7\n" + objects.withIndex().joinToString("") { (i, it) -> "${i + 1} 0 obj $it endobj\n" } + "trailer <</Root 1 0 R>>\n")
+        open(file)
+        click(R.id.edit_first)
+        highlighter("Cover text", "Black out")
+        assertEquals(View.GONE, screen.findViewById<View>(R.id.red).visibility)
+        touch(at(60f, 95f), at(150f, 95f))
+        touch(at(40f, 290f), at(160f, 410f)) // The picture is not near the text.
+        click(R.id.edit_done)
+        val (words, box) = page().marks
+        assertEquals(listOf(Highlight.HIDES, Highlight.HIDES), listOf(words, box).map { (it.thing as Highlight).style })
+        assertEquals(Color.BLACK, words.color)
+        val out = save()
+        // The file, and then each part of it that is packed.
+        val bytes = out.readText(Charsets.ISO_8859_1).let { file ->
+            file + Regex("stream\r\n").findAll(file).joinToString("") {
+                try { java.util.zip.InflaterInputStream(file.substring(it.range.last + 1).byteInputStream(Charsets.ISO_8859_1)).readBytes().toString(Charsets.ISO_8859_1) } catch (e: java.io.IOException) { "" }
+            }
+        }
+        for (secret in listOf("Rumpel", "SecretPictureABC")) assertFalse(secret, secret in bytes)
+        for (open in listOf("Nothing to hide", "PublicPictureABC")) assertTrue(open, open in bytes)
+        read(out) { doc ->
+            assertEquals(listOf(400f, 600f, 400f, 600f), Pdfium.pageSizes(doc).asList())
+            assertNull(Pdfium.text(doc, 0))
+            assertTrue("Nothing to hide" in Pdfium.text(doc, 1)!![0] as String)
+            val picture = Bitmap.createBitmap(400, 600, Bitmap.Config.ARGB_8888)
+            Pdfium.render(doc, 0, picture, 0, 0, 400, 600)
+            for ((x, y) in listOf(60 to 95, 150 to 97, 100 to 350)) assertTrue("$x, $y", Color.red(picture.getPixel(x, y)) < 40)
+            assertTrue(Color.red(picture.getPixel(300, 95)) > 230)
+            Pdfium.render(doc, 1, picture, 0, 0, 400, 600)
+            assertTrue(Color.red(picture.getPixel(100, 350)) in 40..200) // The letters of its data are gray.
+        }
+    }
+
     private fun picture(file: File, width: Int, height: Int): Bitmap = FutureTask {
         val doc = Pdfium.open(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).detachFd())
         Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {

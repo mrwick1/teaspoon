@@ -134,7 +134,7 @@ internal class PdfFile(file: File) {
         writer.put(trailer.replaceAfterLast("startxref", "\r\n$start\r\n%%EOF\r\n"))
     }
 
-    private val trailer = text(rows { _, _ -> }, data.limit())
+    val trailer = text(rows { _, _ -> }, data.limit())
 
     /** The number of the first new object. */
     val next = size.find(trailer)!!.groupValues[1].toInt()
@@ -162,7 +162,7 @@ internal class PdfFile(file: File) {
         return if (dictionary(only).entries == null) references(text(only)) else found
     }
 
-    private fun references(value: String) = reference.findAll(value).map { it.groupValues[1].toInt() }.filter { it in places }.toList()
+    fun references(value: String) = reference.findAll(value).map { it.groupValues[1].toInt() }.filter { it in places }.toList()
 
     private fun place(at: Long) = at.toString().padStart(10, '0')
 

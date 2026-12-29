@@ -7,6 +7,8 @@ READ
 • Hold a word to select text, and copy it.
 • Tap a link in the PDF. For a website, you see the real address before it opens.
 • Go to a chapter in the table of contents, or type a page number. Back takes you to where you were.
+• Listen to a PDF with a voice of your phone.
+• Hide the white edges of the pages, so the text gets bigger.
 • Dark pages are easier on your eyes at night.
 • You can print a PDF or share it.
 
@@ -16,6 +18,7 @@ FILL IN AND SIGN
 • Draw your signature with a finger, or use a photo of it. It stays on your phone.
 • Put a photo or a stamp on a page.
 • Highlight text in yellow, green or pink, underline it, or draw a line through it.
+• Black out private text. The page becomes a picture, so the text is not in the new PDF.
 • Draw on a page with a finger, for example to circle a word.
 
 CHANGE TEXT
@@ -55,6 +58,7 @@ SMALL AND SIMPLE
 GOOD TO KNOW
 • You change text one line at a time. The lines below do not move, so a much longer text does not fit.
 • It can't change the text in a scan, because a scan is a picture. Some PDFs have text that it can't change.
+• It reads aloud only with a voice that works without internet. Most phones have one.
 • You can't search or copy the words in a scan, because a scan is a picture.
 • The signature is a picture of your signature, not a digital certificate.
 • If you forget the password of a PDF, nobody can open it, and we can't help.

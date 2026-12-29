@@ -1,6 +1,6 @@
 # Privacy policy of the Teaspoon apps
 
-2026-12-24
+2026-12-29
 
 Teaspoon Apps makes these Android apps:
 
@@ -69,6 +69,7 @@ A file leaves an app only when you ask for it.
 - You press Share. Android then shows the apps that can take the file, and you choose one.
 - You press Print. Android then sends the PDF to the printer service that you choose.
 - You press Save in Documents. This writes your changes in the file that you opened.
+- You press "Read aloud" in PDF. The app gives the text of the page to the voice app of your phone, part by part. PDF uses only a voice that Android lists as working without the internet.
 - You save a new file in a place that you choose. Photo Size and Passport Photo save new photos in Pictures/Teaspoon, or in the folder that you choose on Android 9 and older.
 - You press "Read all" in the privacy card, or "Read the rules" for a UK photo in Passport Photo, or you open a link in a document. Documents shows you the address first. The browser of your phone then opens that page. The apps themselves do not use the internet.
 

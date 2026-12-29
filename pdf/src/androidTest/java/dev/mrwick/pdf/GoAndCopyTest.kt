@@ -222,6 +222,29 @@ class GoAndCopyTest {
         waitFor("page 8 again") { main { pages.currentPage() } == 7 }
     }
 
+    /** The first page has three lines, and the others have no text. The test phones have a voice. */
+    @Test
+    fun readsAloudToTheEnd() {
+        val pages = reader()
+        fun start() {
+            main { screen!!.findViewById<View>(R.id.more).performClick() }
+            press("Read aloud")
+            waitFor("the first words") { main { pages.reading }?.second?.text?.startsWith("Green tea") == true }
+        }
+        start()
+        assertEquals(0, pages.reading!!.first)
+        waitFor("the last words") { main { pages.reading }?.second?.text?.startsWith("See www") == true }
+        press("Back")
+        waitFor("the first words again") { main { pages.reading }?.second?.text?.startsWith("Green tea") == true }
+        waitFor("the end") { main { pages.reading == null && screen!!.findViewById<View>(R.id.aloud_stop) == null } }
+        start()
+        press("Pause")
+        node("Go on")
+        back()
+        assertNull(main { screen!!.findViewById<View>(R.id.aloud_stop) })
+        assertFalse(screen!!.isFinishing)
+    }
+
     @Test
     fun aLongPressCopiesAWord() {
         val pages = reader()

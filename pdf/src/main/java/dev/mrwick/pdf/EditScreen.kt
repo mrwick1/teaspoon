@@ -182,7 +182,7 @@ class EditScreen(
         val ask = Ask(activity, R.string.mark_title, "", Ui.string.done) {}
         ask.yes.visibility = View.GONE // A tap on a row is the answer.
         val list = activity.choiceList()
-        listOf(R.string.highlight to R.string.highlight_about, Ui.string.underline to R.string.underline_about, R.string.strike to R.string.strike_about).forEachIndexed { i, (name, about) ->
+        listOf(R.string.highlight to R.string.highlight_about, Ui.string.underline to R.string.underline_about, R.string.strike to R.string.strike_about, R.string.hide to R.string.hide_about).forEachIndexed { i, (name, about) ->
             activity.addChoice(list, activity.getString(name), activity.getString(about)) {
                 ask.dismiss()
                 style = i
@@ -237,7 +237,7 @@ class EditScreen(
         fill()
         sheet.show(page, size(page)!!, selected)
         sheet.style = style
-        sheet.marker = if (!lighting) 0 else if (style == Highlight.OVER) marker else color
+        sheet.marker = if (!lighting) 0 else when (style) { Highlight.OVER -> marker; Highlight.HIDES -> Color.BLACK; else -> color }
         sheet.pen = if (drawing) pen(penWidth(page)).also { it.color = color } else null
         val place = pages.all.indexOf(page)
         val mark = page.marks.getOrNull(selected)
@@ -260,12 +260,14 @@ class EditScreen(
         show(R.id.delete_mark, mark != null)
         show(R.id.stop, mark == null)
         show(R.id.pen, mark == null && drawing)
-        val colored = mark?.thing.let { it !is Picture && it !is Watermark }
+        val hides = if (mark == null) lighting && style == Highlight.HIDES else (mark.thing as? Highlight)?.style == Highlight.HIDES
+        val colored = !hides && mark?.thing.let { it !is Picture && it !is Watermark }
         for ((dot) in inks) show(dot, colored)
         show(R.id.any_color, colors(mark) == inks && colored)
         show(R.id.change_mark, mark?.thing is Words)
         view.findViewById<TextView>(R.id.edit_help).setText(
             when {
+                hides -> if (mark == null) R.string.hide_help else R.string.hide_change
                 mark?.thing is Highlight -> R.string.highlight_change
                 mark?.thing is Watermark -> R.string.watermark_change
                 mark != null -> R.string.mark_help

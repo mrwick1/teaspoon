@@ -93,4 +93,63 @@ class PagesViewTest {
         assertEquals(wanted, heard)
         instrumentation.runOnMainSync(view::close)
     }
+
+    /** Five pages with a block of ink in the middle, 200 by 400 on a page of 400 by 600. The third one has ink from edge to edge. */
+    @Test
+    fun hidesTheWhiteEdgesAndKeepsThePlace() {
+        val phone = InstrumentationRegistry.getInstrumentation()
+        val file = File(phone.targetContext.cacheDir, "edges.pdf")
+        val pdf = PdfDocument()
+        for (i in 0 until 5) {
+            val page = pdf.startPage(PdfDocument.PageInfo.Builder(400, 600, i + 1).create())
+            if (i == 2) page.canvas.drawColor(android.graphics.Color.BLUE) else page.canvas.drawRect(60f, 100f, 340f, 500f, Paint())
+            pdf.finishPage(page)
+        }
+        file.outputStream().use(pdf::writeTo)
+        lateinit var view: PagesView
+        val picture = android.graphics.Bitmap.createBitmap(400, 600, android.graphics.Bitmap.Config.ARGB_8888)
+        fun <T> main(job: () -> T): T = java.util.concurrent.FutureTask(job).also(phone::runOnMainSync).get()
+        fun <T> engine(job: () -> T): T = java.util.concurrent.FutureTask(job).also(Pdfium.thread::execute).get()
+        val doc = engine { Pdfium.open(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).detachFd()) }
+        val sizes = engine { Pdfium.pageSizes(doc) }
+        val screen = phone.startActivitySync(android.content.Intent(phone.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        main {
+            view = PagesView(screen, doc, sizes, 3.5f)
+            screen.setContentView(android.widget.FrameLayout(screen).apply { addView(view, 400, 600) })
+        }
+        phone.waitForIdleSync()
+        /** Draws until all that is on the screen is ready. */
+        fun draw() = repeat(12) {
+            main { view.draw(android.graphics.Canvas(picture)) }
+            engine { }
+            main { }
+        }
+        fun wide(page: Int) = main { view.spot(page, 0f, 0f, 1f, 1f) }.width()
+        draw()
+        assertEquals(400, wide(3))
+        val before = main { view.spot(3, 0f, 0.6f, 0f, 0.6f).top }
+        main { view.cut = true }
+        draw()
+        // The ink is 0.7 of the width, and a little white stays on both sides.
+        assertEquals(400 / 0.74f, wide(3).toFloat(), 8f)
+        val ink = main { view.spot(3, 0.15f, 1f / 6, 0.85f, 5f / 6) }
+        assertEquals(11f, ink.left.toFloat(), 4f)
+        assertEquals(389f, ink.right.toFloat(), 4f)
+        val top = main { view.spot(3, 0f, 0.5f, 0f, 0.5f).top }
+        assertTrue("$before $top", top in -300..500)
+        // What the view draws is where [spot] says that it is.
+        assertEquals(android.graphics.Color.BLACK, picture.getPixel(20, 300))
+        assertEquals(android.graphics.Color.WHITE, picture.getPixel(4, 300))
+        main { view.goTo(2f) }
+        draw()
+        assertEquals(400, wide(2))
+        assertEquals(android.graphics.Color.BLUE, picture.getPixel(2, 300))
+        main { view.goTo(3.5f, below = false) }
+        draw()
+        assertEquals(3.5f, main { view.position }, 0.02f)
+        main { view.cut = false }
+        draw()
+        assertEquals(400, wide(3))
+        main { view.close(); screen.finish() }
+    }
 }

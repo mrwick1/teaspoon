@@ -75,6 +75,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
 
     private val bitmaps = HashMap<Int, Bitmap>()
     private val photos = HashMap<Int, List<RectF>>() // Only for dark pages. See [photos].
+    private val parts = HashMap<Int, RectF>() // The pages without their white edges, for [cut].
     private val links = HashMap<Int, List<Link>>() // PDFium looks for them once the pages on the screen are ready.
     private var sharp: Sharp? = null
     private var spare: Sharp? = null
@@ -112,6 +113,13 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
     /** The matches to mark. */
     var finder: Finder? = null
 
+    /** The paragraph that you hear now, and its page. */
+    var reading: Pair<Int, Paragraph>? = null
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     /** Shows white paper as black. The colors keep their hue, and photos do not change. */
     var dark = false
         set(value) {
@@ -121,6 +129,17 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
             white.colorFilter = filter
             invalidate()
         }
+
+    /** Hides the white edges of the pages, so the text gets bigger. */
+    var cut = false
+        set(value) {
+            if (field == value) return
+            field = value
+            keepPages(IntRange.EMPTY)
+            if (width > 0) keepPlace { zoom = 1.0; x = 0.0 }
+        }
+
+    private fun part(page: Int) = if (cut) parts[page] ?: WHOLE_PAGE else WHOLE_PAGE
 
     private val white = Paint().apply { color = Color.WHITE }
     private val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -160,13 +179,44 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
     var position: Float
         get() {
             if (width == 0) return start
-            val page = pageAt(y)
-            return page + ((y / zoom - tops[page]) / (tops[page + 1] - tops[page])).toFloat().coerceIn(0f, 0.999f)
+            return if (y < 0) 0f else placeAt(y)
         }
         private set(value) {
             val page = value.toInt().coerceIn(0, count - 1)
-            y = if (value == 0f) -topSpace else (tops[page] + (value - page) * (tops[page + 1] - tops[page])) * zoom
+            y = if (value == 0f) -topSpace else (tops[page] + down(page, value - page) * (tops[page + 1] - tops[page])) * zoom
         }
+
+    private fun placeAt(contentY: Double): Float {
+        val page = pageAt(contentY)
+        val down = ((contentY / zoom - tops[page]) / (tops[page + 1] - tops[page])).toFloat().coerceIn(0f, 0.999f)
+        return page + part(page).run { top + down * height() }.coerceAtMost(0.999f)
+    }
+
+    /** How far down the part of a page that you see a place is. [place] goes from 0 to 1 down the whole page. */
+    private fun down(page: Int, place: Float) = part(page).run { (place - top) / height() }.coerceIn(0f, 0.999f)
+
+    /** Makes the pages as long as they are after a [change], and keeps what is below the bar where it is. */
+    private fun keepPlace(change: () -> Unit) {
+        val below = y + topSpace
+        val place = placeAt(below)
+        val old = y
+        change()
+        layPages()
+        val page = place.toInt()
+        if (y > -topSpace) y = (tops[page] + down(page, place - page) * (tops[page + 1] - tops[page])) * zoom - topSpace
+        changes++
+        spare = sharp ?: spare
+        sharp = null
+        moved += y - old
+        moveTo(x, y)
+    }
+
+    private fun layPages() {
+        for (page in 0 until count) tops[page + 1] = tops[page] + pageHeight(page) + gap
+    }
+
+    private var changes = 0 // How many times [keepPlace] ran.
+    private var moved = 0.0 // How far [keepPlace] moved the pages since the start of this fling.
 
     fun close() {
         closed = true
@@ -194,7 +244,8 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
 
     private fun pageHeight(page: Int): Double {
         val ratio = sizes[page * 2 + 1].toDouble() / sizes[page * 2]
-        return maxOf(1.0, width * if (ratio.isFinite() && ratio > 0) ratio else 1.4)
+        val part = part(page)
+        return maxOf(1.0, width * (if (ratio.isFinite() && ratio > 0) ratio else 1.4) * part.height() / part.width())
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
@@ -203,7 +254,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
         if (w != oldW) keepPages(IntRange.EMPTY)
         sharp = null
         spare = null
-        for (page in 0 until count) tops[page + 1] = tops[page] + pageHeight(page) + gap
+        layPages()
         if (oldW != 0) x = x / oldW * w
         position = keep
         moveTo(x, y)
@@ -274,9 +325,21 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
     fun currentPage() = pageAt(y + height / 2.0)
 
     /** Where [page] goes for a screen at [x], [y], in whole pixels. */
-    private fun place(page: Int, x: Double, y: Double, zoom: Double, out: Rect) {
+    private fun placePart(page: Int, x: Double, y: Double, zoom: Double, out: Rect) {
         val top = (tops[page] * zoom - y).roundToInt()
         out.set((-x).roundToInt(), top, (width * zoom - x).roundToInt(), top + (pageHeight(page) * zoom).roundToInt())
+    }
+
+    /** The same for the whole page, with the white edges that you do not see. */
+    private fun place(page: Int, x: Double, y: Double, zoom: Double, out: Rect) {
+        placePart(page, x, y, zoom, out)
+        val part = part(page)
+        if (part === WHOLE_PAGE) return
+        val wide = out.width() / part.width()
+        val high = out.height() / part.height()
+        val left = (out.left - part.left * wide).roundToInt()
+        val top = (out.top - part.top * high).roundToInt()
+        out.set(left, top, left + wide.roundToInt(), top + high.roundToInt())
     }
 
     // Drawing
@@ -288,7 +351,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
     override fun onDraw(canvas: Canvas) {
         if (count == 0 || closed) return
         for (page in pageAt(y)..pageAt(y + height)) {
-            place(page, x, y, zoom, spot)
+            placePart(page, x, y, zoom, spot)
             val bitmap = bitmaps[page]
             if (bitmap == null) canvas.drawRect(spot, white) else drawPicture(canvas, bitmap, RectF(spot))
         }
@@ -300,6 +363,10 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
             drawPicture(canvas, it.bitmap, sharpSpot)
         }
         drawMarks(canvas)
+        reading?.let { (page, it) ->
+            markPaint.color = context.getColor(R.color.selected)
+            if (page in visiblePages) canvas.drawRect(spot(page, it.left, it.top, it.right, it.bottom), markPaint)
+        }
         selection.draw(canvas)
         drawPill(canvas)
         drawEdges(canvas)
@@ -334,7 +401,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
             return
         }
         keepPages(first - 1..last + 1)
-        if (missing != null) return drawPage(missing)
+        if (missing != null) return prepare(missing)
         if (zoom > 1 || (first..last).any { bitmaps.getValue(it).width < width }) {
             val done = sharp
             if (done == null || done.x != x || done.y != y || done.zoom != zoom) {
@@ -345,8 +412,24 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
             sharp = null
         }
         val near = intArrayOf(last + 1, first - 1).firstOrNull { it in 0 until count && isMissing(it) }
-        if (near != null) return drawPage(near)
+        if (near != null) return prepare(near)
         (first..last).firstOrNull { it !in links }?.let(::findLinks)
+    }
+
+    private fun prepare(page: Int) = if (cut && page !in parts) findEdges(page) else drawPage(page)
+
+    private fun findEdges(page: Int) {
+        val w = 240
+        val h = (w * (sizes[page * 2 + 1] / sizes[page * 2]).let { if (it.isFinite() && it > 0) it else 1.4f }).roundToInt().coerceIn(1, 2400)
+        drawingPage = page
+        onPdfiumThread({
+            val small = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val drawn = Pdfium.render(doc, page, small, 0, 0, w, h)
+            (if (drawn) withoutEdges(small) else WHOLE_PAGE).also { small.recycle() }
+        }) {
+            if (stopped || closed || page in parts) return@onPdfiumThread
+            if (cut) keepPlace { parts[page] = it } else parts[page] = it
+        }
     }
 
     private fun findLinks(page: Int) {
@@ -376,6 +459,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
 
     private fun drawPage(page: Int) {
         val fullHeight = pageHeight(page)
+        val part = part(page)
         val scale = min(1.0, sqrt(MAX_PAGE_PIXELS / (width * fullHeight)))
         val forWidth = width
         val w = (width * scale).roundToInt().coerceAtLeast(1)
@@ -384,15 +468,26 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
         val findPhotos = dark
         onPdfiumThread({
             val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val drawn = Pdfium.render(doc, page, bitmap, 0, 0, w, h)
-            bitmap to if (!findPhotos) null else if (drawn) photos(Pdfium.pictureBoxes(doc, page), bitmap) else emptyList()
+            val wide = w / part.width()
+            val high = h / part.height()
+            val drawn = Pdfium.render(doc, page, bitmap, (-part.left * wide).roundToInt(), (-part.top * high).roundToInt(), wide.roundToInt(), high.roundToInt())
+            bitmap to if (!findPhotos) null else if (drawn) photosIn(part, page, bitmap) else emptyList()
         }) { (bitmap, found) ->
-            if (!stopped && !closed && width == forWidth) {
+            if (!stopped && !closed && width == forWidth && part === part(page)) {
                 bitmaps.put(page, bitmap)?.recycle()
                 if (found != null) photos[page] = found
             } else {
                 bitmap.recycle()
             }
+        }
+    }
+
+    /** The photos on the [part] of a page that [picture] shows. */
+    private fun photosIn(part: RectF, page: Int, picture: Bitmap): List<RectF> {
+        val boxes = Pdfium.pictureBoxes(doc, page)
+        for (i in boxes.indices) boxes[i] = if (i % 2 == 0) (boxes[i] - part.left) / part.width() else (boxes[i] - part.top) / part.height()
+        return photos(boxes, picture).map {
+            RectF(part.left + it.left * part.width(), part.top + it.top * part.height(), part.left + it.right * part.width(), part.top + it.bottom * part.height())
         }
     }
 
@@ -403,14 +498,16 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
         target.y = y
         target.zoom = zoom
         drawingPage = -1
+        val before = changes
         val spots = (first..last).map { page -> Rect().also { place(page, x, y, zoom, it) } }
+        val seen = (first..last).map { page -> Rect().also { placePart(page, x, y, zoom, it) } }
         onPdfiumThread({
             target.bitmap.eraseColor(Color.TRANSPARENT)
             spots.forEachIndexed { i, it ->
-                Pdfium.render(doc, first + i, target.bitmap, it.left, it.top, it.width(), it.height())
+                Pdfium.render(doc, first + i, target.bitmap, it.left, it.top, it.width(), it.height(), seen[i].top, seen[i].bottom)
             }
         }) {
-            if (stopped) {
+            if (stopped || changes != before) {
                 spare = target
             } else if (target.bitmap.width == width && target.bitmap.height == height) {
                 spare = sharp
@@ -613,6 +710,7 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
 
         override fun onFling(from: MotionEvent?, to: MotionEvent, vx: Float, vy: Float): Boolean {
             if (scaled || !scrolls && maxX <= 0) return true
+            moved = 0.0
             val bottom = maxY.coerceAtLeast(y).toInt()
             scroller.fling(x.toInt(), y.toInt(), -vx.toInt(), -vy.toInt(), 0, maxX.toInt(), min(-topSpace.toInt(), y.toInt()), bottom)
             postInvalidateOnAnimation()
@@ -646,8 +744,9 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
 
     override fun computeScroll() {
         if (!scroller.computeScrollOffset()) return
-        moveTo(scroller.currX.toDouble(), scroller.currY.toDouble())
-        val hit = if (!scrolls) null else if (scroller.currY <= -topSpace.toInt()) topEdge else if (scroller.currY >= maxY.toInt()) bottomEdge else null
+        val wanted = scroller.currY + moved.toInt()
+        moveTo(scroller.currX.toDouble(), wanted.toDouble())
+        val hit = if (!scrolls) null else if (wanted <= -topSpace.toInt()) topEdge else if (wanted >= maxY.toInt()) bottomEdge else null
         if (hit != null && scroller.finalY == scroller.currY && abs(scroller.finalY - scroller.startY) > 0) {
             hit.onAbsorb(scroller.currVelocity.toInt())
             scroller.forceFinished(true)
@@ -714,6 +813,9 @@ class PagesView(context: Context, val doc: Long, private val sizes: FloatArray, 
             (spot.left + right * spot.width()).toInt(), (spot.top + bottom * spot.height()).toInt()
         )
     }
+
+    /** True if a part of [spot] is on the screen, below the bar. */
+    fun isSeen(spot: Rect) = spot.bottom > topSpace && spot.top < height
 
     /** Scrolls until you see [part], or its start if it is too large. */
     fun show(part: Rect) {

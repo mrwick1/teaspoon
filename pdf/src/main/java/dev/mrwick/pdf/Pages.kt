@@ -12,7 +12,10 @@ import dev.mrwick.ui.GridDrag
 data class Page(
     val id: Int, val source: Int, val index: Int, val turns: Int = 0, val marks: List<Mark> = emptyList(), val answers: List<Answer> = emptyList(),
     val edits: List<TextEdit> = emptyList(),
-)
+) {
+    /** True if something on the page is blacked out. */
+    val hides get() = marks.any { (it.thing as? Highlight)?.style == Highlight.HIDES }
+}
 
 /** The pages of the new PDF in order, the selected ones, and each state before. */
 class Pages {

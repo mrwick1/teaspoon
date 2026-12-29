@@ -203,17 +203,21 @@ static FPDF_BOOL must_stop(IFSDK_PAUSE *pause) {
 }
 
 JNIEXPORT jboolean JNICALL Java_dev_mrwick_pdfium_Pdfium_render(JNIEnv *env, jobject self, jlong handle, jint index, jobject bitmap,
-                                                              jint left, jint top, jint width, jint height) {
+                                                              jint left, jint top, jint width, jint height, jint from, jint to) {
     (void) self;
     Doc *doc = (Doc *) (intptr_t) handle;
     AndroidBitmapInfo info;
     void *pixels;
     if (AndroidBitmap_getInfo(env, bitmap, &info) != 0 || info.format != ANDROID_BITMAP_FORMAT_RGBA_8888) return JNI_FALSE;
+    if (from < 0) from = 0;
+    if (to > (jint) info.height) to = (jint) info.height;
+    if (from >= to) return JNI_TRUE;
     FPDF_PAGE page = fresh_page(doc, index);
     if (!page) return JNI_FALSE;
     jboolean ok = JNI_FALSE;
     if (AndroidBitmap_lockPixels(env, bitmap, &pixels) == 0) {
-        FPDF_BITMAP target = FPDFBitmap_CreateEx((int) info.width, (int) info.height, FPDFBitmap_BGRA, pixels, (int) info.stride);
+        FPDF_BITMAP target = FPDFBitmap_CreateEx((int) info.width, to - from, FPDFBitmap_BGRA, (char *) pixels + (size_t) from * info.stride, (int) info.stride);
+        top -= from;
         if (target) {
             FPDFBitmap_FillRect(target, left, top, width, height, 0xFFFFFFFF);
             // Android wants RGBA and PDFium writes BGRA, so swap the bytes.
