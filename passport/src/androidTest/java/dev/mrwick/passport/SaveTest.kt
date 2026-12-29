@@ -88,4 +88,15 @@ class SaveTest {
         open(3)
         assertFalse(main { button(R.id.sheet).visibility == View.VISIBLE })
     }
+
+    @Test
+    fun aSignatureHasNoHeadMessageAndNoPrintSheet() {
+        open(4)
+        val text = message()
+        assertEquals(app.getString(R.string.signature_fit), text)
+        for (head in listOf(R.string.no_face, R.string.check, R.string.head_good, R.string.wall_dark, R.string.wall_uneven, R.string.wall_colored))
+            assertFalse(text.contains(app.getString(head)))
+        assertEquals(app.getString(R.string.save_signature), main { button(R.id.save).text.toString() })
+        assertFalse(main { button(R.id.sheet).visibility == View.VISIBLE })
+    }
 }

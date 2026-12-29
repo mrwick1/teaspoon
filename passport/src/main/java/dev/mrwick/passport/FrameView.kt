@@ -14,7 +14,7 @@ import android.view.View
 import dev.mrwick.ui.R as Ui
 import kotlin.math.min
 
-/** The photo behind a frame that does not move. In the frame are a line for the chin and a band for the top of the hair. */
+/** The photo behind a frame that does not move. In the frame are a line for the chin and a band for the top of the hair, except for a signature. */
 class FrameView(context: Context, attributes: AttributeSet?) : View(context, attributes) {
     private var photo: Bitmap? = null
     private lateinit var size: Size
@@ -72,11 +72,15 @@ class FrameView(context: Context, attributes: AttributeSet?) : View(context, att
 
         fun row(part: Float) = frame.top + part * frame.height()
         val chinAt = size.top + size.aim
-        canvas.drawRect(frame.left, row(chinAt - size.head.endInclusive), frame.right, row(chinAt - size.head.start), band)
-        canvas.drawLine(frame.left, row(chinAt), frame.right, row(chinAt), brand)
+        val head = size.head // A signature has no head, so it has no lines.
+        if (head != null) {
+            canvas.drawRect(frame.left, row(chinAt - head.endInclusive), frame.right, row(chinAt - head.start), band)
+            canvas.drawLine(frame.left, row(chinAt), frame.right, row(chinAt), brand)
+        }
         brand.style = Paint.Style.STROKE
         canvas.drawRect(frame, brand)
         brand.style = Paint.Style.FILL
+        if (head == null) return
         name(canvas, hair, row(chinAt - size.aim))
         name(canvas, chin, row(chinAt))
     }

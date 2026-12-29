@@ -153,8 +153,8 @@ class MainActivity : Activity() {
     // The photo
 
     private fun askPhoto(size: Size) {
-        val text = listOfNotNull(size.warning?.let(::getString), getString(R.string.tips)).joinToString("\n\n")
-        val ask = Ask(this, R.string.photo_title, text, R.string.take, R.string.choose) {
+        val text = listOfNotNull(size.warning?.let(::getString), getString(if (size.head == null) R.string.signature_tips else R.string.tips)).joinToString("\n\n")
+        val ask = Ask(this, if (size.head == null) R.string.signature_title else R.string.photo_title, text, R.string.take, R.string.choose) {
             if (!takePhoto(CAMERA)) tell(R.string.no_camera)
         }
         ask.findViewById<Button>(Ui.id.ask_no).setOnClickListener {

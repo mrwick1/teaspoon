@@ -16,6 +16,7 @@
     <string name="uk_about">How to send your photo</string>
     <string name="other_countries">Other countries</string>
     <string name="bank_exam">Bank exam (IBPS)</string>
+    <string name="bank_exam_signature">Signature for a bank exam (IBPS)</string>
     <string name="own">Your own size</string>
     <string name="own_about">In mm or pixels</string>
     <string name="mm">%1$d × %2$d mm</string>
@@ -42,6 +43,8 @@
 
     <string name="photo_title">Now the photo</string>
     <string name="tips">Stand in front of a plain white wall, in even light. Look straight at the camera, with your mouth closed. Let somebody take the photo from 1.5 metres away.</string>
+    <string name="signature_title">Now the photo of your signature</string>
+    <string name="signature_tips">Sign with a black pen on plain white paper. Use even light, without shadows. Hold the phone straight above the paper.</string>
     <string name="take">Take a photo</string>
     <string name="choose">Choose a photo</string>
     <string name="no_camera">There is no camera app on this phone.</string>
@@ -51,6 +54,9 @@
     <string name="line_chin">Chin</string>
     <string name="photo_in_frame">Your photo in the frame</string>
     <string name="opening">Looking for the head…</string>
+    <string name="opening_signature">Opening the photo…</string>
+    <string name="signature_fit">Move and zoom the photo until the signature fills the frame.</string>
+    <string name="blurry_signature">The signature is small in the photo, so it may look blurry. Go closer.</string>
     <string name="check">Check the chin and the top of the hair. Move or zoom the photo if you need to.</string>
     <string name="no_face">Move and zoom the photo until the chin and the top of the hair are on the lines.</string>
     <string name="head_good">The head looks right.</string>
@@ -74,11 +80,13 @@
     <string name="farther">Zoom out</string>
 
     <string name="save">Save photo</string>
+    <string name="save_signature">Save signature</string>
     <string name="saving">Saving…</string>
     <string name="sheet">Print sheet</string>
     <string name="file_name">%1$s %2$s</string>
     <string name="sheet_name">%1$s, sheet %2$s, %3$s</string>
     <string name="saved_photo">Saved the photo (%1$s). %2$s</string>
+    <string name="saved_signature">Saved the signature (%1$s). %2$s</string>
     <string name="saved_sheet">Saved the sheet (%1$s). Print it at 100 %%, not fitted to the page. %2$s</string>
     <string name="saved_in">Look in %1$s.</string>
     <string name="saved_in_folder">Look in the folder that you chose.</string>
@@ -92,5 +100,6 @@
     <string name="folder_text">Choose a folder. The app saves all passport photos there from now on.</string>
     <string name="folder_choose">Choose folder</string>
     <string name="too_big">Can\'t make the photo that small. Allow more KB, or choose fewer pixels.</string>
+    <string name="too_big_signature">Can\'t make the signature that small. Take the photo again, closer to the signature.</string>
     <string name="cannot_save">Can\'t save the photo. The phone may be out of space.</string>
 </resources>

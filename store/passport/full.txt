@@ -10,6 +10,7 @@ SIZES
 • US passport or visa: 2 × 2 inches, up to 240 KB
 • Many other countries: 35 × 45 mm
 • Bank exam (IBPS): 200 × 230 pixels, 20 to 50 KB
+• Signature for a bank exam (IBPS): 140 × 60 pixels, 10 to 20 KB
 • Your own size, in mm or pixels, with a KB limit if you need one
 
 PRINT IT
