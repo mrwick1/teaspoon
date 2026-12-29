@@ -4,8 +4,8 @@ android {
     namespace = "dev.mrwick.passport"
     defaultConfig {
         applicationId = "com.teaspoonapps.passportphoto"
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 3
+        versionName = "0.3"
     }
     splits { abi { isEnable = false } } // There is no native code, so one APK fits all phones.
 }

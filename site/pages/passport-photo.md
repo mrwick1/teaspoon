@@ -28,9 +28,10 @@ Teaspoon Passport Photo is a free Android app that cuts a photo to the size for 
 | US passport or visa | 2 × 2 inches, 600 × 600 pixels | Up to 240 KB |
 | Many other countries | 35 × 45 mm, 827 × 1063 pixels | No limit |
 | Bank exam in India (IBPS) | 200 × 230 pixels | 20 to 50 KB |
+| Signature for a bank exam in India (IBPS) | 140 × 60 pixels | 10 to 20 KB |
 | Your own size | In mm or pixels | A limit in KB, if you need one |
 
-We last checked these on 24 December 2026. [Where the sizes come from](https://github.com/mrwick1/teaspoon/blob/main/docs/passport-sizes.md).
+We last checked the signature on 29 December 2026, and the others on 24 December 2026. [Where the sizes come from](https://github.com/mrwick1/teaspoon/blob/main/docs/passport-sizes.md).
 
 ## What it can't do
 
