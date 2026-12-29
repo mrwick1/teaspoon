@@ -59,6 +59,9 @@ class Painter(private val activity: Activity, private val doc: Doc, val body: Bo
         count.maxByOrNull { it.value }?.key ?: body.styles.size
     }
 
+    /** Plain text cannot keep bold, italic or underline. */
+    val plain get() = doc.plain
+
     fun dp(value: Int) = (value * density).toInt()
 
     fun read(par: Par) = Para.read(par.bytes, par.from, par.to, body.w, doc::picture)

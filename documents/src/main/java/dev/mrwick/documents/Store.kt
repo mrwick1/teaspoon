@@ -257,7 +257,9 @@ class Store(private val activity: Activity) {
         val folder = File(activity.cacheDir, "share")
         folder.deleteRecursively()
         folder.mkdirs()
-        val name = open.name.replace('/', '-').let { if (it.endsWith(".docx", true)) it.dropLast(5) else it } + ".docx"
+        val clean = open.name.replace('/', '-')
+        // The type of a shared file comes from its name, so a text file needs an ending that says text.
+        val name = if (open.doc.plain) clean.let { if (TextFile.isText(it)) it else "$it.txt" } else clean.let { if (it.endsWith(".docx", true)) it.dropLast(5) else it } + ".docx"
         open.doc.write(pieces, File(folder, name))
         return name
     }

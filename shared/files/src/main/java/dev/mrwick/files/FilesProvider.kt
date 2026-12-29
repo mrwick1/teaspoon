@@ -36,6 +36,9 @@ fun Activity.takePhoto(request: Int): Boolean {
 /** The type of a Word file. */
 const val DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
+/** The type of a text file. */
+const val TEXT = "text/plain"
+
 /** The address of a file in the folder "share" of the cache, for the app that you share it with. */
 fun Context.sharedFile(name: String) = address("share/${Uri.encode(name)}")
 
@@ -47,7 +50,8 @@ class FilesProvider : ContentProvider() {
     private fun shared(uri: Uri) = File(File(context!!.cacheDir, "share"), File(uri.lastPathSegment!!).name)
 
     override fun onCreate() = true
-    override fun getType(uri: Uri) = if (camera(uri)) "image/jpeg" else if (shared(uri).name.endsWith(".docx")) DOCX else "application/pdf"
+    override fun getType(uri: Uri) = if (camera(uri)) "image/jpeg" else if (shared(uri).name.endsWith(".docx")) DOCX
+        else if (shared(uri).name.lowercase().let { it.endsWith(".txt") || it.endsWith(".md") || it.endsWith(".log") }) TEXT else "application/pdf"
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor =
         if (camera(uri)) ParcelFileDescriptor.open(context!!.cameraPhoto, ParcelFileDescriptor.parseMode(mode))

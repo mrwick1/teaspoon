@@ -10,6 +10,7 @@ import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.Toast
 import dev.mrwick.files.DOCX
+import dev.mrwick.files.TEXT
 import dev.mrwick.files.Recents
 import dev.mrwick.files.delete
 import dev.mrwick.files.disk
@@ -106,8 +107,9 @@ class MainActivity : Activity() {
     }
 
     private fun askCopy() {
-        val name = open!!.name.removeSuffix(".docx") + getString(R.string.copy_name) + ".docx"
-        pick(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(DOCX).putExtra(Intent.EXTRA_TITLE, name), COPY)
+        val current = open!!
+        val (base, ending) = if (current.doc.plain) TextFile.split(current.name) else current.name.removeSuffix(".docx") to ".docx"
+        pick(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(if (current.doc.plain) TEXT else DOCX).putExtra(Intent.EXTRA_TITLE, base + getString(R.string.copy_name) + ending), COPY)
     }
 
     private fun pick(intent: Intent, request: Int) = try {
@@ -124,7 +126,7 @@ class MainActivity : Activity() {
         if (message != null) screen.showMessage(message)
         screen.button.setOnClickListener {
             // Some apps do not know the type of their Word files, so those with an unknown type are in the list too.
-            pick(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(DOCX, "application/octet-stream")), OPEN)
+            pick(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(DOCX, "application/octet-stream", "text/*")), OPEN)
         }
         screen.second.setText(R.string.my_folder)
         screen.second.visibility = View.VISIBLE

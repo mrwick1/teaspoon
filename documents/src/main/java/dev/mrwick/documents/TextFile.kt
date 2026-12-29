@@ -111,6 +111,14 @@ class TextFile(private val file: File) : Doc {
         /** In bytes. */
         const val LIMIT = 5 * 1024 * 1024
 
+        /** The endings of the names of files that we open as text. */
+        val ENDINGS = setOf("txt", "md", "log")
+
+        fun isText(name: String) = name.substringAfterLast('.', "").lowercase() in ENDINGS
+
+        /** The name without its ending, and the ending with its dot. A name without an ending gets ".txt". */
+        fun split(name: String): Pair<String, String> = Regex("(.+)(\\.[A-Za-z0-9]{1,5})").matchEntire(name)?.destructured?.let { (base, ending) -> base to ending } ?: (name to ".txt")
+
         private val NAMES = mapOf("\n" to "lf", "\r\n" to "crlf", "\r" to "cr")
         private val BOMS = mapOf(
             Charsets.UTF_8 to byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()),

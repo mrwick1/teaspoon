@@ -20,6 +20,7 @@ import dev.mrwick.files.disk
 import dev.mrwick.files.share
 import dev.mrwick.files.sharedFile
 import dev.mrwick.files.DOCX
+import dev.mrwick.files.TEXT
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import java.io.File
@@ -114,6 +115,7 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
         enable(R.id.redo, open.body.canRedo)
         val editor = doc.editor()
         for ((button, flag) in FLAGS) {
+            visible(button, !open.doc.plain)
             enable(button, editor != null)
             findViewById<View>(button).isSelected = editor?.has(flag) == true
         }
@@ -258,7 +260,7 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
         writer.execute {
             val name = try { store.share(open, pieces) } catch (e: Exception) { null }
             activity.runOnUiThread {
-                if (!activity.isDestroyed && (name == null || !activity.share(listOf(activity.sharedFile(name)), DOCX))) say(Ui.string.cannot_share)
+                if (!activity.isDestroyed && (name == null || !activity.share(listOf(activity.sharedFile(name)), if (open.doc.plain) TEXT else DOCX))) say(Ui.string.cannot_share)
             }
         }
     }

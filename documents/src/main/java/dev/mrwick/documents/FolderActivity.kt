@@ -24,7 +24,7 @@ import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.setScreen
 import java.util.ArrayDeque
 
-/** All Word files in one folder of yours, and in the folders in it. The newest one is first. */
+/** All Word and text files in one folder of yours, and in the folders in it. The newest one is first. */
 class FolderActivity : Activity() {
     private class Found(val name: String, val folder: String, val uri: Uri, val time: Long, val size: Long)
 
@@ -145,7 +145,7 @@ class FolderActivity : Activity() {
                     val type = it.getString(2)
                     if (type == Document.MIME_TYPE_DIR) { if (!name.startsWith(".")) folders.add(it.getString(0) to if (path.isEmpty()) name else "$path/$name") }
                     // Word keeps a small file with "~$" while a document is open on a computer.
-                    else if ((type == DOCX || name.endsWith(".docx", true)) && !name.startsWith("~$")) {
+                    else if ((type == DOCX || name.endsWith(".docx", true) || TextFile.isText(name)) && !name.startsWith("~$")) {
                         found.add(Found(name, path, DocumentsContract.buildDocumentUriUsingTree(tree, it.getString(0)), it.getLong(3), it.getLong(4)))
                     }
                 }

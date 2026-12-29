@@ -260,4 +260,14 @@ class TextTest {
         }
         Doc.open(file, "a.docx").use { assertEquals(listOf("One", "Two!"), lines(it.body(draft))) }
     }
+
+    @Test fun theEndingOfANameStays() {
+        assertEquals("a" to ".txt", TextFile.split("a.txt"))
+        assertEquals("my.notes" to ".MD", TextFile.split("my.notes.MD"))
+        assertEquals("table" to ".csv", TextFile.split("table.csv"))
+        assertEquals("my notes" to ".txt", TextFile.split("my notes"))
+        assertEquals("v1.2 draft" to ".txt", TextFile.split("v1.2 draft"))
+        assertTrue(TextFile.isText("Readme.MD"))
+        assertFalse(TextFile.isText("notes"))
+    }
 }
