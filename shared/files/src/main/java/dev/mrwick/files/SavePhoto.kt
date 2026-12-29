@@ -40,6 +40,14 @@ val chooseFolder: Intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).putExtra(
     DocumentsContract.buildDocumentUri(STORAGE, "primary:$DIRECTORY_PICTURES"),
 )
 
+/** Keeps the folder from the answer to [chooseFolder] for all later photos. Returns false if you chose none. */
+fun Activity.keepFolder(data: Intent?): Boolean {
+    val chosen = data?.data ?: return false
+    contentResolver.takePersistableUriPermission(chosen, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    folder = chosen
+    return true
+}
+
 /**
  * Saves a copy of [photo] as [name] where the gallery finds it. Android changes the name if it is taken.
  * Throws if it did not work, and then there is no new file. Slow.

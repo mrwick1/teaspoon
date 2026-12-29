@@ -4,10 +4,6 @@
     <string name="title">Make a passport photo</string>
     <string name="new_photo">New photo</string>
     <string name="empty">Make a passport photo in the right size. The app cuts and resizes your photo, and never changes your face. The photos you save show up here.</string>
-    <string name="saved_heading">Saved</string>
-    <string name="clear_title">Clear this list?</string>
-    <string name="clear_text">This empties the list. It does not delete the photos that you saved.</string>
-    <string name="cannot_open">No app can open this photo, or it was moved or deleted.</string>
 
     <string name="size_title">What is the photo for?</string>
     <string name="india">India passport</string>
@@ -76,12 +72,9 @@
     <string name="move_right">Move the photo right</string>
     <string name="move_up">Move the photo up</string>
     <string name="move_down">Move the photo down</string>
-    <string name="closer">Zoom in</string>
-    <string name="farther">Zoom out</string>
 
     <string name="save">Save photo</string>
     <string name="save_signature">Save signature</string>
-    <string name="saving">Saving…</string>
     <string name="sheet">Print sheet</string>
     <string name="file_name">%1$s %2$s</string>
     <string name="sheet_name">%1$s, sheet %2$s, %3$s</string>
@@ -96,9 +89,7 @@
     <string name="paper_a4">A4</string>
     <plurals name="paper_copies"><item quantity="one">%1$d photo</item><item quantity="other">%1$d photos</item></plurals>
     <string name="paper_small">This photo is too big for these papers.</string>
-    <string name="folder_title">Where do you want your photos?</string>
     <string name="folder_text">Choose a folder. The app saves all passport photos there from now on.</string>
-    <string name="folder_choose">Choose folder</string>
     <string name="too_big">Can\'t make the photo that small. Allow more KB, or choose fewer pixels.</string>
     <string name="too_big_signature">Can\'t make the signature that small. Take the photo again, closer to the signature.</string>
     <string name="cannot_save">Can\'t save the photo. The phone may be out of space.</string>

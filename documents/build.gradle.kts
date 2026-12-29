@@ -4,8 +4,8 @@ android {
     namespace = "dev.mrwick.documents"
     defaultConfig {
         applicationId = "com.teaspoonapps.documents"
-        versionCode = 5
-        versionName = "0.4.1"
+        versionCode = 6
+        versionName = "0.4.2"
     }
     splits { abi { isEnable = false } } // There is no native code, so one APK fits all phones.
 }

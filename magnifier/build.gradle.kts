@@ -4,8 +4,8 @@ android {
     namespace = "dev.mrwick.magnifier"
     defaultConfig {
         applicationId = "com.teaspoonapps.magnifier"
-        versionCode = 3
-        versionName = "0.3"
+        versionCode = 4
+        versionName = "0.3.1"
     }
     splits { abi { isEnable = false } } // There is no native code, so one APK fits all phones.
 }

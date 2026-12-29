@@ -46,15 +46,7 @@
                 android:textColor="@color/text_quiet" />
         </FrameLayout>
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/surface"
-            android:elevation="3dp"
-            android:orientation="vertical"
-            android:paddingHorizontal="12dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="12dp">
+        <LinearLayout style="@style/Panel">
 
             <TextView android:id="@+id/help" style="@style/Quiet" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="@string/scan_help" />
 

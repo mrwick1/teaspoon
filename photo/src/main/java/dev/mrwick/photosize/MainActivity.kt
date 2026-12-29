@@ -7,7 +7,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
-import android.widget.Toast
 import dev.mrwick.files.Recents
 import dev.mrwick.files.byName
 import dev.mrwick.files.chosen
@@ -18,6 +17,7 @@ import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.Row
 import dev.mrwick.ui.StartScreen
 import dev.mrwick.ui.setScreen
+import dev.mrwick.ui.tell
 import java.text.DecimalFormat
 
 /** More photos at a time would be too much for one intent. */
@@ -30,10 +30,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        start = StartScreen(this, title = R.string.title, heading = R.string.saved_heading, empty = R.string.empty, button = R.string.choose)
+        start = StartScreen(this, title = R.string.title, heading = Ui.string.saved, empty = R.string.empty, button = R.string.choose)
         start.button.setOnClickListener { startActivityForResult(choosePhotos(), 0) }
         start.clear.setOnClickListener {
-            Ask(this, R.string.clear_title, getString(R.string.clear_text), Ui.string.clear) { saved.clear(); showSaved() }.show()
+            Ask(this, Ui.string.clear_title, getString(Ui.string.clear_photos), Ui.string.clear) { saved.clear(); showSaved() }.show()
         }
         setScreen(start)
     }
@@ -48,7 +48,7 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         val uris = data?.chosen().orEmpty()
-        if (uris.size > MOST_PHOTOS) Toast.makeText(applicationContext, getString(R.string.too_many, MOST_PHOTOS), Toast.LENGTH_LONG).show()
+        if (uris.size > MOST_PHOTOS) tell(getString(R.string.too_many, MOST_PHOTOS))
         if (uris.isNotEmpty()) byName(uris) {
             val photos = Intent(this, PhotosActivity::class.java).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             photos.clipData = clipOf(it.take(MOST_PHOTOS))
@@ -65,7 +65,7 @@ class MainActivity : Activity() {
 
 /** Shows [photo] in the photo app of the phone. */
 fun Activity.openPhoto(photo: Uri) {
-    if (!viewPhoto(photo)) Toast.makeText(applicationContext, R.string.cannot_open, Toast.LENGTH_LONG).show()
+    if (!viewPhoto(photo)) tell(Ui.string.cannot_open_photo)
 }
 
 /** Android's photo picker, or the file picker on phones that do not have it. Both give us only the photos that you choose. */

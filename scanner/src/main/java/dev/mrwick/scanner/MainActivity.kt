@@ -21,10 +21,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        start = StartScreen(this, title = R.string.title, heading = R.string.saved_heading, empty = R.string.empty, button = R.string.scan)
+        start = StartScreen(this, title = R.string.title, heading = Ui.string.saved, empty = R.string.empty, button = R.string.scan)
         start.button.setOnClickListener { startActivity(Intent(this, ScanActivity::class.java)) }
         start.clear.setOnClickListener {
-            Ask(this, R.string.clear_title, getString(R.string.clear_text), Ui.string.clear) { saved.clear(); showSaved() }.show()
+            Ask(this, Ui.string.clear_title, getString(R.string.clear_text), Ui.string.clear) { saved.clear(); showSaved() }.show()
         }
         setScreen(start)
     }

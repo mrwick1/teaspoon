@@ -11,11 +11,11 @@ import android.text.format.Formatter
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
-import android.widget.Toast
 import dev.mrwick.files.Recents
 import dev.mrwick.files.chooseFolder
 import dev.mrwick.files.fingerprint
 import dev.mrwick.files.folder
+import dev.mrwick.files.keepFolder
 import dev.mrwick.files.nameOf
 import dev.mrwick.files.needsFolder
 import dev.mrwick.files.savePhoto
@@ -27,8 +27,10 @@ import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.addChoice
 import dev.mrwick.ui.choiceList
+import dev.mrwick.ui.enable
 import dev.mrwick.ui.placeParts
 import dev.mrwick.ui.setScreen
+import dev.mrwick.ui.tell
 import java.io.File
 import java.time.LocalDate
 
@@ -91,16 +93,15 @@ class FrameActivity : Activity() {
         placeParts(config)
     }
 
-    private fun tell(text: String) = Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
 
     /** Shows the photo, and finds the head. [old] is where you left the photo before Android ended the app. */
     private fun load(old: FloatArray?) = worker.execute {
         val (whole, small) = try {
             Photo(photoFile).let { it to it.flat(WHOLE, 0, 1_500_000) }
         } catch (e: Exception) {
-            return@execute runOnUiThread { tell(getString(R.string.no_photo)); finish() }
+            return@execute runOnUiThread { tell(R.string.no_photo); finish() }
         } catch (e: OutOfMemoryError) {
-            return@execute runOnUiThread { tell(getString(R.string.no_photo)); finish() }
+            return@execute runOnUiThread { tell(R.string.no_photo); finish() }
         }
         val found = if (signature) null else findFace(small) // A signature has no head and no wall.
         runOnUiThread {
@@ -151,13 +152,11 @@ class FrameActivity : Activity() {
         frame.isEnabled = !saving
         findViewById<Button>(R.id.sheet).run {
             visibility = if (size.wide > 0) View.VISIBLE else View.GONE
-            isEnabled = ready
-            alpha = if (ready) 1f else 0.4f
+            enable(ready)
         }
         findViewById<Button>(R.id.save).run {
-            setText(if (saving) R.string.saving else if (photoSaved) Ui.string.done else if (signature) R.string.save_signature else R.string.save)
-            isEnabled = ready
-            alpha = if (ready) 1f else 0.4f
+            setText(if (saving) Ui.string.saving else if (photoSaved) Ui.string.done else if (signature) R.string.save_signature else R.string.save)
+            enable(ready)
         }
     }
 
@@ -203,16 +202,14 @@ class FrameActivity : Activity() {
     /** On a phone before Android 10, you choose a folder first. */
     private fun withFolder(action: () -> Unit) {
         if (!needsFolder || folder != null) return action()
-        Ask(this, R.string.folder_title, getString(R.string.folder_text), R.string.folder_choose) {
+        Ask(this, Ui.string.folder_title, getString(R.string.folder_text), Ui.string.folder_choose) {
             afterFolder = action
             startActivityForResult(chooseFolder, 0)
         }.show()
     }
 
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
-        val chosen = data?.data ?: return
-        contentResolver.takePersistableUriPermission(chosen, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        folder = chosen
+        if (!keepFolder(data)) return
         if (photo != null) afterFolder?.invoke()
     }
 
@@ -233,7 +230,7 @@ class FrameActivity : Activity() {
                 withFolder { saveSheet(sheet, getString(name)) }
             }
         }
-        if (list.childCount == 0) return tell(getString(R.string.paper_small))
+        if (list.childCount == 0) return tell(R.string.paper_small)
         ask.add(list)
         ask.show()
     }
@@ -277,7 +274,7 @@ class FrameActivity : Activity() {
                     savedText = getString(if (!isPhoto) R.string.saved_sheet else if (signature) R.string.saved_signature else R.string.saved_photo, Formatter.formatShortFileSize(this, bytes), place)
                 } else if (tooBig) tell(getString(if (signature) R.string.too_big_signature else R.string.too_big))
                 else {
-                    tell(getString(R.string.cannot_save))
+                    tell(R.string.cannot_save)
                     folder = null // It may be gone, so ask again.
                 }
                 if (!isDestroyed) refresh()
@@ -295,6 +292,6 @@ class FrameActivity : Activity() {
     }
 
     private fun share() {
-        if (!share(listOfNotNull(saved), "image/jpeg")) tell(getString(Ui.string.cannot_share))
+        if (!share(listOfNotNull(saved), "image/jpeg")) tell(Ui.string.cannot_share)
     }
 }

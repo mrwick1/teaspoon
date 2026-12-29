@@ -4,10 +4,6 @@
     <string name="title">Make photos smaller</string>
     <string name="choose">Choose photos</string>
     <string name="empty">Make photos smaller than a size you choose. The photos you save show up here.</string>
-    <string name="saved_heading">Saved</string>
-    <string name="clear_title">Clear this list?</string>
-    <string name="clear_text">This empties the list. It does not delete the photos that you saved.</string>
-    <string name="cannot_open">No app can open this photo, or it was moved or deleted.</string>
     <string name="too_many">You can choose %1$d photos at a time. These are the first %1$d.</string>
 
     <plurals name="photos"><item quantity="one">%d photo</item><item quantity="other">%d photos</item></plurals>
@@ -32,14 +28,11 @@
     <string name="not_opened">Can\'t open</string>
     <string name="not_smaller">Can\'t shrink</string>
     <string name="save">Save</string>
-    <string name="saving">Saving…</string>
     <plurals name="saved_title"><item quantity="one">Saved %1$d photo</item><item quantity="other">Saved %1$d photos</item></plurals>
     <string name="saved_in">Look in %1$s. Your own photos did not change.</string>
     <string name="saved_in_folder">Look in the folder that you chose. Your own photos did not change.</string>
     <plurals name="tap_to_open"><item quantity="one">Tap the photo to open it.</item><item quantity="other">Tap a photo to open it.</item></plurals>
-    <string name="folder_title">Where do you want your photos?</string>
     <string name="folder_text">Choose a folder. The app saves all smaller photos there from now on.</string>
-    <string name="folder_choose">Choose folder</string>
     <string name="cannot_save">Can\'t save all photos. The phone may be out of space.</string>
     <string name="cannot_share">No app can share these photos.</string>
 </resources>

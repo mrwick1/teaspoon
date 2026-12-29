@@ -745,7 +745,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
     }
 
     private companion object {
-        val names = listOf(R.string.highlight, R.string.underline, R.string.strike)
+        val names = listOf(R.string.highlight, Ui.string.underline, R.string.strike)
         val done = listOf(R.string.highlighted, R.string.underlined, R.string.struck)
         const val SHARP = 1.05f // From this zoom, a sharp part is worth it.
         val actions = listOf(

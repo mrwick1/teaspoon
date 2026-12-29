@@ -18,10 +18,8 @@ import android.os.ParcelFileDescriptor.MODE_READ_ONLY
 import android.os.ParcelFileDescriptor.MODE_READ_WRITE
 import android.os.ParcelFileDescriptor.MODE_TRUNCATE
 import android.provider.DocumentsContract
-import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
-import android.text.TextWatcher
 import android.text.format.Formatter
 import android.util.LruCache
 import android.util.SizeF
@@ -37,7 +35,6 @@ import android.widget.ImageButton
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.TextView
-import android.widget.Toast
 import dev.mrwick.files.Recents
 import dev.mrwick.files.byName
 import dev.mrwick.files.chooseFolder
@@ -76,7 +73,10 @@ import dev.mrwick.ui.GridDrag
 import dev.mrwick.ui.R as Ui
 import dev.mrwick.ui.addChoice
 import dev.mrwick.ui.choiceList
+import dev.mrwick.ui.enable
+import dev.mrwick.ui.onChange
 import dev.mrwick.ui.setScreen
+import dev.mrwick.ui.tell
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.FutureTask
@@ -296,7 +296,7 @@ class PagesActivity : Activity() {
                     if (restoring == null) pages.add(sources.size - 1, it.sizes.size / 2)
                     spinner.visibility = View.GONE
                 }
-                Opened.Missing -> tell(getString(R.string.cannot_find))
+                Opened.Missing -> tell(Ui.string.cannot_find)
                 Opened.Broken -> tell(getString(R.string.cannot_open_named, nameOf(uri)))
                 Opened.Cancelled -> Unit
             }
@@ -306,7 +306,6 @@ class PagesActivity : Activity() {
         if (image) openImage(uri, done) else openPdf(uri, saved, if (sources.isEmpty()) intent.getStringExtra(PASSWORD) else null, done)
     }
 
-    private fun tell(text: String) = Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
 
     private fun askAdd() {
         val ask = Ask(this, R.string.add, "", yes = Ui.string.done) {}
@@ -329,7 +328,7 @@ class PagesActivity : Activity() {
         val size = last?.let(::size)?.let { if (last.turns % 2 == 0) it else SizeF(it.height, it.width) } ?: paper()
         disk.execute {
             val page = try { blanks.make(size) } catch (e: IOException) { null }
-            runOnUiThread { if (page == null) tell(getString(R.string.cannot_save)) else add(listOf(page)) }
+            runOnUiThread { if (page == null) tell(R.string.cannot_save) else add(listOf(page)) }
         }
     }
 
@@ -365,16 +364,14 @@ class PagesActivity : Activity() {
         findViewById<View>(R.id.no_pages).visibility = if (pages.all.isEmpty() && sources.isNotEmpty()) View.VISIBLE else View.GONE
         findViewById<TextView>(R.id.save).run {
             text = when {
-                saving -> progress ?: getString(R.string.saving)
+                saving -> progress ?: getString(Ui.string.saving)
                 chosen in 1 until pages.all.size -> resources.getQuantityString(R.plurals.save_selected, chosen, chosen)
                 else -> getString(R.string.save)
             }
-            isEnabled = !saving && opening == null && pages.all.isNotEmpty()
-            alpha = if (isEnabled) 1f else 0.4f
+            enable(!saving && opening == null && pages.all.isNotEmpty())
         }
         for (button in listOf(R.id.edit_first, R.id.edit_selected, R.id.more_all, R.id.more_selected)) findViewById<View>(button).run {
-            isEnabled = pages.all.isNotEmpty() && (!saving || id == R.id.edit_first || id == R.id.edit_selected)
-            alpha = if (isEnabled) 1f else 0.4f
+            enable(pages.all.isNotEmpty() && (!saving || id == R.id.edit_first || id == R.id.edit_selected))
         }
         adapter.show(pages.all)
     }
@@ -538,7 +535,7 @@ class PagesActivity : Activity() {
 
     private fun edit(page: Page?) {
         if (page == null) return
-        if (!editor.open(page)) return tell(getString(R.string.cannot_edit))
+        if (!editor.open(page)) return tell(R.string.cannot_edit)
         lastEdited = page.id
         gridScreen.visibility = View.GONE
     }
@@ -604,16 +601,9 @@ class PagesActivity : Activity() {
             password = field.text.toString()
             chooseName()
         }
-        fun update() {
-            ask.yes.isEnabled = field.length() > 0
-            ask.yes.alpha = if (ask.yes.isEnabled) 1f else 0.4f
-        }
+        fun update() = ask.yes.enable(field.length() > 0)
         update()
-        field.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(text: CharSequence, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(text: CharSequence, start: Int, before: Int, count: Int) = update()
-            override fun afterTextChanged(text: Editable) = Unit
-        })
+        field.onChange { update() }
         ask.show()
     }
 
@@ -667,7 +657,7 @@ class PagesActivity : Activity() {
     /** The file picker made an empty file, so do not leave it there. */
     private fun giveUp(to: Uri, why: Int = R.string.cannot_save) {
         disk.execute { delete(to) }
-        tell(getString(why))
+        tell(why)
     }
 
     /** A source that keeps all of its pages can keep its bookmarks and its form too. Takes the biggest, which saves the most memory, but an image has nothing to keep. */
@@ -887,8 +877,8 @@ class PagesActivity : Activity() {
                 setResult(RESULT_OK, newest)
             }
             when {
-                !done -> tell(getString(R.string.cannot_save))
-                isFinishing || isDestroyed -> tell(getString(Ui.string.saved))
+                !done -> tell(R.string.cannot_save)
+                isFinishing || isDestroyed -> tell(Ui.string.saved)
                 else -> Ask(
                     this, Ui.string.saved, listOfNotNull(name, note, if (locked) getString(R.string.saved_locked) else if (unlocked) getString(R.string.saved_unlocked) else null).joinToString("\n\n"),
                     yes = Ui.string.share, no = Ui.string.done,
@@ -910,7 +900,7 @@ class PagesActivity : Activity() {
     }
 
     private fun share(uri: Uri) {
-        if (!sharePdf(uri)) tell(getString(Ui.string.cannot_share))
+        if (!sharePdf(uri)) tell(Ui.string.cannot_share)
     }
 
     // More
@@ -935,28 +925,19 @@ class PagesActivity : Activity() {
     private fun Ask.number(hint: Int, digits: Int, first: Int, changed: (Int?) -> Unit) {
         val field = input(hint, InputType.TYPE_CLASS_NUMBER)
         field.filters = arrayOf(InputFilter.LengthFilter(digits))
-        field.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(text: CharSequence, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(text: CharSequence, start: Int, before: Int, count: Int) = changed(text.toString().toIntOrNull())
-            override fun afterTextChanged(text: Editable) = Unit
-        })
+        field.onChange { changed(field.text.toString().toIntOrNull()) }
         field.setText(first.toString())
         field.selectAll()
-    }
-
-    private fun Ask.allow(on: Boolean) {
-        yes.isEnabled = on
-        yes.alpha = if (on) 1f else 0.4f
     }
 
     private fun askSplit() {
         val all = pages.toSave.size
         val note = if (unlocked(pages.toSave)) getString(R.string.split_unlocked) else null
-        val ask = Ask(this, R.string.split_title, " ", yes = R.string.choose_folder) { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), SPLIT) }
+        val ask = Ask(this, R.string.split_title, " ", yes = Ui.string.folder_choose) { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), SPLIT) }
         ask.number(R.string.split_hint, 4, 1) {
             each = it ?: 0
             val parts = if (each == 0) 0 else (all + each - 1) / each
-            ask.allow(parts > 1)
+            ask.yes.enable(parts > 1)
             ask.text.text = listOfNotNull(getString(R.string.split_ask), if (parts > 0) resources.getQuantityString(R.plurals.split_makes, parts, parts) else null, note).joinToString(" ")
         }
         ask.show()
@@ -1008,7 +989,7 @@ class PagesActivity : Activity() {
 
     private fun split(list: List<Page>, to: Uri) {
         val parts = list.chunked(each.coerceAtLeast(1))
-        if (parts.any { !fits(it, base(it)) }) return tell(getString(R.string.too_big))
+        if (parts.any { !fits(it, base(it)) }) return tell(R.string.too_big)
         val names = parts.indices.map { partName(list, R.string.name_part, it, parts.size) + ".pdf" }
         val unlocked = parts.map(::unlocked)
         saveEach(parts, { i, part ->
@@ -1090,7 +1071,7 @@ class PagesActivity : Activity() {
         }
         ask.number(R.string.numbers_hint, 5, 1) {
             first = it ?: 0
-            ask.allow(it != null)
+            ask.yes.enable(it != null)
         }
         ask.add(corners)
         ask.show()

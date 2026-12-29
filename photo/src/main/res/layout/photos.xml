@@ -29,15 +29,7 @@
             android:stretchMode="columnWidth"
             android:verticalSpacing="4dp" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/surface"
-            android:elevation="3dp"
-            android:orientation="vertical"
-            android:paddingHorizontal="12dp"
-            android:paddingTop="12dp"
-            android:paddingBottom="12dp">
+        <LinearLayout style="@style/Panel" android:paddingTop="12dp">
 
             <!-- The question, then what happened. -->
             <TextView android:id="@+id/message" style="@style/Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" android:gravity="center" android:paddingHorizontal="12dp" android:paddingBottom="8dp" />

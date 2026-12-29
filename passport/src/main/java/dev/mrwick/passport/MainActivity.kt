@@ -6,8 +6,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
-import android.text.Editable
-import android.text.TextWatcher
 import android.text.format.Formatter
 import android.view.View
 import android.view.ViewGroup
@@ -15,7 +13,6 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import dev.mrwick.files.Recents
 import dev.mrwick.files.cameraPhoto
 import dev.mrwick.files.chosen
@@ -28,7 +25,10 @@ import dev.mrwick.ui.Row
 import dev.mrwick.ui.StartScreen
 import dev.mrwick.ui.addChoice
 import dev.mrwick.ui.choiceList
+import dev.mrwick.ui.enable
+import dev.mrwick.ui.onChange
 import dev.mrwick.ui.setScreen
+import dev.mrwick.ui.tell
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -53,10 +53,10 @@ class MainActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         place = state?.getInt("place") ?: 0
-        start = StartScreen(this, title = R.string.title, heading = R.string.saved_heading, empty = R.string.empty, button = R.string.new_photo)
+        start = StartScreen(this, title = R.string.title, heading = Ui.string.saved, empty = R.string.empty, button = R.string.new_photo)
         start.button.setOnClickListener { askSize() }
         start.clear.setOnClickListener {
-            Ask(this, R.string.clear_title, getString(R.string.clear_text), Ui.string.clear) { saved.clear(); showSaved() }.show()
+            Ask(this, Ui.string.clear_title, getString(Ui.string.clear_photos), Ui.string.clear) { saved.clear(); showSaved() }.show()
         }
         setScreen(start)
     }
@@ -66,12 +66,11 @@ class MainActivity : Activity() {
         out.putInt("place", place)
     }
 
-    private fun tell(text: Int) = Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
 
     private fun showSaved(): Unit = start.show(saved.all().map { item ->
         Row(
             item.name, Formatter.formatShortFileSize(this, item.size), saved.preview(item.key), locked = false, progress = null,
-            open = { if (!viewPhoto(item.uri)) tell(R.string.cannot_open) },
+            open = { if (!viewPhoto(item.uri)) tell(Ui.string.cannot_open_photo) },
             remove = { saved.remove(item.uri); showSaved() },
         )
     })
@@ -118,10 +117,7 @@ class MainActivity : Activity() {
         val fields = listOf(R.id.width, R.id.height, R.id.kb).map { view.findViewById<EditText>(it) }
         val units = listOf(R.id.unit_mm, R.id.unit_pixels).map { view.findViewById<Button>(it) }
         fun typed() = OwnSize(number(fields[0]), number(fields[1]), units[0].isSelected, if (fields[2].text.isEmpty()) 0 else number(fields[2])).takeIf { it.valid }
-        fun check() = ask.yes.run {
-            isEnabled = typed() != null
-            alpha = if (isEnabled) 1f else 0.4f
-        }
+        fun check() = ask.yes.enable(typed() != null)
         fun unit(chosen: Int) {
             units.forEachIndexed { i, it -> it.isSelected = i == chosen }
             check()
@@ -130,12 +126,7 @@ class MainActivity : Activity() {
         if (last != null) listOf(last.width, last.height, last.kb).forEachIndexed { i, it -> if (it > 0) fields[i].setText("$it") }
         units.forEachIndexed { i, it -> it.setOnClickListener { unit(i) } }
         unit(if (last?.mm == false) 1 else 0)
-        val watcher = object : TextWatcher {
-            override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = check()
-            override fun afterTextChanged(text: Editable?) = Unit
-        }
-        fields.forEach { it.addTextChangedListener(watcher) }
+        fields.forEach { it.onChange { check() } }
         ask.yes.setOnClickListener {
             val size = typed() ?: return@setOnClickListener
             ask.dismiss()

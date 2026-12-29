@@ -19,8 +19,6 @@
 
     <string name="zoom">Zoom</string>
     <string name="zoom_times">%s times</string>
-    <string name="closer">Zoom in</string>
-    <string name="farther">Zoom out</string>
 
     <string name="sample">Aa</string>
     <string name="color_normal">Normal colors</string>

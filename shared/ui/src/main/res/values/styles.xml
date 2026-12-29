@@ -64,6 +64,18 @@
         <item name="android:textColor">@color/brand_text</item>
         <item name="android:textSize">14sp</item>
     </style>
+    <!-- The white part at the bottom of a screen, with the main button. -->
+    <style name="Panel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@color/surface</item>
+        <item name="android:elevation">3dp</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">12dp</item>
+    </style>
     <!-- A button in a ToolRow. Give it an android:drawableTop of 24 dp. -->
     <style name="ToolButton" parent="TextButton">
         <item name="android:layout_width">wrap_content</item>
