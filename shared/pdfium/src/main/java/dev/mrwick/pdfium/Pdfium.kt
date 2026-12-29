@@ -7,7 +7,11 @@ import java.util.concurrent.Executors
 /** The PDF engine. PDFium is not thread safe, so make every call on [thread]. */
 object Pdfium {
     /** One thread for the whole app. Two open documents must not enter PDFium together. */
-    val thread: Executor = Executors.newSingleThreadExecutor()
+    val thread: Executor = Executors.newSingleThreadExecutor { Thread(it).also { new -> own = new } }
+    @Volatile private var own: Thread? = null
+
+    /** True on [thread]. Do not wait there for other work on it. */
+    val onThread get() = Thread.currentThread() === own
 
     init {
         System.loadLibrary("teaspoon")
@@ -93,7 +97,8 @@ object Pdfium {
      * [marks] is a document with things to draw on top, or 0. Its page [marked]\[i] goes on page number i before
      * the turn, with the same top left corner. -1 means nothing.
      *
-     * [lights] are highlights, as other PDF apps make them. Each one is the page number i, red, green and blue from 0 to
+     * [lights] are highlights, as other PDF apps make them. Each one is the page number i, 0 for a highlight, 1 for a line
+     * under the text or 2 for a line through it, red, green and blue from 0 to
      * 255, the count of its boxes, and then left, top, right and bottom of each box from 0 to 1 across the page before the turn.
      *
      * The answers from [fill] are in the new PDF. Without a [base] they are only a picture.

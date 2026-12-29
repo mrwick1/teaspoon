@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.SweepGradient
+import android.graphics.Typeface
 import android.net.Uri
 import android.text.InputFilter
 import android.text.InputType
@@ -38,6 +39,8 @@ import dev.mrwick.pdfium.tick
 import dev.mrwick.pdfium.write
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
+import dev.mrwick.ui.addChoice
+import dev.mrwick.ui.choiceList
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -63,7 +66,7 @@ private val palette = listOf(
 /** How wide the line of a pen is on A4, in points. */
 private val pens = listOf(R.string.pen_thin to 1.2f, R.string.pen_medium to 2.5f, R.string.pen_thick to 6f)
 
-/** Shows one page over the page grid. You write, sign, draw and highlight on it, and fill in its form. Each step goes to [pages], so Undo works as in the grid. */
+/** Shows one page over the page grid. You write, sign, draw, highlight and put photos on it, and fill in its form. Each step goes to [pages], so Undo works as in the grid. */
 class EditScreen(
     private val activity: Activity,
     private val pages: Pages,
@@ -75,6 +78,7 @@ class EditScreen(
     private val changeLine: (Page, Int, String, (Changed) -> Unit) -> Unit,
     private val fill: () -> Unit,
     private val choosePhoto: (Intent) -> Unit,
+    private val choosePicture: (Intent) -> Unit,
     private val chooseFolder: (Intent) -> Unit,
     private val closed: () -> Unit,
 ) : EditView.Listener {
@@ -85,6 +89,7 @@ class EditScreen(
         private set
     private val sheet: EditView = view.findViewById(R.id.edit_page)
     private val signatures = Signatures(activity)
+    private val pictures = Pictures(activity)
     private var selected = -1
     private var stepsBefore = 0
     private val settings = activity.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -96,10 +101,11 @@ class EditScreen(
     private var pen = settings.getInt("pen", 1).coerceIn(pens.indices)
     private var marker = lights[0].second
     private var lighting = false // You highlight now.
+    private var style = Highlight.OVER // What the marker does.
     private var drawing = false // You draw now.
     private var textSize = 0f // The size of your last text, so that all answers on a form look the same.
     private var signBox: Field? = null // The box that you sign in, if you tapped one.
-    private var waiting: Signature? = null // From a photo. The page may not be open again yet.
+    private var waiting: Thing? = null // From a photo. The page may not be open again yet.
 
     init {
         sheet.listener = this
@@ -111,7 +117,11 @@ class EditScreen(
         click(R.id.page_after) { step(1) }
         click(R.id.add_text) { askText(null) }
         click(R.id.sign) { sign(null) }
-        click(R.id.highlight) { light(true) }
+        click(R.id.photo) {
+            signBox = null
+            choosePicture(photos())
+        }
+        click(R.id.mark_text) { askStyle() }
         click(R.id.draw) { draw(true) }
         click(R.id.stop) { if (drawing) draw(false) else light(false) }
         click(R.id.pen) {
@@ -134,7 +144,7 @@ class EditScreen(
 
     private fun click(button: Int, action: () -> Unit) = view.findViewById<View>(button).setOnClickListener { action() }
 
-    private fun colors(mark: Mark?) = if (if (mark == null) lighting else mark.thing is Highlight) lights else inks
+    private fun colors(mark: Mark?) = if (if (mark == null) lighting && style == Highlight.OVER else (mark.thing as? Highlight)?.style == Highlight.OVER) lights else inks
 
     /** Gives the selected mark this color, and also the next ones. */
     private fun use(new: Int) {
@@ -168,6 +178,21 @@ class EditScreen(
             rows.addView(row)
         }
         ask.add(rows)
+        ask.show()
+    }
+
+    private fun askStyle() {
+        val ask = Ask(activity, R.string.mark_title, "", Ui.string.done) {}
+        ask.yes.visibility = View.GONE // A tap on a row is the answer.
+        val list = activity.choiceList()
+        listOf(R.string.highlight to R.string.highlight_about, R.string.underline to R.string.underline_about, R.string.strike to R.string.strike_about).forEachIndexed { i, (name, about) ->
+            activity.addChoice(list, activity.getString(name), activity.getString(about)) {
+                ask.dismiss()
+                style = i
+                light(true)
+            }
+        }
+        ask.add(list)
         ask.show()
     }
 
@@ -214,7 +239,8 @@ class EditScreen(
         val page = page ?: return close()
         fill()
         sheet.show(page, size(page)!!, selected)
-        sheet.marker = if (lighting) marker else 0
+        sheet.style = style
+        sheet.marker = if (!lighting) 0 else if (style == Highlight.OVER) marker else color
         sheet.pen = if (drawing) pen(penWidth(page)).also { it.color = color } else null
         val place = pages.all.indexOf(page)
         val mark = page.marks.getOrNull(selected)
@@ -238,7 +264,8 @@ class EditScreen(
         show(R.id.delete_mark, mark != null)
         show(R.id.stop, mark == null)
         show(R.id.pen, mark == null && drawing)
-        show(R.id.any_color, colors(mark) == inks)
+        for ((dot) in inks) show(dot, mark?.thing !is Picture)
+        show(R.id.any_color, colors(mark) == inks && mark?.thing !is Picture)
         show(R.id.change_mark, mark?.thing is Words)
         view.findViewById<TextView>(R.id.edit_help).setText(
             when {
@@ -251,7 +278,7 @@ class EditScreen(
                 else -> R.string.lines_help
             }
         )
-        val now = mark?.color ?: if (lighting) marker else color
+        val now = mark?.color ?: if (colors(null) == lights) marker else color
         val names = if (colors(mark) == lights) lightNames else inkNames
         for ((i, dot) in colors(mark).withIndex()) view.findViewById<ColorDot>(dot.first).run {
             color = dot.second
@@ -321,7 +348,7 @@ class EditScreen(
 
     override fun light(boxes: List<RectF>) {
         val page = page ?: return
-        change(page.marks + Highlight.on(boxes, marker))
+        change(page.marks + Highlight.on(boxes, sheet.marker, style))
     }
 
     override fun draw(points: FloatArray) {
@@ -520,12 +547,13 @@ class EditScreen(
     // Text
 
     /** Asks for a new text. Without a place it goes to the middle of what you see. */
-    private fun askText(at: Pair<Float, Float>?) = askText(R.string.text_title, R.string.put, "") { text ->
+    private fun askText(at: Pair<Float, Float>?) = askText(R.string.text_title, R.string.put, "", settings.getBoolean("bold", false)) { text, bold ->
+        settings.edit().putBoolean("bold", bold).apply()
         val page = page ?: return@askText
         val size = size(page)!!
         val seen = if (page.turns % 2 == 0) size.width else size.height
         val scale = if (textSize > 0) textSize else 12 / Words.SIZE * min(size.width, size.height) / 595 // As 12 points on A4.
-        val words = Words(text, seen * 0.9f / scale)
+        val words = Words(text, seen * 0.9f / scale, if (bold) Words.BOLD else 0)
         val (x, y) = at ?: sheet.middle()
         // The text starts where you tapped.
         val (stepX, stepY) = if (at == null) 0f to 0f else turnStep(words.width * scale / 2, (words.height - words.line) * scale / 2, -page.turns)
@@ -536,8 +564,8 @@ class EditScreen(
         val place = selected
         val mark = page?.marks?.getOrNull(place) ?: return
         val old = mark.thing as? Words ?: return
-        askText(R.string.text_title, R.string.change, old.text) { text ->
-            val new = Words(text, old.wrap, old.font)
+        askText(R.string.text_title, R.string.change, old.text, old.font and Words.BOLD != 0) { text, bold ->
+            val new = Words(text, old.wrap, if (bold) old.font or Words.BOLD else old.font and Words.BOLD.inv())
             // The start of the text stays where it is.
             val (x, y) = turnStep((new.width - old.width) * mark.scale / 2, (new.height - old.height) * mark.scale / 2, mark.turns)
             if (page?.marks?.getOrNull(place) == mark) change(place, mark.copy(thing = new, x = mark.x + x, y = mark.y + y).inside(size(page!!)!!))
@@ -592,17 +620,29 @@ class EditScreen(
         }
     } * 0.97f
 
-    private fun askText(title: Int, yes: Int, text: String, done: (String) -> Unit) {
+    private fun askText(title: Int, yes: Int, text: String, bold: Boolean, done: (String, Boolean) -> Unit) {
         lateinit var ask: Ask
+        val thick = CheckBox(activity)
         ask = Ask(activity, title, "", yes) {
-            ask.findViewById<TextView>(Ui.id.ask_field).text.toString().trim().takeIf { it.isNotEmpty() }?.let(done)
+            ask.findViewById<TextView>(Ui.id.ask_field).text.toString().trim().takeIf { it.isNotEmpty() }?.let { done(it, thick.isChecked) }
         }
-        ask.input(R.string.text_hint, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES).run {
+        val input = ask.input(R.string.text_hint, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        input.run {
             maxLines = 5
             filters = arrayOf(InputFilter.LengthFilter(2000))
             setText(text)
             setSelection(length())
         }
+        val plain = input.typeface
+        thick.run {
+            setText(R.string.bold)
+            setTextAppearance(Ui.style.Body)
+            minHeight = (48 * resources.displayMetrics.density).toInt()
+            setOnCheckedChangeListener { _, on -> input.setTypeface(plain, if (on) Typeface.BOLD else Typeface.NORMAL) }
+            isChecked = bold
+            layoutParams = ViewGroup.MarginLayoutParams(-1, -2).apply { topMargin = (8 * resources.displayMetrics.density).toInt() }
+        }
+        ask.add(thick)
         ask.setCanceledOnTouchOutside(false) // One wrong tap would lose what you wrote.
         ask.show()
     }
@@ -620,18 +660,19 @@ class EditScreen(
 
     // Signatures
 
-    private fun put(signature: Signature) {
+    private fun put(thing: Thing) {
         val page = page ?: return
         val size = size(page)!!
-        signBox?.let {
+        if (thing is Signature) signBox?.let {
             signBox = null
             val box = it.box
-            val scale = min(box.width() * size.width / signature.width, box.height() * size.height / signature.height)
-            return answer(it.clear(page.index), Mark(signature, box.centerX() * size.width, box.centerY() * size.height, scale, 0, color))
+            val scale = min(box.width() * size.width / thing.width, box.height() * size.height / thing.height)
+            return answer(it.clear(page.index), Mark(thing, box.centerX() * size.width, box.centerY() * size.height, scale, 0, color))
         }
         val seen = if (page.turns % 2 == 0) size.width else size.height
         val (x, y) = sheet.middle()
-        put(Mark(signature, x, y, min(seen * 0.35f / signature.width, seen * 0.2f / signature.height), (-page.turns).mod(4), color))
+        val (wide, high) = if (thing is Picture) 0.5f to 0.5f else 0.35f to 0.2f
+        put(Mark(thing, x, y, min(seen * wide / thing.width, seen * high / thing.height), (-page.turns).mod(4), color))
     }
 
     private fun sign(box: Field?) = disk.execute {
@@ -664,7 +705,7 @@ class EditScreen(
             ask.add(list)
             ask.add(textButton(R.string.from_photo) {
                 ask.dismiss()
-                choosePhoto(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"))
+                choosePhoto(photos())
             })
             if (all.isNotEmpty()) ask.add(textButton(R.string.export) {
                 ask.dismiss()
@@ -702,17 +743,25 @@ class EditScreen(
         ask.show()
     }
 
+    private fun photos() = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+
     fun usePhoto(uri: Uri) = keep { signatures.fromPhoto(uri) }
 
-    /** Makes a signature, and then puts it on the page. */
-    private fun keep(make: () -> Signature?) = disk.execute {
+    fun usePicture(uri: Uri) = keep(R.string.cannot_use_photo) { pictures.add(uri) }
+
+    /** When the screen closes. Nobody can come back to it. */
+    fun deletePictures() = pictures.delete(pages.all)
+
+    /** Makes a signature or a picture, and then puts it on the page. If it cannot, it says [failed]. */
+    private fun keep(failed: Int = R.string.cannot_keep, make: () -> Thing?) = disk.execute {
         var why = R.string.no_signature
         val new = try {
             make()
         } catch (e: Exception) { // Not a photo, or no space.
-            why = R.string.cannot_keep
+            why = failed
             null
         } catch (e: OutOfMemoryError) {
+            why = failed
             null
         }
         activity.runOnUiThread {

@@ -20,6 +20,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.File
 import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.max
@@ -151,22 +152,43 @@ class Signature(val bytes: ByteArray) : Thing() {
     }
 }
 
-/** Marker over some text. The [boxes] start at 0, 0, and one unit is a point. */
-class Highlight(val boxes: List<RectF>) : Thing() {
-    private val paint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY) } // The text stays black.
+/** A photo or a stamp, from a [file] of [Pictures]. */
+class Picture(val file: File) : Thing() {
+    private val bitmap = BitmapFactory.decodeFile(file.path)!!.apply { setHasMipMap(true) } // It is often much smaller on the screen.
+    override val width = bitmap.width.toFloat()
+    override val height = bitmap.height.toFloat()
+
+    override fun onDraw(canvas: Canvas, color: Int) = canvas.drawBitmap(bitmap, null, RectF(0f, 0f, width, height), Paint(Paint.FILTER_BITMAP_FLAG))
+}
+
+/** Marker over some text, or a line [UNDER] or [THROUGH] it, as [style] says. The [boxes] start at 0, 0, and one unit is a point. */
+class Highlight(val boxes: List<RectF>, val style: Int = OVER) : Thing() {
+    private val paint = Paint().apply { if (this@Highlight.style == OVER) xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY) } // The text stays black.
     override val width = boxes.maxOf { it.right }
     override val height = boxes.maxOf { it.bottom }
 
     override fun onDraw(canvas: Canvas, color: Int) {
         paint.color = color
-        boxes.forEach { canvas.drawRect(it, paint) }
+        for (box in boxes) {
+            // The same numbers are in teaspoon.c.
+            val wide = min(box.height() / 16, 2f)
+            when (style) {
+                OVER -> canvas.drawRect(box, paint)
+                UNDER -> canvas.drawRect(box.left, box.bottom - wide, box.right, box.bottom, paint)
+                else -> (box.top + box.height() * 0.57f).let { canvas.drawRect(box.left, it - wide / 2, box.right, it + wide / 2, paint) }
+            }
+        }
     }
 
     companion object {
+        const val OVER = 0
+        const val UNDER = 1
+        const val THROUGH = 2
+
         /** [boxes] are in points from the top left corner of the page. */
-        fun on(boxes: List<RectF>, color: Int): Mark {
+        fun on(boxes: List<RectF>, color: Int, style: Int): Mark {
             val all = RectF(boxes[0]).apply { boxes.forEach(::union) }
-            val thing = Highlight(boxes.map { RectF(it).apply { offset(-all.left, -all.top) } })
+            val thing = Highlight(boxes.map { RectF(it).apply { offset(-all.left, -all.top) } }, style)
             return Mark(thing, all.centerX(), all.centerY(), 1f, 0, color)
         }
     }
@@ -288,8 +310,13 @@ fun marksToBytes(pages: List<Page>): ByteArray {
             }
             is Highlight -> {
                 writeByte(2)
+                writeInt(thing.style)
                 writeInt(thing.boxes.size)
                 for (box in thing.boxes) listOf(box.left, box.top, box.right, box.bottom).forEach(::writeFloat)
+            }
+            is Picture -> { // Only its name, because Android ends the app if this gets too big.
+                writeByte(4)
+                writeUTF(thing.file.path)
             }
             is Line -> {
                 // Android ends the app if this gets too big, so a number takes 2 bytes and not 4.
@@ -323,7 +350,8 @@ fun marksFromBytes(bytes: ByteArray, pages: List<Page>): List<Page> = DataInputS
         when (readByte().toInt()) {
             0 -> Words(readUTF(), readFloat(), readInt())
             1 -> Signature(ByteArray(readInt()).also(::readFully))
-            2 -> Highlight(List(readInt()) { RectF(readFloat(), readFloat(), readFloat(), readFloat()) })
+            2 -> readInt().let { style -> Highlight(List(readInt()) { RectF(readFloat(), readFloat(), readFloat(), readFloat()) }, style) }
+            4 -> File(readUTF()).takeIf { it.exists() }?.let(::Picture)
             else -> {
                 val wide = readFloat()
                 val unit = readFloat()
@@ -338,7 +366,10 @@ fun marksFromBytes(bytes: ByteArray, pages: List<Page>): List<Page> = DataInputS
         val thing = things[readInt()]
         val turns = readInt()
         val color = readInt()
-        marks[id] = marks[id].orEmpty() + Mark(thing, readFloat(), readFloat(), readFloat(), turns, color)
+        val x = readFloat()
+        val y = readFloat()
+        val scale = readFloat()
+        if (thing != null) marks[id] = marks[id].orEmpty() + Mark(thing, x, y, scale, turns, color)
     }
     pages.map { page -> page.copy(marks = marks[page.id].orEmpty(), edits = edits.filter { it.first == page.id }.map { it.second }) }
 }

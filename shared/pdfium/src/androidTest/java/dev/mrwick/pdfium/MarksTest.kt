@@ -130,7 +130,7 @@ class MarksTest {
     }
 
     /** Two boxes: 20 to 40 across and 10 to 30 down, and 60 to 100 across and 40 to 50 down. */
-    private val lights = floatArrayOf(0f, 255f, 0f, 0f, 2f, 20 / 300f, 10 / 200f, 40 / 300f, 30 / 200f, 60 / 300f, 40 / 200f, 100 / 300f, 50 / 200f)
+    private val lights = floatArrayOf(0f, 0f, 255f, 0f, 0f, 2f, 20 / 300f, 10 / 200f, 40 / 300f, 30 / 200f, 60 / 300f, 40 / 200f, 100 / 300f, 50 / 200f)
 
     @Test
     fun highlightsTheSamePlaceOnEveryKindOfPage() {
@@ -146,13 +146,26 @@ class MarksTest {
         listOf(page, out).forEach(Pdfium::close)
     }
 
+    /** A box of 80 by 32 points, so that a line is 2 points wide. */
+    @Test
+    fun drawsALineUnderAndThroughTextOnEveryKindOfPage() {
+        val box = floatArrayOf(20 / 300f, 10 / 200f, 100 / 300f, 42 / 200f)
+        for ((style, name, lines) in listOf(Triple(1f, "Underline", 40 to 42), Triple(2f, "StrikeOut", 27 to 29))) for (kind in kinds) for (base in listOf(0, -1)) {
+            val page = page(kind)
+            val out = save(page, 0, base, lights = floatArrayOf(0f, style, 255f, 0f, 0f, 1f) + box)
+            assertRed("$name $kind $base", listOf(20, lines.first, 100, lines.second), out)
+            assertTrue(name, "/$name" in File(folder, "out.pdf").readText(Charsets.ISO_8859_1))
+            listOf(page, out).forEach(Pdfium::close)
+        }
+    }
+
     /** Other apps can change it, and an app that only shows the picture of a highlight sees one too. */
     @Test
     fun aHighlightIsARealOneAndTheTextStaysBlack() {
         val text = marks(300, 200, "MMMM")
         val word = Pdfium.words(text, 0)!!
         assertEquals(4, word.size)
-        val out = save(text, 0, 0, lights = floatArrayOf(0f, 255f, 0f, 0f, 1f) + word)
+        val out = save(text, 0, 0, lights = floatArrayOf(0f, 0f, 255f, 0f, 0f, 1f) + word)
         val file = File(folder, "out.pdf").readText(Charsets.ISO_8859_1)
         for (part in listOf("/Highlight", "/QuadPoints", "/Multiply")) assertTrue(part, part in file)
         val picture = Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888)

@@ -63,8 +63,8 @@ class Photo(private val file: File) {
         height = if (turn > 4) fileWidth else fileHeight
     }
 
-    /** The part between the corners [cut], made flat, with at most [most] dots. The corners go from 0 to 1 across the photo. */
-    fun flat(cut: FloatArray, turns: Int, most: Int = MOST_PAGE): Bitmap {
+    /** The part between the corners [cut], made flat, with at most [most] dots. The corners go from 0 to 1 across the photo. [paper] is the color behind its clear parts. */
+    fun flat(cut: FloatArray, turns: Int, most: Int = MOST_PAGE, paper: Int = Color.WHITE): Bitmap {
         fun side(a: Int, b: Int) = hypot((cut[a * 2] - cut[b * 2]) * width, (cut[a * 2 + 1] - cut[b * 2 + 1]) * height)
         val across = max(max(side(0, 1), side(3, 2)), 1f)
         val down = max(max(side(0, 3), side(1, 2)), 1f)
@@ -84,7 +84,7 @@ class Photo(private val file: File) {
         val sideways = turns % 2 == 1
         val page = Bitmap.createBitmap(if (sideways) h else w, if (sideways) w else h, Bitmap.Config.ARGB_8888)
         all.postConcat(matrix(cut, turned(turns, page.width.toFloat(), page.height.toFloat())))
-        page.eraseColor(Color.WHITE)
+        page.eraseColor(paper)
         Canvas(page).drawBitmap(from, all, Paint(Paint.FILTER_BITMAP_FLAG))
         from.recycle()
         return page

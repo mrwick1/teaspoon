@@ -81,6 +81,7 @@ private const val SAVE = 1
 private const val PHOTO = 2
 private const val EXPORT = 3
 private const val SCAN = 4
+private const val PICTURE = 5
 
 private const val FIRST = "first"
 private const val PASSWORD = "password"
@@ -140,7 +141,7 @@ class PagesActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         gridScreen = layoutInflater.inflate(R.layout.pages, null)
-        editor = EditScreen(this, pages, ::size, ::picture, ::fields, ::readText, ::lines, ::changeLine, ::fill, { startActivityForResult(it, PHOTO) }, { startActivityForResult(it, EXPORT) }, ::closeEditor)
+        editor = EditScreen(this, pages, ::size, ::picture, ::fields, ::readText, ::lines, ::changeLine, ::fill, { startActivityForResult(it, PHOTO) }, { startActivityForResult(it, PICTURE) }, { startActivityForResult(it, EXPORT) }, ::closeEditor)
         setScreen(FrameLayout(this).apply { addView(gridScreen); addView(editor.view) })
         title.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE // Says how many pages you selected.
         grid = findViewById(R.id.grid)
@@ -622,6 +623,7 @@ class PagesActivity : Activity() {
         if (request == SCAN) return add(listOfNotNull(data?.scan))
         val to = data?.data ?: return
         if (request == PHOTO) return editor.usePhoto(to)
+        if (request == PICTURE) return editor.usePicture(to)
         if (request == EXPORT) return editor.export(to)
         if (opening == null) save(pages.toSave, to) else saveTo = to
     }
@@ -672,6 +674,7 @@ class PagesActivity : Activity() {
                 for ((source, pages) in edits) changed += withChanges(docs[source], pages).also { docs[source] = it.first }
                 if (marked.isNotEmpty()) {
                     drawMarks(marked, over)
+                    if (marked.any { page -> page.marks.any { it.thing is Picture } }) pack(over)
                     marks = Pdfium.open(ParcelFileDescriptor.open(over, MODE_READ_ONLY).detachFd())
                     check(!Pdfium.isError(marks))
                 }
@@ -771,10 +774,10 @@ class PagesActivity : Activity() {
     /** The highlights, as [Pdfium.save] wants them. */
     private fun lights(list: List<Page>) = list.flatMapIndexed { i, page ->
         page.marks.flatMap { mark ->
-            val boxes = (mark.thing as? Highlight)?.boxes ?: return@flatMap emptyList()
+            val thing = mark.thing as? Highlight ?: return@flatMap emptyList()
             val size = size(page)!!
             val all = mark.box
-            listOf(i, Color.red(mark.color), Color.green(mark.color), Color.blue(mark.color), boxes.size).map(Int::toFloat) + boxes.flatMap {
+            listOf(i, thing.style, Color.red(mark.color), Color.green(mark.color), Color.blue(mark.color), thing.boxes.size).map(Int::toFloat) + thing.boxes.flatMap {
                 listOf((all.left + it.left) / size.width, (all.top + it.top) / size.height, (all.left + it.right) / size.width, (all.top + it.bottom) / size.height)
             }
         }
@@ -793,6 +796,25 @@ class PagesActivity : Activity() {
             to.outputStream().use(pdf::writeTo)
         } finally {
             pdf.close()
+        }
+    }
+
+    /** Makes each photo in the PDF [over] a JPEG. Android writes them without any loss, and that is many times as big. */
+    private fun pack(over: File) {
+        val plain = File.createTempFile("plain", ".pdf", cacheDir)
+        val small = File.createTempFile("small", ".pdf", cacheDir)
+        try {
+            val doc = Pdfium.open(ParcelFileDescriptor.open(over, MODE_READ_ONLY).detachFd())
+            check(!Pdfium.isError(doc))
+            try {
+                ParcelFileDescriptor.open(plain, MODE_CREATE or MODE_TRUNCATE or MODE_READ_WRITE).use { check(Pdfium.saveUnlocked(doc, it.fd)) }
+            } finally {
+                Pdfium.close(doc)
+            }
+            if (shrink(plain, small, 300, 88, freeMemory())) small.copyTo(over, overwrite = true)
+        } finally {
+            plain.delete()
+            small.delete()
         }
     }
 
@@ -875,6 +897,7 @@ class PagesActivity : Activity() {
         disk.execute {
             sources.forEach { it.file.close() }
             own.forEach { scan.delete(it); blanks.delete(it) }
+            if (isFinishing) editor.deletePictures()
         }
     }
 }

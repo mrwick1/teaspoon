@@ -82,6 +82,9 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
             sharpen()
         }
 
+    /** What the marker does, as in [Highlight]. */
+    var style = Highlight.OVER
+
     /** The color of the marker while you highlight, or 0. */
     var marker = 0
         set(new) {
@@ -192,7 +195,8 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
             markViews[i].contentDescription = when (mark.thing) {
                 is Words -> mark.thing.text
                 is Signature -> resources.getString(R.string.signature)
-                is Highlight -> resources.getString(R.string.highlighted)
+                is Picture -> resources.getString(R.string.photo)
+                is Highlight -> resources.getString(done[mark.thing.style])
                 is Line -> resources.getString(R.string.drawing)
             }
         }
@@ -580,7 +584,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
                 val real = new.scale / old.scale
                 moving = new.copy(x = cornerX + (old.x - cornerX) * real, y = cornerY + (old.y - cornerY) * real).inside(size)
             }
-            Drag.LIGHT -> light = lit(x, y)?.let { Highlight.on(it, marker) }
+            Drag.LIGHT -> light = lit(x, y)?.let { Highlight.on(it, marker, style) }
             Drag.NONE, Drag.DRAW -> return
         }
         lastX = x
@@ -696,7 +700,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
         override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
             super.onInitializeAccessibilityNodeInfo(info)
             info.isClickable = true
-            info.addAction(AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, resources.getString(if (marker != 0) R.string.highlight else R.string.change)))
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, resources.getString(if (marker != 0) names[style] else R.string.change)))
         }
 
         override fun performAccessibilityAction(action: Int, extras: Bundle?): Boolean {
@@ -707,7 +711,7 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
             }
             listener.light(listOf(box))
             @Suppress("DEPRECATION") // No text on the screen changes, so a live region has nothing to say.
-            announceForAccessibility(resources.getString(R.string.highlighted))
+            announceForAccessibility(resources.getString(done[style]))
             return true
         }
     }
@@ -737,6 +741,8 @@ class EditView(context: Context, attributes: AttributeSet) : ViewGroup(context, 
     }
 
     private companion object {
+        val names = listOf(R.string.highlight, R.string.underline, R.string.strike)
+        val done = listOf(R.string.highlighted, R.string.underlined, R.string.struck)
         const val SHARP = 1.05f // From this zoom, a sharp part is worth it.
         val actions = listOf(
             R.id.move_up to R.string.move_up, R.id.move_down to R.string.move_down, R.id.move_left to R.string.move_left,
