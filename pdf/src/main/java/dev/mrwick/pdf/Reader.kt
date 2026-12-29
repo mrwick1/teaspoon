@@ -10,19 +10,31 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.print.PrintManager
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
 import android.view.View
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.InputMethodManager
+import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ListView
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import dev.mrwick.files.Recents
 import dev.mrwick.files.disk
+import dev.mrwick.pdfium.Chapter
+import dev.mrwick.pdfium.Link
+import dev.mrwick.pdfium.Pdfium
+import dev.mrwick.pdfium.contents
+import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
+import dev.mrwick.ui.addChoice
+import dev.mrwick.ui.choiceList
+import kotlin.math.abs
 
 /** An open document: the pages, and the bar that you show and hide with a tap. */
 @SuppressLint("ViewConstructor")
@@ -65,6 +77,15 @@ class Reader(
         pages.finder = finder
         pages.onTap = { showBar(!barShown) }
         pages.onReadOn = { showBar(false) }
+        pages.onLink = ::follow
+        pages.onLinks = ::askLink
+        pages.onNumber = ::askPage
+        pages.onFirstPage = {
+            Pdfium.thread.execute {
+                val found = Pdfium.contents(pages.doc)
+                post { chapters = found }
+            }
+        }
 
         findViewById<TextView>(Ui.id.title).run {
             text = name
@@ -118,6 +139,8 @@ class Reader(
             printer.print(name, Printing(name, pages, file, locked), null)
             true
         }
+        if (chapters.isNotEmpty()) menu.menu.add(R.string.contents).setOnMenuItemClickListener { showContents(); true }
+        if (pages.count > 1) menu.menu.add(R.string.go_to_page).setOnMenuItemClickListener { askPage(); true }
         menu.menu.add(R.string.change_pages).setOnMenuItemClickListener { edit(null); true }
         menu.menu.add(R.string.dark_pages).setCheckable(true).setChecked(pages.dark).setOnMenuItemClickListener {
             pages.dark = !pages.dark
@@ -146,9 +169,121 @@ class Reader(
         }
     }
 
+    // Go to another place
+
+    private var chapters = emptyList<Chapter>()
+    private var list: View? = null // The table of contents, if it is on the screen.
+    private val jumps = ArrayList<Pair<Float, Int>>() // Where you were before each jump, and the page that you went to.
+
+    private fun jump(place: Float) {
+        jumps += pages.position to place.toInt()
+        pages.goTo(place)
+    }
+
+    /** Goes back to where you were before the last jump. If you read on somewhere else since then, Back closes the document as usual. */
+    private fun jumpBack(): Boolean {
+        val (from, to) = jumps.removeLastOrNull() ?: return false
+        if (abs(pages.currentPage() - to) > 2) {
+            jumps.clear()
+            return false
+        }
+        pages.goTo(from, below = false)
+        return true
+    }
+
+    /** Returns false if there is nothing to go back from, so the document can close. */
+    fun back(): Boolean = when {
+        list != null -> { closeContents(); true }
+        pages.selection.active -> { pages.selection.clear(); true }
+        else -> closeSearch() || jumpBack()
+    }
+
+    private fun askPage() {
+        val ask = Ask(activity, R.string.go_to_page, resources.getString(R.string.page_range, pages.count), R.string.go) {}
+        val input = ask.input(R.string.page_hint, InputType.TYPE_CLASS_NUMBER)
+        fun wanted() = input.text.toString().toIntOrNull()?.takeIf { it in 1..pages.count }
+        fun check() = ask.yes.run { isEnabled = wanted() != null; alpha = if (isEnabled) 1f else 0.4f }
+        input.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(text: Editable) = check()
+            override fun beforeTextChanged(text: CharSequence, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(text: CharSequence, start: Int, before: Int, count: Int) = Unit
+        })
+        ask.yes.setOnClickListener {
+            val page = wanted() ?: return@setOnClickListener
+            ask.dismiss()
+            jump(page - 1f)
+        }
+        check()
+        ask.show()
+    }
+
+    private fun follow(link: Link) {
+        val text = link.address ?: return jump(link.place)
+        val address = Uri.parse(text)
+        if (address.scheme?.lowercase() !in setOf("http", "https", "mailto", "tel")) return say(R.string.cannot_follow)
+        // A PDF can show one address and open another one, so you see the real one first.
+        Ask(activity, R.string.link_title, text, R.string.link_open) {
+            try {
+                activity.startActivity(Intent(Intent.ACTION_VIEW, address.normalizeScheme()))
+            } catch (e: RuntimeException) { // No app can open it.
+                say(R.string.cannot_follow)
+            }
+        }.show()
+    }
+
+    private fun askLink(links: List<Link>) {
+        links.singleOrNull()?.let { return follow(it) }
+        val ask = Ask(activity, R.string.follow_link, "", Ui.string.done) {}
+        ask.yes.visibility = GONE // A tap on a row is the answer.
+        val rows = activity.choiceList()
+        for (link in links) activity.addChoice(rows, link.address ?: resources.getString(R.string.page_number, link.place.toInt() + 1), "") { ask.dismiss(); follow(link) }
+        ask.add(rows)
+        ask.show()
+    }
+
+    private fun say(text: Int) = Toast.makeText(activity, text, Toast.LENGTH_LONG).show()
+
+    private fun showContents() {
+        val view = activity.layoutInflater.inflate(R.layout.contents, this, false)
+        val now = chapters.indexOfLast { it.place < pages.currentPage() + 1 } // The chapter that you read.
+        view.findViewById<TextView>(Ui.id.title).setText(R.string.contents)
+        view.findViewById<View>(Ui.id.back).setOnClickListener { closeContents() }
+        view.findViewById<ListView>(R.id.chapters).run {
+            adapter = object : BaseAdapter() {
+                override fun getCount() = chapters.size
+                override fun getItem(at: Int) = chapters[at]
+                override fun getItemId(at: Int) = at.toLong()
+                override fun getView(at: Int, old: View?, parent: ViewGroup) = (old ?: activity.layoutInflater.inflate(R.layout.chapter, parent, false)).also {
+                    val chapter = chapters[at]
+                    it.setPaddingRelative(((16 + 16 * chapter.level.coerceAtMost(4)) * resources.displayMetrics.density).toInt(), 0, it.paddingEnd, 0)
+                    it.findViewById<TextView>(R.id.chapter).text = chapter.title
+                    it.findViewById<TextView>(R.id.chapter_page).run {
+                        text = "${chapter.place.toInt() + 1}"
+                        contentDescription = resources.getString(R.string.page_number, chapter.place.toInt() + 1)
+                    }
+                    it.isActivated = at == now
+                }
+            }
+            setOnItemClickListener { _, _, at, _ -> closeContents(); jump(chapters[at].place) }
+            setSelection((now - 2).coerceAtLeast(0))
+        }
+        list = view
+        addView(view, LayoutParams(-1, -1))
+        // A screen reader must not find what is behind the list.
+        for (behind in listOf(pages, bar)) behind.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    }
+
+    private fun closeContents() {
+        removeView(list ?: return)
+        list = null
+        for (behind in listOf(pages, bar)) behind.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        pages.requestFocus()
+    }
+
     // Search
 
     private fun openSearch() {
+        pages.selection.clear()
         titleRow.visibility = GONE
         searchRow.visibility = VISIBLE
         showBar(true)

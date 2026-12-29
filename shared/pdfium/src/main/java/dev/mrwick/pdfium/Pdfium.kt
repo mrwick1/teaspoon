@@ -66,6 +66,19 @@ object Pdfium {
      */
     external fun words(doc: Long, index: Int): FloatArray?
 
+    /**
+     * The text of page [index] as it is in the file, with a new line after each line. Returns null if there is none. If not,
+     * returns a String, and a FloatArray with 4 numbers for each of its places: left, top, right and bottom from 0 to 1
+     * across the page. All 4 are 0 for a space or a new line that is not in the file.
+     */
+    external fun letters(doc: Long, index: Int): Array<Any>?
+
+    /** Use [links]. */
+    external fun linksOf(doc: Long, index: Int): Array<Any>?
+
+    /** Use [contents]. */
+    external fun contentsOf(doc: Long): Array<Any>?
+
     /** Writes the document to [fd] with no password. Does not close [fd]. */
     external fun saveUnlocked(doc: Long, fd: Int): Boolean
 

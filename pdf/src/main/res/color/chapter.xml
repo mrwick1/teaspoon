@@ -1,0 +1,5 @@
+<!-- The chapter that you read has the color of the app. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/brand_text" android:state_activated="true" />
+    <item android:color="@color/text" />
+</selector>

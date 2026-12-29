@@ -4,6 +4,9 @@ READ
 • It opens a PDF on the page where you stopped.
 • It shows your last 20 PDFs, each with a picture of that page.
 • Search finds a word and marks it on the pages.
+• Hold a word to select text, and copy it.
+• Tap a link in the PDF. For a website, you see the real address before it opens.
+• Go to a chapter in the table of contents, or type a page number. Back takes you to where you were.
 • Dark pages are easier on your eyes at night.
 • You can print a PDF or share it.
 
@@ -48,7 +51,7 @@ SMALL AND SIMPLE
 GOOD TO KNOW
 • You change text one line at a time. The lines below do not move, so a much longer text does not fit.
 • It can't change the text in a scan, because a scan is a picture. Some PDFs have text that it can't change.
-• Search can't find words in a scan, because a scan is a picture.
+• You can't search or copy the words in a scan, because a scan is a picture.
 • The signature is a picture of your signature, not a digital certificate.
 • If you forget the password of a PDF, nobody can open it, and we can't help.
 

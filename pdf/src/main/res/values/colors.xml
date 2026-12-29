@@ -3,4 +3,5 @@
     <color name="brand_text">#B02A24</color>
     <color name="mark">#66FFC400</color>
     <color name="mark_selected">#99FF7A00</color>
+    <color name="selected">#553F8CFF</color>
 </resources>

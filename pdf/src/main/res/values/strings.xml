@@ -22,6 +22,19 @@
     <string name="dark_pages">Dark pages</string>
     <string name="write">Write, sign or fill in</string>
     <string name="change_pages">Move or delete pages</string>
+    <string name="select_page">Select page</string>
+    <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
+    <string name="no_text_here">There is no text to copy on this page. It is probably a scan.</string>
+    <string name="contents">Contents</string>
+    <string name="go_to_page">Go to page</string>
+    <string name="page_range">From 1 to %d.</string>
+    <string name="page_hint">Page</string>
+    <string name="go">Go</string>
+    <string name="follow_link">Open link</string>
+    <string name="link_title">Open this link?</string>
+    <string name="link_open">Open</string>
+    <string name="cannot_follow">Can\'t open this link.</string>
     <string name="open_saved">Open the new PDF</string>
 
     <string name="page_short">%1$d / %2$d</string>

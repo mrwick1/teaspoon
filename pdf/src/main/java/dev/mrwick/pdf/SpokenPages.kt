@@ -1,6 +1,7 @@
 package dev.mrwick.pdf
 
 import android.graphics.Rect
+import android.graphics.RectF
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -102,6 +103,8 @@ class SpokenPages(private val view: PagesView) : AccessibilityNodeProvider() {
         info.isVisibleToUser = true
         info.isAccessibilityFocused = id == focused
         info.addAction(if (id == focused) AccessibilityAction.ACTION_CLEAR_ACCESSIBILITY_FOCUS else AccessibilityAction.ACTION_ACCESSIBILITY_FOCUS)
+        if (paragraph != null) info.addAction(AccessibilityAction(R.id.copy_text, view.resources.getString(R.string.copy)))
+        if (links(id).isNotEmpty()) info.addAction(AccessibilityAction(R.id.open_link, view.resources.getString(R.string.follow_link)))
         val spot = spot(id)
         // At least a thin line at the edge of the screen, because an empty box does not count as a part.
         spot.top = spot.top.coerceIn(0, view.height - 2)
@@ -113,6 +116,11 @@ class SpokenPages(private val view: PagesView) : AccessibilityNodeProvider() {
         spot.offset(corner[0], corner[1])
         info.setBoundsInScreen(spot)
         return info
+    }
+
+    /** The links in a part. The number of a page has all links of the page, also those on a picture. */
+    private fun links(id: Int) = texts[id / PARTS]?.getOrNull(id % PARTS - 1).let {
+        view.linksIn(id / PARTS, if (it == null) RectF(0f, 0f, 1f, 1f) else RectF(it.left, it.top, it.right, it.bottom))
     }
 
     /** The place of a part in the view. The number of a page is at the top of the page. */
@@ -138,6 +146,8 @@ class SpokenPages(private val view: PagesView) : AccessibilityNodeProvider() {
                 focused = -1
                 send(id, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED)
             }
+            R.id.copy_text -> view.context.copyText(texts[id / PARTS]?.getOrNull(id % PARTS - 1)?.text ?: return false)
+            R.id.open_link -> view.onLinks(links(id).ifEmpty { return false })
             else -> return false
         }
         view.invalidate()

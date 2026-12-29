@@ -2,6 +2,7 @@
 #include <android/bitmap.h>
 #include <ctype.h>
 #include <fpdf_annot.h>
+#include <fpdf_doc.h>
 #include <fpdf_edit.h>
 #include <fpdf_flatten.h>
 #include <fpdf_formfill.h>
@@ -510,6 +511,211 @@ done:
     free(boxes);
     if (text) FPDFText_ClosePage(text);
     if (page) FPDF_ClosePage(page);
+    return result;
+}
+
+// The box of a letter, a link or a word, from 0 to 1 across the page. This also applies the rotation and the crop of the page.
+static void part_of_page(FPDF_PAGE page, double left, double top, double right, double bottom, jfloat *to) {
+    const int grid = 1000000;
+    int x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+    FPDF_PageToDevice(page, 0, 0, grid, grid, 0, left, top, &x1, &y1);
+    FPDF_PageToDevice(page, 0, 0, grid, grid, 0, right, bottom, &x2, &y2);
+    to[0] = (jfloat) (x1 < x2 ? x1 : x2) / grid;
+    to[1] = (jfloat) (y1 < y2 ? y1 : y2) / grid;
+    to[2] = (jfloat) (x1 < x2 ? x2 : x1) / grid;
+    to[3] = (jfloat) (y1 < y2 ? y2 : y1) / grid;
+}
+
+// Two things for Kotlin, or NULL if one of them is missing.
+static jobjectArray pair(JNIEnv *env, jobject first, jobject second) {
+    jobjectArray both = first && second ? (*env)->NewObjectArray(env, 2, (*env)->FindClass(env, "java/lang/Object"), NULL) : NULL;
+    if (!both) return NULL;
+    (*env)->SetObjectArrayElement(env, both, 0, first);
+    (*env)->SetObjectArrayElement(env, both, 1, second);
+    return both;
+}
+
+static jfloatArray floats(JNIEnv *env, const jfloat *from, int count) {
+    jfloatArray to = (*env)->NewFloatArray(env, count);
+    if (to) (*env)->SetFloatArrayRegion(env, to, 0, count, from);
+    return to;
+}
+
+// The text as it is in the page, and 4 numbers for each of its places: left, top, right and bottom. All are 0 for a place without a box.
+JNIEXPORT jobjectArray JNICALL Java_dev_mrwick_pdfium_Pdfium_letters(JNIEnv *env, jobject self, jlong doc, jint index) {
+    (void) self;
+    FPDF_PAGE page = fresh_page((Doc *) (intptr_t) doc, index);
+    FPDF_TEXTPAGE text = page ? FPDFText_LoadPage(page) : NULL;
+    int count = text ? FPDFText_CountChars(text) : 0, used = 0;
+    if (count < 0) count = 0;
+    jchar *words = malloc(sizeof(jchar) * ((size_t) count * 2 + 1)); // A letter needs at most two places.
+    jfloat *boxes = calloc((size_t) count * 8 + 1, sizeof(jfloat));
+    for (int i = 0; words && boxes && i < count; i++) {
+        unsigned int c = FPDFText_GetUnicode(text, i);
+        FS_RECTF box;
+        // This hyphen only cuts a word in two at the end of a line. The word goes on in the next one.
+        if (c == 0 || c == 2 || c == 0xFFFE || c == '\r' || (c >= 0xD800 && c < 0xE000) || c > 0x10FFFF) continue;
+        int places = c > 0xFFFF ? 2 : 1;
+        if (FPDFText_IsGenerated(text, i) != 1 && FPDFText_GetLooseCharBox(text, i, &box) && !empty(box)) {
+            for (int p = 0; p < places; p++) part_of_page(page, box.left, box.top, box.right, box.bottom, boxes + (used + p) * 4);
+        }
+        if (places == 2) words[used++] = (jchar) (0xD7C0 + (c >> 10));
+        words[used++] = (jchar) (places == 2 ? 0xDC00 + (c & 0x3FF) : c);
+    }
+    jobjectArray result = used ? pair(env, (*env)->NewString(env, words, used), floats(env, boxes, used * 4)) : NULL;
+    free(words);
+    free(boxes);
+    if (text) FPDFText_ClosePage(text);
+    if (page) FPDF_ClosePage(page);
+    return result;
+}
+
+// The number of the page that [dest] shows, plus how far down that page it starts. -1 if there is no such page.
+static float place_of(FPDF_DOCUMENT pdf, FPDF_DEST dest) {
+    int page = dest ? FPDFDest_GetDestPageIndex(pdf, dest) : -1;
+    FPDF_BOOL has_x = 0, has_y = 0, has_zoom = 0;
+    FS_FLOAT x, y, zoom;
+    FS_SIZEF size;
+    if (page < 0 || page >= FPDF_GetPageCount(pdf)) return -1;
+    if (!FPDFDest_GetLocationInPage(dest, &has_x, &has_y, &has_zoom, &x, &y, &zoom) || !has_y || !FPDF_GetPageSizeByIndexF(pdf, page, &size)) return (float) page;
+    float down = size.height > 0 ? 1 - y / size.height : 0;
+    return (float) page + (down > 0 && down < 0.95f ? down : 0); // A turned page can give a number that makes no sense.
+}
+
+static float target(FPDF_DOCUMENT pdf, FPDF_DEST dest, FPDF_ACTION action) {
+    if (!dest && action && FPDFAction_GetType(action) == PDFACTION_GOTO) dest = FPDFAction_GetDest(pdf, action);
+    return place_of(pdf, dest);
+}
+
+typedef struct {
+    jfloat *numbers; // 6 for each box: the number of its link, the place that the link goes to or -1, and the box.
+    jstring *addresses; // NULL for a link inside the document.
+    int boxes, box_room, links, link_room;
+} Links;
+
+static int add_box(Links *to, float place, const jfloat *box) {
+    if (to->boxes == to->box_room) {
+        jfloat *more = realloc(to->numbers, sizeof(jfloat) * 6 * (size_t) (to->box_room * 2 + 20));
+        if (!more) return 0;
+        to->numbers = more;
+        to->box_room = to->box_room * 2 + 20;
+    }
+    jfloat *at = to->numbers + 6 * to->boxes++;
+    at[0] = (jfloat) to->links;
+    at[1] = place;
+    memcpy(at + 2, box, 4 * sizeof(jfloat));
+    return 1;
+}
+
+static int end_link(Links *to, jstring address) {
+    if (to->links == to->link_room) {
+        jstring *more = realloc(to->addresses, sizeof(jstring) * (size_t) (to->link_room * 2 + 20));
+        if (!more) return 0;
+        to->addresses = more;
+        to->link_room = to->link_room * 2 + 20;
+    }
+    to->addresses[to->links++] = address;
+    return 1;
+}
+
+// The address of [action]. It is in bytes, so each byte that is not plain ASCII gets the form with a percent sign.
+static jstring address_of(JNIEnv *env, FPDF_DOCUMENT pdf, FPDF_ACTION action) {
+    if (!action || FPDFAction_GetType(action) != PDFACTION_URI) return NULL;
+    unsigned long size = FPDFAction_GetURIPath(pdf, action, NULL, 0);
+    unsigned char *bytes = size > 1 && size < 10000 ? calloc(size, 1) : NULL;
+    char *plain = bytes ? calloc(size * 3 + 1, 1) : NULL;
+    jstring result = NULL;
+    if (plain && FPDFAction_GetURIPath(pdf, action, bytes, size)) {
+        char *to = plain;
+        for (const unsigned char *c = bytes; *c; c++) to += sprintf(to, *c > ' ' && *c < 0x7F ? "%c" : "%%%02X", *c);
+        result = (*env)->NewStringUTF(env, plain);
+    }
+    free(bytes);
+    free(plain);
+    return result;
+}
+
+// The links on a page: those that the file marks as a link, and then the web addresses that are only text.
+JNIEXPORT jobjectArray JNICALL Java_dev_mrwick_pdfium_Pdfium_linksOf(JNIEnv *env, jobject self, jlong handle, jint index) {
+    (void) self;
+    const int most = 500; // Java can hold only so many texts at the same time.
+    FPDF_PAGE page = fresh_page((Doc *) (intptr_t) handle, index);
+    FPDF_DOCUMENT pdf = ((Doc *) (intptr_t) handle)->pdf;
+    Links all = {0};
+    jfloat box[4];
+    int ok = page && (*env)->EnsureLocalCapacity(env, most + 10) == 0, at = 0;
+    FPDF_LINK link;
+    while (ok && all.links < most && FPDFLink_Enumerate(page, &at, &link)) {
+        FS_RECTF r;
+        FPDF_ACTION action = FPDFLink_GetAction(link);
+        float place = target(pdf, FPDFLink_GetDest(pdf, link), action);
+        jstring address = place < 0 ? address_of(env, pdf, action) : NULL;
+        if ((place < 0 && !address) || !FPDFLink_GetAnnotRect(link, &r)) continue;
+        part_of_page(page, r.left, r.top, r.right, r.bottom, box);
+        ok = add_box(&all, place, box) && end_link(&all, address);
+    }
+    FPDF_TEXTPAGE text = ok ? FPDFText_LoadPage(page) : NULL;
+    FPDF_PAGELINK web = text ? FPDFLink_LoadWebLinks(text) : NULL;
+    int count = web ? FPDFLink_CountWebLinks(web) : 0;
+    for (int i = 0; ok && i < count && all.links < most; i++) {
+        int length = FPDFLink_GetURL(web, i, NULL, 0), rects = FPDFLink_CountRects(web, i);
+        jchar *address = length > 1 && rects > 0 ? calloc((size_t) length + 1, sizeof(jchar)) : NULL;
+        if (!address) continue;
+        FPDFLink_GetURL(web, i, address, length);
+        for (int r = 0; ok && r < rects; r++) {
+            double left, top, right, bottom;
+            if (!FPDFLink_GetRect(web, i, r, &left, &top, &right, &bottom)) continue;
+            part_of_page(page, left, top, right, bottom, box);
+            ok = add_box(&all, -1, box);
+        }
+        ok = ok && end_link(&all, (*env)->NewString(env, address, length - 1));
+        free(address);
+    }
+    jobjectArray addresses = ok ? (*env)->NewObjectArray(env, all.links, (*env)->FindClass(env, "java/lang/String"), NULL) : NULL;
+    for (int i = 0; addresses && i < all.links; i++) (*env)->SetObjectArrayElement(env, addresses, i, all.addresses[i]);
+    jobjectArray result = addresses ? pair(env, addresses, floats(env, all.numbers, all.boxes * 6)) : NULL;
+    free(all.numbers);
+    free(all.addresses);
+    if (web) FPDFLink_CloseWebLinks(web);
+    if (text) FPDFText_ClosePage(text);
+    if (page) FPDF_ClosePage(page);
+    return result;
+}
+
+typedef struct {
+    jobjectArray titles;
+    jfloat numbers[2 * 5000]; // For each one its level and its place.
+    int count, seen;
+} Contents;
+
+// A broken file can have a circle here, so there is a limit for the depth and for the count.
+static void add_contents(JNIEnv *env, FPDF_DOCUMENT pdf, FPDF_BOOKMARK parent, int level, Contents *to) {
+    const int most = 5000;
+    for (FPDF_BOOKMARK mark = FPDFBookmark_GetFirstChild(pdf, parent); mark && to->seen < most; mark = FPDFBookmark_GetNextSibling(pdf, mark)) {
+        to->seen++;
+        float place = target(pdf, FPDFBookmark_GetDest(pdf, mark), FPDFBookmark_GetAction(mark));
+        unsigned long size = FPDFBookmark_GetTitle(mark, NULL, 0); // In bytes, with the zero at the end.
+        jchar *title = size > 2 && size < 100000 ? calloc(size / 2 + 1, sizeof(jchar)) : NULL;
+        if (title && place >= 0) {
+            FPDFBookmark_GetTitle(mark, title, size);
+            if (put(env, to->titles, to->count, (*env)->NewString(env, title, (jsize) (size / 2 - 1)))) {
+                to->numbers[to->count * 2] = (jfloat) level;
+                to->numbers[to->count++ * 2 + 1] = place;
+            }
+        }
+        free(title);
+        if (level < 8) add_contents(env, pdf, mark, level + 1, to);
+    }
+}
+
+JNIEXPORT jobjectArray JNICALL Java_dev_mrwick_pdfium_Pdfium_contentsOf(JNIEnv *env, jobject self, jlong doc) {
+    (void) self;
+    Contents *all = calloc(1, sizeof(Contents));
+    if (!all) return NULL;
+    all->titles = (*env)->NewObjectArray(env, 5000, (*env)->FindClass(env, "java/lang/String"), NULL);
+    if (all->titles) add_contents(env, ((Doc *) (intptr_t) doc)->pdf, NULL, 0, all);
+    jobjectArray result = all->count ? pair(env, all->titles, floats(env, all->numbers, all->count * 2)) : NULL;
+    free(all);
     return result;
 }
 
