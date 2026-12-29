@@ -40,6 +40,7 @@ class FrameActivity : Activity() {
     private var across = 0 // The dots of the real photo.
     private lateinit var crop: Crop // In dots of the small copy.
     private var face: Face? = null
+    private val signature get() = size.head == null
     private var moved = false
     private var saving = false
     private var photoSaved = false
@@ -101,7 +102,7 @@ class FrameActivity : Activity() {
         } catch (e: OutOfMemoryError) {
             return@execute runOnUiThread { tell(getString(R.string.no_photo)); finish() }
         }
-        val found = findFace(small)
+        val found = if (signature) null else findFace(small) // A signature has no head and no wall.
         runOnUiThread {
             if (isDestroyed) return@runOnUiThread
             photo = small
@@ -154,15 +155,16 @@ class FrameActivity : Activity() {
             alpha = if (ready) 1f else 0.4f
         }
         findViewById<Button>(R.id.save).run {
-            setText(if (saving) R.string.saving else if (photoSaved) Ui.string.done else R.string.save)
+            setText(if (saving) R.string.saving else if (photoSaved) Ui.string.done else if (signature) R.string.save_signature else R.string.save)
             isEnabled = ready
             alpha = if (ready) 1f else 0.4f
         }
     }
 
     private fun message(): String {
-        val photo = photo ?: return getString(R.string.opening)
+        val photo = photo ?: return getString(if (signature) R.string.opening_signature else R.string.opening)
         if (saved != null) return savedText
+        if (signature) return getString(if (crop.width * across / photo.width < size.width * 0.7f) R.string.blurry_signature else R.string.signature_fit)
         val problems = mutableListOf<Int>()
         if (crop.width * across / photo.width < size.width * 0.7f) problems += R.string.blurry
         when (wallOf(photo, crop)) {
@@ -179,12 +181,13 @@ class FrameActivity : Activity() {
     private fun headText(): Int {
         val face = face ?: return R.string.no_face
         val photo = photo!!
+        val head = size.head!!
         val share = (face.chin - face.crown) * photo.height / crop.height
         val chin = (face.chin * photo.height - crop.top) / crop.height - size.top - size.aim
         val side = (face.middle * photo.width - crop.left) / crop.width - 0.5f
         val wrong = when {
-            share > size.head.endInclusive + 0.02f -> R.string.head_big
-            share < size.head.start - 0.02f -> R.string.head_small
+            share > head.endInclusive + 0.02f -> R.string.head_big
+            share < head.start - 0.02f -> R.string.head_small
             chin > 0.05f -> R.string.head_low
             chin < -0.05f -> R.string.head_high
             side > 0.06f -> R.string.head_right
@@ -271,8 +274,8 @@ class FrameActivity : Activity() {
                     saved = done
                     photoSaved = photoSaved || isPhoto
                     val place = savedIn?.let { getString(R.string.saved_in, it) } ?: getString(R.string.saved_in_folder)
-                    savedText = getString(if (isPhoto) R.string.saved_photo else R.string.saved_sheet, Formatter.formatShortFileSize(this, bytes), place)
-                } else if (tooBig) tell(getString(R.string.too_big))
+                    savedText = getString(if (!isPhoto) R.string.saved_sheet else if (signature) R.string.saved_signature else R.string.saved_photo, Formatter.formatShortFileSize(this, bytes), place)
+                } else if (tooBig) tell(getString(if (signature) R.string.too_big_signature else R.string.too_big))
                 else {
                     tell(getString(R.string.cannot_save))
                     folder = null // It may be gone, so ask again.
