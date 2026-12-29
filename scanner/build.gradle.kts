@@ -4,8 +4,8 @@ android {
     namespace = "dev.mrwick.scanner"
     defaultConfig {
         applicationId = "com.teaspoonapps.scanner"
-        versionCode = 6
-        versionName = "0.5.1"
+        versionCode = 7
+        versionName = "0.5.2"
     }
     splits { abi { isEnable = false } } // There is no native code, so one APK fits all phones.
 }
