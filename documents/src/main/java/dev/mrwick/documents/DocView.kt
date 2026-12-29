@@ -512,9 +512,9 @@ class DocView(private val activity: Activity, private val painter: Painter) : Vi
         override fun onKeyDown(key: Int, event: KeyEvent): Boolean {
             if (key == KeyEvent.KEYCODE_DEL && deleteBack()) return true
             if (event.isCtrlPressed) when (key) {
-                KeyEvent.KEYCODE_B -> { toggle("b"); return true }
-                KeyEvent.KEYCODE_I -> { toggle("i"); return true }
-                KeyEvent.KEYCODE_U -> { toggle("u"); return true }
+                KeyEvent.KEYCODE_B -> if (!painter.plain) { toggle("b"); return true }
+                KeyEvent.KEYCODE_I -> if (!painter.plain) { toggle("i"); return true }
+                KeyEvent.KEYCODE_U -> if (!painter.plain) { toggle("u"); return true }
                 KeyEvent.KEYCODE_Z -> { if (event.isShiftPressed) redo() else undo(); return true }
             }
             return super.onKeyDown(key, event)

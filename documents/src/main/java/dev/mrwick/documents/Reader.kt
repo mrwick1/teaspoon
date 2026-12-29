@@ -20,6 +20,7 @@ import dev.mrwick.files.disk
 import dev.mrwick.files.share
 import dev.mrwick.files.sharedFile
 import dev.mrwick.files.DOCX
+import dev.mrwick.files.TEXT
 import dev.mrwick.ui.Ask
 import dev.mrwick.ui.R as Ui
 import java.io.File
@@ -31,7 +32,7 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
     private val settings = activity.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val store = Store(activity)
     private val keyboard = activity.getSystemService(InputMethodManager::class.java)
-    private val painter = Painter(activity, open.docx, open.body)
+    private val painter = Painter(activity, open.doc, open.body)
     val doc = DocView(activity, painter)
     private val query: EditText
     private val found: TextView
@@ -114,6 +115,7 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
         enable(R.id.redo, open.body.canRedo)
         val editor = doc.editor()
         for ((button, flag) in FLAGS) {
+            visible(button, !open.doc.plain)
             enable(button, editor != null)
             findViewById<View>(button).isSelected = editor?.has(flag) == true
         }
@@ -126,7 +128,7 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
 
     // Changes
 
-    private fun edit() {
+    fun edit() {
         closeSearch()
         doc.editing = true
         show()
@@ -258,7 +260,7 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
         writer.execute {
             val name = try { store.share(open, pieces) } catch (e: Exception) { null }
             activity.runOnUiThread {
-                if (!activity.isDestroyed && (name == null || !activity.share(listOf(activity.sharedFile(name)), DOCX))) say(Ui.string.cannot_share)
+                if (!activity.isDestroyed && (name == null || !activity.share(listOf(activity.sharedFile(name)), if (open.doc.plain) TEXT else DOCX))) say(Ui.string.cannot_share)
             }
         }
     }
@@ -303,7 +305,7 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
             val par = open.body.pars.find { wanted in String(it.bytes, it.from, it.to - it.from) } ?: return
             return doc.goTo(doc.itemOf(par))
         }
-        val address = Uri.parse(open.docx.address(link.id ?: return) ?: return)
+        val address = Uri.parse(open.doc.address(link.id ?: return) ?: return)
         if (address.scheme?.lowercase() !in setOf("http", "https", "mailto", "tel")) return say(R.string.cannot_follow)
         // A document can show one address and open another one, so you see the real one first.
         Ask(activity, R.string.link_title, address.toString(), R.string.link_open) {
@@ -316,7 +318,7 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
     }
 
     private fun showNote(note: Thing.Note) = disk.execute {
-        val text = try { open.docx.note(note.id, note.end) } catch (e: Exception) { "" }
+        val text = try { open.doc.note(note.id, note.end) } catch (e: Exception) { "" }
         activity.runOnUiThread {
             if (!activity.isDestroyed) Ask(activity, R.string.note_title, text, Ui.string.privacy_close) {}.also { it.alone() }.show()
         }
@@ -392,7 +394,7 @@ class Reader(private val activity: Activity, private val open: Open, place: Floa
         run++
         // The last draft can still need the file.
         writer.execute {
-            open.docx.close()
+            open.doc.close()
             open.file.delete()
         }
     }

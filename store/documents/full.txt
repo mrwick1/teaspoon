@@ -15,7 +15,12 @@ EDIT
 • Change, add and delete text.
 • Make text bold, italic or underlined.
 • Undo and redo.
+• Start a new Word document or a new text file.
 • Save in the same file, save a copy, or share it.
+
+TEXT FILES
+• Open, search and change plain text files, such as .txt, .md and .log.
+• Lines that you do not change stay exactly as they were.
 
 SAFE FOR YOUR FILE
 • Only the paragraphs that you change are written again. The rest of the document stays as it was.
@@ -24,7 +29,7 @@ SAFE FOR YOUR FILE
 
 FIND YOUR FILES
 • The start screen shows the files that you opened.
-• Choose a folder, and the app lists all Word files in it. You can search them by name.
+• Choose a folder, and the app lists all Word and text files in it. You can search them by name.
 
 NO ADS, NO TRACKING
 • The app asks for no permissions. It has no internet permission, so it can't send your documents anywhere.
@@ -36,10 +41,10 @@ SMALL AND SIMPLE
 • It works with large text and with the TalkBack screen reader.
 
 GOOD TO KNOW
-• It opens .docx files. It does not open old .doc files, or files with a password.
+• It opens .docx files and plain text files. It does not open old .doc files, or files with a password.
 • It shows the text for reading, not the pages as they print. It does not show headers, footers and comments.
 • You can read, but not change, tracked changes and form fields.
-• It does not make new documents, and it can't add pictures or tables.
+• It can't add pictures or tables. A text file can't have bold or italic text.
 
 Word is a trademark of Microsoft. We have no connection to Microsoft.
 
