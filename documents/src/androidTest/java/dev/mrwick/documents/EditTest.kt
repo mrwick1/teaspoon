@@ -19,6 +19,7 @@ import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -76,8 +77,12 @@ class EditTest {
         return screen
     }
 
-    private fun edit(vararg paragraphs: String): Activity {
-        val screen = start(Uri.fromFile(file(*paragraphs)))
+    private fun text(content: String) = File(context.cacheDir, "test.txt").also { it.writeBytes(content.toByteArray()) }
+
+    private fun edit(vararg paragraphs: String) = edit(Uri.fromFile(file(*paragraphs)))
+
+    private fun edit(uri: Uri): Activity {
+        val screen = start(uri)
         waitFor("reader") { main { screen.findViewById<View>(R.id.edit)?.isLaidOut == true } }
         click(screen, R.id.edit)
         waitFor("cursor") { main { fields(screen).any(View::hasFocus) } }
@@ -205,5 +210,63 @@ class EditTest {
         waitFor("question") { ask.rootInActiveWindow?.findAccessibilityNodeInfosByText(context.getString(R.string.draft_yes)).orEmpty().any { it.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) } }
         waitFor("changes") { main { screen.findViewById<View>(R.id.place) != null && fields(screen).isNotEmpty() } }
         assertEquals(listOf("Hello there"), texts(screen))
+    }
+
+    /** A text file keeps its line ends, and the lines that you did not touch, byte for byte. */
+    @Test
+    fun aTextFileKeepsItsBytes() {
+        val file = text("One\r\nTwo\r\nThree")
+        val uri = Uri.fromFile(file)
+        val screen = edit(uri)
+        assertEquals(listOf("One", "Two", "Three"), texts(screen))
+        caret(screen, 1, 3)
+        keyboard(screen) { commitText("!", 1) }
+        phone.runOnMainSync(screen::finish) // onPause keeps the changes.
+        waitFor("draft") { Store(screen).drafts().any { it.text.exists() } }
+        phone.waitForIdleSync()
+        val store = Store(screen)
+        val recents = Recents(context)
+        val open = store.open(uri, store.draft(uri), recents)
+        assertEquals(Store.Saved.YES, store.save(open, open.body.copy(), recents))
+        open.doc.close()
+        assertArrayEquals("One\r\nTwo!\r\nThree".toByteArray(), file.readBytes())
+    }
+
+    @Test
+    fun searchFindsAWordInATextFile() {
+        val screen = start(Uri.fromFile(text("alpha beta\r\ngamma\r\nbeta again")))
+        waitFor("reader") { main { screen.findViewById<View>(R.id.search)?.isLaidOut == true } }
+        click(screen, R.id.search)
+        phone.runOnMainSync { screen.findViewById<EditText>(Ui.id.query).setText("beta") }
+        fun found() = main { screen.findViewById<TextView>(Ui.id.found).text.toString() }
+        waitFor("count") { found() == "1 / 2" }
+        click(screen, Ui.id.next)
+        assertEquals("2 / 2", found())
+    }
+
+    @Test
+    fun textFilesHaveNoFormatButtons() {
+        val formats = listOf(R.id.bold, R.id.italic, R.id.underline)
+        val screen = edit(Uri.fromFile(text("One")))
+        for (id in formats) assertEquals(View.GONE, main { screen.findViewById<View>(id).visibility })
+        assertEquals(View.VISIBLE, main { screen.findViewById<View>(R.id.undo).visibility })
+        val word = edit("One")
+        for (id in formats) assertEquals(View.VISIBLE, main { word.findViewById<View>(id).visibility })
+    }
+
+    @Test
+    fun newDocumentsOpenAndAreEmpty() {
+        val screen = start(Uri.fromFile(file("One")))
+        val store = Store(screen)
+        for ((name, word) in listOf("new.docx" to true, "new.txt" to false)) {
+            val target = File(context.cacheDir, name).also { it.delete() }
+            val uri = Uri.fromFile(target)
+            assertTrue(name, store.create(uri, word))
+            val open = store.open(uri, null, Recents(context))
+            assertEquals(name, !word, open.doc.plain)
+            assertEquals(name, listOf(""), open.body.pars.map { Para.read(it.bytes, it.from, it.to, open.body.w).text.toString() }.toList())
+            open.doc.close()
+            target.delete()
+        }
     }
 }
